@@ -1,8 +1,8 @@
 {
-  "contract_sha256": "4c6eced622ae9118a57a0eb35d55bf735eaadd6e400393cde6b7512b8f53b020",
-  "core_commit": "9fe4968db186525f8f6d7318bb908ea5385f07ea",
+  "contract_sha256": "4dab5be6bcd3c54d43bc8660975dbfbead0b71ec5e08c07eaab7605a1bde4c6b",
+  "core_commit": "a559160ffa8d70e2906df3a4c9c2f64dbd69f455",
   "core_path": "spec/fixtures/mcp_contract.json",
   "core_repository": "lalabase/lalabase",
-  "file_sha256": "effce64cdd3afcd5f18d1c18d3c47491ba1862839a8d7aead414c0e0da9d7d37",
-  "mcp_server_version": "0.17.0"
+  "file_sha256": "7e3765efca191b2624e52ac2542f2df842491370c3bbf16872448c543c9705be",
+  "mcp_server_version": "0.21.0"
 }
