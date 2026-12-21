@@ -277,6 +277,8 @@ var restCases = map[string]restExpected{
 	"POST /api/v1/conversations/:conversation_id/posts/idempotency_replay":   {class: Object, legacyClass: Object},
 	"POST /api/v1/conversations/:conversation_id/posts/idempotency_mismatch": {class: InvalidInput, code: "invalid_input", legacyClass: InvalidInput},
 
+	// Whom a new conversation can go to, and its start. Not used by the
+	// client yet (N7).
 	"GET /api/v1/organisations/:organisation_id/conversation_recipients/ok":                     {class: Object, legacyClass: Object},
 	"GET /api/v1/organisations/:organisation_id/conversation_recipients/ok_query":               {class: Object, legacyClass: Object},
 	"GET /api/v1/organisations/:organisation_id/conversation_recipients/empty":                  {class: Object, legacyClass: Object},
