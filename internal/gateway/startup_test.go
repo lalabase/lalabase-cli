@@ -117,12 +117,12 @@ func TestStartupCommandsAreUnsharedAndTyped(t *testing.T) {
 				t.Fatalf("me: %+v", r.Me)
 			}
 		case StepInitialize:
-			if r.Server.Name != "lalabase" || r.Server.Version != "0.21.0" {
+			if r.Server.Name != "lalabase" || r.Server.Version != srv.file.ServerVersion() {
 				t.Fatalf("server: %+v", r.Server)
 			}
 		case StepTools:
-			if len(r.Tools) != 22 {
-				t.Fatalf("%d tools", len(r.Tools))
+			if recorded, err := srv.file.Tools(); err != nil || len(r.Tools) != len(recorded) {
+				t.Fatalf("%d tools, recorded %d (%v)", len(r.Tools), len(recorded), err)
 			}
 		case StepOrganisations:
 			if len(r.Organisations) != 1 || r.Organisations[0].Name != "Nordlicht GmbH" {

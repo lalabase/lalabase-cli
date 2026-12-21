@@ -218,10 +218,9 @@ var restCases = map[string]restExpected{
 	"GET /api/v1/organisations/:organisation_id/terms/invalid_input_per_page":  {class: InvalidInput, code: "invalid_input", legacyClass: Protocol},
 	"GET /api/v1/organisations/:organisation_id/terms/unauthorized":            {class: Unauthenticated, code: "unauthorized", legacyClass: Unauthenticated},
 
-	// Conversations (API 1.18.0, the start 1.20.0), which the client reads
-	// from N1 on. A conversation that is missing, another person's or out
-	// of the token's reach is the same 404; the only 403 is a read-only
-	// token's, on a write.
+	// Conversations (API 1.18.0), which the client reads from N1 on. A
+	// conversation that is missing, another person's or out of the token's
+	// reach is the same 404; the only 403 is a read-only token's, on a write.
 	"GET /api/v1/conversations/ok":                             {class: Object, legacyClass: Object},
 	"GET /api/v1/conversations/ok_organisation":                {class: Object, legacyClass: Object},
 	"GET /api/v1/conversations/ok_page":                        {class: Object, legacyClass: Object},
@@ -278,8 +277,8 @@ var restCases = map[string]restExpected{
 	"POST /api/v1/conversations/:conversation_id/posts/idempotency_replay":   {class: Object, legacyClass: Object},
 	"POST /api/v1/conversations/:conversation_id/posts/idempotency_mismatch": {class: InvalidInput, code: "invalid_input", legacyClass: InvalidInput},
 
-	// Whom a new conversation can go to, and its start. Not used by the
-	// client yet (N7).
+	// Whom a new conversation can go to, and its start (API 1.20.0). Not
+	// used by the client yet (N7).
 	"GET /api/v1/organisations/:organisation_id/conversation_recipients/ok":                     {class: Object, legacyClass: Object},
 	"GET /api/v1/organisations/:organisation_id/conversation_recipients/ok_query":               {class: Object, legacyClass: Object},
 	"GET /api/v1/organisations/:organisation_id/conversation_recipients/empty":                  {class: Object, legacyClass: Object},
