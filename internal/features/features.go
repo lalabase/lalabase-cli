@@ -33,9 +33,12 @@ import (
 // for, 0.15.0 and 0.16.0 the tools list_organisations, list_projects and
 // create_meeting, which the client does not use, 0.17.0 get_meeting, which
 // Claude Code calls beside a meeting, not the client, 0.18.0 get_glossary,
-// which the client does not use, 0.19.0 and 0.21.0 the fields arrived_at and
-// line of an inbox row, which no feature waits for, and 0.20.0 what a client
-// is told about a tool before it calls one).
+// which the client does not use, 0.19.0 the field arrived_at of an inbox row
+// and the argument arrived_since, 0.19.1 an empty available_statuses for a
+// caller who does not read the project's tickets, 0.20.0 what a client is
+// told about a tool before it calls one, and 0.21.0 the field line of an
+// inbox row and a plainer message in the one the client shows; no feature
+// waits for any of these).
 const MinTestedServerVersion = "0.21.0"
 
 // Feature is one thing the client offers, and what it needs from the server.

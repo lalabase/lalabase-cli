@@ -164,6 +164,24 @@ func TestNotificationsReadsTheRecordedInbox(t *testing.T) {
 	assertSentDeclared(t, NotificationsSpec, *sent)
 }
 
+// A row about a conversation (core API 1.18.0) has no ticket and no project,
+// and its writer may be gone: the inbox takes it like any other row.
+func TestNotificationsReadsRowsAboutConversations(t *testing.T) {
+	api, _ := replayCase(t, "conversation_notifications", "ok")
+	page, ans := api.Notifications(context.Background(), NotificationQuery{Status: "unread", Page: 1, PerPage: 25})
+	if !ans.OK() || len(page.Data) != 3 || page.Meta.UnreadTotal != 3 {
+		t.Fatalf("%v %s, %d rows", ans.Class, ans.Message, len(page.Data))
+	}
+	for i, row := range page.Data {
+		if row.Ticket != nil || row.Project != nil || row.Organisation.ID != org || row.Message == "" || row.Actor == nil {
+			t.Errorf("row %d: %+v", i, row)
+		}
+	}
+	if gone := page.Data[2].Actor; gone.ID == "" || gone.Name != "" {
+		t.Errorf("the writer who is gone: %+v", gone)
+	}
+}
+
 func TestMarkNotificationReadSendsItsKey(t *testing.T) {
 	api, sent := replayCase(t, "mark_notification_read", "ok")
 	state, ans := api.MarkNotificationRead(context.Background(), unread, "key-0001")
