@@ -118,9 +118,9 @@ func (m Model) conversationTarget() *conversationDetail {
 }
 
 // pageTarget is what w opens: the ticket the pane shows, when x's
-// conditions hold and its organisation is known, or the meeting or the
-// conversation the pane shows, read whole, with the pane in focus and no
-// launch running. The ids are the pane's record's, never the list's
+// conditions hold and its organisation is known, the meeting the pane shows,
+// read whole, or the conversation, once its newest messages are there, with
+// the pane in focus and no launch running. The ids are the pane's record's, never the list's
 // cursor's.
 func (m Model) pageTarget() (launch.Page, bool) {
 	a := m.app

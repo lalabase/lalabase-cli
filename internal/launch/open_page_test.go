@@ -10,9 +10,9 @@ import (
 	"github.com/gboyke/lalabase-cli/internal/contract"
 )
 
-// w opens the ticket or the meeting the pane shows in the browser: its
-// page in the core, at an address built here from the profile's server
-// and three checked ids, the word of the path the page's kind, the
+// w opens the ticket, the meeting or the conversation the pane shows in the
+// browser: its page in the core, at an address built here from the profile's
+// server and the checked ids, the word of the path the page's kind, the
 // client's own. As for a file, no string of an answer becomes an address
 // (the meeting's answer carries a path; it is not read). A conversation (N5)
 // belongs to no project: its page is below the organisation.

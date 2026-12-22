@@ -310,7 +310,8 @@ navigation again.
     `Tab` begins with the first file from the top of the pane on, or with the
     last one above it, then goes to the next file, round those of the messages
     in the pane; after you scrolled away from the mark it begins with what is in
-    sight again. Files in older messages come with `u`. `w` opens the page of the
+    sight again. `Enter` opens the marked file there too, and its notice names
+    it. Files in older messages come with `u`. `w` opens the page of the
     conversation (see "Opening the page"). In a wide pane Actions ends the
     bar as in a ticket, here with `w`, `k` and `R`.
   * `Esc` goes back to the list, where the pane keeps the conversation while
@@ -1256,8 +1257,8 @@ them unread), none in the second. #1 to #4 are the recorded ones: two unread
 messages, one the person is alone in, one without a title, one whose last
 writer is gone. #5 has a title, a person and a message that try to reach the
 terminal (a colour, a title change, a copy to the clipboard, a cleared
-screen, a right-to-left override), #6 a last message of two files without a
-word, each with an id of its own (N5). Each can be read (N2, `/api/v1/conversations/:id` and its `/posts`, the
+screen, a right-to-left override), #6 a last message of two files (N5: two
+ids) without a word. Each can be read (N2, `/api/v1/conversations/:id` and its `/posts`, the
 newest page or the one `before` or `after` a position): #1 to #4 as recorded, with a file in #1 and a system entry
 in #2 and #4; #5 has a file whose name tries to reach the terminal too; #7
 has 70 messages, more than two pages. The read mark (N3, `POST …/read`) moves

@@ -72,7 +72,8 @@ const (
 	ToggleGroups
 	// K3a: a comment on the ticket in the pane.
 	AddComment
-	// w: the ticket or the meeting in the pane, in the browser.
+	// w: the ticket, the meeting or the conversation in the pane, in the
+	// browser.
 	OpenPage
 	// F1: the next and the previous hit of the find in the pane.
 	NextHit

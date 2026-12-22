@@ -216,6 +216,9 @@ func TestTabMarksAFileOfAMessageAndEnterOpensIt(t *testing.T) {
 	if got := h.status(); got != "Opening test_document.pdf…" {
 		t.Fatalf("status %q", got)
 	}
+	if !h.offers(NextArea) {
+		t.Fatal("tab is not offered while the browser is asked")
+	}
 	h.press("enter")
 	h.press("w")
 	if n := len(f.opened()) + len(f.pages()); n != 1 {
@@ -249,11 +252,14 @@ func TestTabNeedsAFileAndALauncher(t *testing.T) {
 		t.Fatalf("marked %q", got)
 	}
 	h.f.setTalk(nil, func(string) transport.Answer {
-		return objectAnswer(postsOf(api.ConversationPost{Files: []api.Attachment{{Filename: "nameless.txt"}}}))
+		return objectAnswer(postsOf(
+			api.ConversationPost{Files: []api.Attachment{{Filename: "nameless.txt"}}},
+			api.ConversationPost{Kind: api.PostSystem, Files: []api.Attachment{{ID: strPtr(talkFileID(1)), Filename: "of a system entry.txt"}}},
+		))
 	})
 	h.openTalk(orgA, talkUntitled)
 	if h.offers(NextArea) {
-		t.Fatalf("with a file nobody can open: %q", helpText(h.m))
+		t.Fatalf("with files nobody can open: %q", helpText(h.m))
 	}
 }
 
@@ -337,6 +343,85 @@ func (h *harness) firstFileFrom(top int) string {
 		}
 	}
 	return ""
+}
+
+// The mark is a start wherever it is in sight, in the pane's first line and in
+// its last one, and no start in the line after that.
+func TestTheEdgesOfTheSightOfAMark(t *testing.T) {
+	t.Parallel()
+
+	h := newMessagesHarness(t)
+	h.withLauncher()
+	h.f.setTalk(nil, filesTalk(28, 3, 12, 14, 25))
+	h.openTalk(orgA, talkUntitled)
+	h.feed(tea.WindowSizeMsg{Width: 120, Height: 24})
+	h.up()
+	h.tabTo()
+	h.tabTo()
+	d := h.m.app.conversation
+	top, capacity := h.paneTop()
+	line := d.wrap.files[1].line
+	for _, c := range []struct {
+		name string
+		top  int
+		want string
+	}{
+		{"the first line", line, "file 14.txt"},
+		{"the last line", line - capacity + 1, "file 14.txt"},
+		{"the line below", line - capacity, "file 12.txt"},
+		{"the line above", line + 1, "file 14.txt"},
+	} {
+		d.file = d.wrap.files[1].talkFile
+		h.m.scrollObject(h.m.geometry(), c.top-top)
+		if top, _ = h.paneTop(); top != c.top {
+			t.Fatalf("%s: the top is line %d, not %d", c.name, top, c.top)
+		}
+		if got := h.tabTo(); got != c.want {
+			t.Errorf("%s: marked %q", c.name, got)
+		}
+		top, _ = h.paneTop()
+	}
+}
+
+// Only the person's own scroll leaves the mark behind. The notice of a file that
+// was opened may take the pane's last line, and the mark with it: the next Tab
+// goes on all the same.
+func TestTabGoesOnUnderTheNoticeOfAnOpenedFile(t *testing.T) {
+	t.Parallel()
+
+	const files = 8
+	talk := func(string) transport.Answer {
+		p := api.ConversationPost{Text: strPtr("one\ntwo\nthree")}
+		for i := range files {
+			p.Files = append(p.Files, api.Attachment{ID: strPtr(talkFileID(i)), Filename: fmt.Sprintf("%02d %s.txt", i, strings.Repeat("name ", 19))})
+		}
+		return objectAnswer(postsOf(p))
+	}
+	hidden := 0
+	for height := 20; height < 26; height++ {
+		for opened := range files - 1 {
+			h := newMessagesHarness(t)
+			h.withLauncher()
+			h.f.setTalk(nil, talk)
+			h.openTalk(orgA, talkUntitled)
+			h.feed(tea.WindowSizeMsg{Width: 80, Height: height})
+			h.up()
+			for range opened + 1 {
+				h.drive(h.press("tab"))
+			}
+			h.drive(h.press("enter"))
+			if _, inSight := h.marked(); !inSight {
+				hidden++
+			}
+			h.drive(h.press("tab"))
+			if f, ok := h.m.app.conversation.markedFile(); !ok || f.ID != talkFileID(opened+1) {
+				t.Errorf("%d lines, file %d opened: tab marked %q", height, opened, f.Name[:2])
+			}
+		}
+	}
+	if hidden == 0 {
+		t.Error("the notice never hid the mark")
+	}
 }
 
 // With no file from the top of the pane on, the last one above it is next.

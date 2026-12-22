@@ -49,9 +49,11 @@ type conversationDetail struct {
 	// away from it to offset. below: posts came under what is in sight then.
 	atEnd, below bool
 	offset       int
-	// file is the file Tab marked (conversation_files.go).
-	file talkFile
-	wrap conversationWrap
+	// file is the file Tab marked (conversation_files.go), scrolled that the
+	// person scrolled the pane since.
+	file     talkFile
+	scrolled bool
+	wrap     conversationWrap
 	// wraps counts the wraps of the text, for the tests of the cache.
 	wraps int
 }
