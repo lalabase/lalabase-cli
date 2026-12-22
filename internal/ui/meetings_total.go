@@ -19,8 +19,8 @@ import (
 // so a long directory leaves the previews theirs. They are asked when the directory and the capabilities are there, whichever
 // comes last, and again with every read of the directory (R in the chooser).
 
-// meetingTotalsAtOnce is a third of the previews' budget (queue.PreviewBudget).
-const meetingTotalsAtOnce = 10
+// meetingTotalsAtOnce is a third of the previews' budget.
+const meetingTotalsAtOnce = queue.PreviewBudget / 3
 
 func (a *app) meetingTotalsOn() bool { return a.meetingsOn() && a.on("organisation_meetings") }
 
@@ -80,19 +80,12 @@ func (m Model) receiveMeetingTotal(r gateway.OrganisationMeetingsResult) (Model,
 	if ok {
 		switch d {
 		case cache.Replace:
-			a.setMeetingTotal(r.Key.Organisation, count{known: true, value: r.Total, seq: uint64(r.Flight)})
+			setNewer(a.meetingTotals, r.Key.Organisation, count{known: true, value: r.Total, seq: uint64(r.Flight)})
 		case cache.Remove:
-			a.setMeetingTotal(r.Key.Organisation, count{seq: uint64(r.Flight)})
+			setNewer(a.meetingTotals, r.Key.Organisation, count{seq: uint64(r.Flight)})
 		}
 	}
 	return m, a.nextMeetingTotal()
-}
-
-// setMeetingTotal: an older answer changes nothing a newer one said.
-func (a *app) setMeetingTotal(org string, c count) {
-	if c.seq > a.meetingTotals[org].seq {
-		a.meetingTotals[org] = c
-	}
 }
 
 // withoutMeetings: the organisation is known to have none.

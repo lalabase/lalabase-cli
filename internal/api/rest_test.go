@@ -282,16 +282,8 @@ func withFields(t *testing.T, body json.RawMessage, edit map[string]any) []byte 
 
 func serveBody(t *testing.T, status int, body []byte) *API {
 	t.Helper()
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.WriteHeader(status)
-		_, _ = w.Write(body)
-	}))
-	t.Cleanup(srv.Close)
-	c, err := transport.New(srv.URL, "lalab_pat_test")
-	if err != nil {
-		t.Fatal(err)
-	}
-	return New(c)
+	a, _ := restAnswering(t, status, string(body))
+	return a
 }
 
 // TestAttachmentIDIsReadOnBothForms: the id of a ticket's file is what

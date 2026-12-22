@@ -277,7 +277,7 @@ func (m Model) receiveMeetings(r gateway.MeetingsResult) (Model, tea.Cmd) {
 		v.reselect()
 		if v.total > 0 {
 			// The organisation has some, whatever was counted before (K7e).
-			a.setMeetingTotal(v.org, count{known: true, value: v.total, seq: uint64(r.Flight)})
+			setNewer(a.meetingTotals, v.org, count{known: true, value: v.total, seq: uint64(r.Flight)})
 		}
 		m, cmd := m.correctMeetingPage()
 		return m, tea.Batch(cmd, m.selectionChanged())

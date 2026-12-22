@@ -55,6 +55,13 @@ type count struct {
 	seq   uint64
 }
 
+// setNewer files c for id unless a newer request's observation is there.
+func setNewer(counts map[string]count, id string, c count) {
+	if c.seq > counts[id].seq {
+		counts[id] = c
+	}
+}
+
 // purpose says what a waiter's result is for.
 type purpose uint8
 
