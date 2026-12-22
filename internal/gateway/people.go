@@ -80,3 +80,51 @@ func CheckPeoplePage(k cache.Key, p api.PeoplePage) error {
 	}
 	return nil
 }
+
+// PersonResult is one waiter's person, the whole card (P2).
+type PersonResult struct {
+	Ticket
+	Person api.Person
+	Answer transport.Answer
+	Flight queue.Flight
+}
+
+func (r PersonResult) Header() Result {
+	return Result{Ticket: r.Ticket, Answer: r.Answer, Flight: r.Flight}
+}
+
+// Person reads the person t names, the one id of its key.
+func (g *Gateway) Person(ctx context.Context, t Ticket) tea.Cmd {
+	if err := CheckPersonTicket(t); err != nil {
+		return func() tea.Msg { return PersonResult{Ticket: t, Answer: refusedTicket(err)} }
+	}
+	id := t.Key.Ticket
+	return shared(g, ctx, t, "gateway: person", func(shared context.Context) transport.Answer {
+		return g.src.PersonRESTAnswer(shared, id)
+	}, func(ans transport.Answer, flight queue.Flight) PersonResult {
+		p, ans := api.DecodePersonREST(ans)
+		if ans.OK() {
+			if err := api.CheckPerson(id, p); err != nil {
+				p, ans = api.Person{}, contradiction(ans, err)
+			}
+		}
+		return PersonResult{Ticket: t, Person: p, Answer: ans, Flight: flight}
+	})
+}
+
+// CheckPersonTicket: one person, their id in the key's Ticket beside the
+// organisation it names first, no other option, in its own area.
+func CheckPersonTicket(t Ticket) error {
+	k := t.Key
+	switch {
+	case k.Operation != api.PersonRESTSpec.Name:
+		return fmt.Errorf("person: a ticket of %q", k.Operation)
+	case k.Organisation == "" || k.Ticket == "":
+		return errors.New("person: no organisation or no person")
+	case k != k.Resource() || k.Status != "" || k.Global || k.Project != "":
+		return errors.New("person: an option the read does not have")
+	case t.Area != Person:
+		return errors.New("person: another area")
+	}
+	return nil
+}

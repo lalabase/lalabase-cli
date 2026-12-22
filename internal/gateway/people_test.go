@@ -89,3 +89,71 @@ func TestAPeopleTicketOutsideItsShapeSendsNothing(t *testing.T) {
 		t.Fatalf("sent %q", got)
 	}
 }
+
+// P2: the card of one person, asked for with the id of the row.
+
+const personID = orgA + ":member:m1"
+
+func personCard(org, entry string) []byte {
+	return fmt.Appendf(nil, `{"data":{"id":"%[1]s:%[2]s","name":"Anna Albers","kind":"member","fields":[],"last_contact":null,`+
+		`"sources":[{"id":"%[2]s","notes":null,"organisation":{"id":"%[1]s","name":"Nordlicht GmbH"}}]}}`, org, entry)
+}
+
+func personKey(ns cache.Namespace) cache.Key {
+	k := ns.Key(api.PersonRESTSpec.Name)
+	k.Organisation, k.Ticket = orgA, personID
+	return k
+}
+
+func TestAPersonIsReadOverRESTAndFiledThroughTheScope(t *testing.T) {
+	srv := serveAnswer(t, 200, personCard(orgA, "member:m1"))
+	gw, scope, ns := meetingsGateway(t, srv)
+	ticket := scope.Begin(Person, personKey(ns), queue.User)
+	r := result(t, run(gw.Read(context.Background(), ticket))).(PersonResult)
+	if ticket.Way != features.REST || !r.Answer.OK() || r.Person.Name != "Anna Albers" {
+		t.Fatalf("via %v, %v %q %+v", ticket.Way, r.Answer.Class, r.Answer.Message, r.Person)
+	}
+	if got := srv.requests(); len(got) != 1 || got[0] != "GET /api/v1/people/"+personID {
+		t.Fatalf("sent %q", got)
+	}
+	store := cache.NewStore()
+	if d, ok := scope.Receive(store, r, time.Now()); !ok || d != cache.Replace {
+		t.Fatalf("%v %v", d, ok)
+	}
+	if _, ok := store.Get(personKey(ns)); !ok {
+		t.Fatal("nothing filed")
+	}
+
+	gw, scope, ns = meetingsGateway(t, serveAnswer(t, 200, personCard(orgA, "member:m2")))
+	r = result(t, run(gw.Read(context.Background(), scope.Begin(Person, personKey(ns), queue.User)))).(PersonResult)
+	if r.Answer.Class != transport.Protocol || r.Person.Name != "" {
+		t.Fatalf("another person: %v %+v", r.Answer.Class, r.Person)
+	}
+}
+
+func TestAPersonTicketOutsideItsShapeSendsNothing(t *testing.T) {
+	srv := serveAnswer(t, 200, personCard(orgA, "member:m1"))
+	gw, scope, ns := meetingsGateway(t, srv)
+	for name, c := range map[string]struct {
+		area Area
+		edit func(k *cache.Key)
+	}{
+		"nobody":          {Person, func(k *cache.Key) { k.Ticket = "" }},
+		"a project":       {Person, func(k *cache.Key) { k.Project = website }},
+		"a page":          {Person, func(k *cache.Key) { k.Page = 1 }},
+		"a search":        {Person, func(k *cache.Key) { k.Query = "a" }},
+		"a status":        {Person, func(k *cache.Key) { k.Status = "new" }},
+		"a page of posts": {Person, func(k *cache.Key) { k.PostsPage = 1 }},
+		"another area":    {People, func(*cache.Key) {}},
+	} {
+		k := personKey(ns)
+		c.edit(&k)
+		r := result(t, run(gw.Read(context.Background(), scope.Begin(c.area, k, queue.User))))
+		if h := r.(Received).Header(); h.Answer.Class != transport.InvalidInput {
+			t.Errorf("%s: %v %q", name, h.Answer.Class, h.Answer.Message)
+		}
+	}
+	if got := srv.requests(); len(got) != 0 {
+		t.Fatalf("sent %q", got)
+	}
+}

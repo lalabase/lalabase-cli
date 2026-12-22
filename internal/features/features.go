@@ -132,6 +132,9 @@ var All = []Feature{
 	{Name: "conversation_reply", Spec: api.PostToConversationSpec, Since: "API 1.18", Capabilities: []string{"conversations.post"}},
 	// P1: the people of all organisations, read only, the REST way alone.
 	{Name: "people", Spec: api.PeopleRESTSpec, Since: "API 1.19", Capabilities: []string{"all_people.list"}},
+	// P2: the card of one person in the object pane; without it the pane shows
+	// what the row says as in P1.
+	{Name: "person", Spec: api.PersonRESTSpec, Since: "API 1.19", Capabilities: []string{"all_people.show"}},
 }
 
 // Report is what one server supports.

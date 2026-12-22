@@ -81,6 +81,8 @@ const (
 	forMessages
 	// forPeople: a page of the people of all organisations (P1).
 	forPeople
+	// forPerson: the person in the object pane (P2).
+	forPerson
 	// forMeetingTotal: how many meetings an organisation has (K7e).
 	forMeetingTotal
 	// forConversation: the conversation in the object pane (N2).
@@ -235,6 +237,8 @@ type app struct {
 	// rememberedPeople its page, row and search.
 	people           *peopleView
 	rememberedPeople listPosition
+	// person is the person in the object pane (P2), previewed or opened.
+	person *personDetail
 	// conversation is the conversation in the object pane (N2), of the list's
 	// selected row or, with the focus there, the one opened.
 	conversation *conversationDetail
@@ -310,7 +314,7 @@ func (a *app) reset() {
 	a.rememberedMeetings, a.meetingTotals, a.meetingAsks = map[string]listPosition{}, map[string]count{}, nil
 	a.conversation, a.conversationMarks = nil, map[string]*conversationMark{}
 	a.messages, a.rememberedMessages, a.messageCounts = nil, map[string]position{}, map[string]count{}
-	a.people, a.rememberedPeople = nil, listPosition{}
+	a.people, a.person, a.rememberedPeople = nil, nil, listPosition{}
 	a.titles = map[string]*title{}
 	a.marks, a.origin = map[string]*markOp{}, nil
 	a.bookings, a.bookNotices, a.groupNotice = map[string]*ticketOp{}, nil, bookNotice{}

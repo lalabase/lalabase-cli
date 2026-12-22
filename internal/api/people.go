@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/url"
 	"strconv"
+	"strings"
 
 	"github.com/gboyke/lalabase-cli/internal/transport"
 )
@@ -121,4 +122,90 @@ func CheckPeoplePage(p PeoplePage) error {
 			}
 		}
 	})
+}
+
+// PersonRESTSpec is the card of one person (P2): every value any organisation
+// holds of them, with the organisations that hold it, and the notes of each. A
+// fixed field has no label (the client names it), a detail has the one its
+// organisation wrote.
+var PersonRESTSpec = Spec{
+	Name: "GET /api/v1/people/{id}", Path: "/api/v1/people/{id}",
+	Required: []string{
+		"data.id", "data.name", "data.kind",
+		"data.fields[].key", "data.fields[].label?", "data.fields[].differs",
+		"data.fields[].values[].text", "data.fields[].values[].organisation_ids",
+		"data.sources[].id", "data.sources[].notes?", "data.sources[].organisation.id", "data.sources[].organisation.name",
+		"data.last_contact?.on", "data.last_contact?.kind", "data.last_contact?.organisation.name",
+	},
+	MemoryOnly: true,
+}
+
+// PersonField is one field of a card. Differs: not every organisation that knows
+// the person holds the same.
+type PersonField struct {
+	Key     string  `json:"key"`
+	Label   *string `json:"label"`
+	Differs bool    `json:"differs"`
+	Values  []struct {
+		Text            string   `json:"text"`
+		OrganisationIDs []string `json:"organisation_ids"`
+	} `json:"values"`
+}
+
+// PersonSource is what one organisation holds besides the fields. ID is the
+// entry within the organisation.
+type PersonSource struct {
+	ID           string  `json:"id"`
+	Notes        *string `json:"notes"`
+	Organisation Ref     `json:"organisation"`
+}
+
+// Person is the card of one person.
+type Person struct {
+	ID          string         `json:"id"`
+	Name        string         `json:"name"`
+	Kind        string         `json:"kind"`
+	Fields      []PersonField  `json:"fields"`
+	Sources     []PersonSource `json:"sources"`
+	LastContact *LastContact   `json:"last_contact"`
+}
+
+// PersonRESTAnswer sends the read of one person and returns the answer
+// undecoded (DecodePersonREST).
+func (a *API) PersonRESTAnswer(ctx context.Context, id string) transport.Answer {
+	person, ok := segment(id)
+	if !ok {
+		return noSegment(PersonRESTSpec, "person")
+	}
+	return a.c.Get(ctx, "/api/v1/people/"+person)
+}
+
+// DecodePersonREST checks an answer of PersonRESTAnswer and decodes the person
+// from it; the payload stays as it came.
+func DecodePersonREST(ans transport.Answer) (Person, transport.Answer) {
+	var out struct {
+		Data Person `json:"data"`
+	}
+	if ans = decode(PersonRESTSpec, ans, &out); !ans.OK() {
+		return Person{}, ans
+	}
+	return out.Data, ans
+}
+
+// CheckPerson: the card is the one asked for with id. Every organisation that
+// knows the person has an id for them, and the server answers any of these with
+// the first, so the card may carry another than the question.
+func CheckPerson(id string, p Person) error {
+	if len(p.Sources) == 0 {
+		return errors.New("person: known nowhere")
+	}
+	if strings.EqualFold(p.ID, id) {
+		return nil
+	}
+	for _, s := range p.Sources {
+		if strings.EqualFold(s.Organisation.ID+":"+s.ID, id) {
+			return nil
+		}
+	}
+	return errors.New("person: another person answered")
 }

@@ -198,6 +198,9 @@ func (f *Fixture) rest(w http.ResponseWriter, r *http.Request, req Request) {
 	case len(parts) == 1 && parts[0] == "people" && f.r1:
 		req.Route, req.Args = "all_people.list", restArgs(r, nil)
 		f.restPeople(w, r, req)
+	case len(parts) == 2 && parts[0] == "people" && f.r1:
+		req.Route, req.Args = "all_people.show", restArgs(r, map[string]string{"id": parts[1]})
+		f.restPerson(w, req, parts[1])
 	case len(parts) == 1 && parts[0] == "conversations" && f.r1:
 		req.Route, req.Args = "conversations.list", restArgs(r, nil)
 		f.restConversations(w, r, req)

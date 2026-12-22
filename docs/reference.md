@@ -376,11 +376,21 @@ navigation again.
   page again, `Esc` goes back to the organisations, and a return finds the
   page, the row and the search. The object pane follows the row: the name,
   every organisation, function, department, company and the day of the last
-  contact. Who is one person, and which organisations show their people to the
+  contact, then the card (P2). Who is one person, and which organisations show their people to the
   token, is the server's decision: one the token reaches with some projects
   alone, or whose people you may not see, is left out, and with none left the
   list says so. Read only. Every text of a person is foreign and cleaned where
   it is shown, and none reaches the disk cache (`api.Spec.MemoryOnly`).
+* **The card of a person (P2).** With `all_people.show` in `/me` the object pane
+  shows everything the organisations hold of the selected person, read over REST
+  (`/api/v1/people/:id`): after the pause when the cursor rests on the row, at
+  once with `Enter` or the arrow into the pane, `R` again. A line per value:
+  salutation, function, department, company, email, phone and what an
+  organisation added under a name of its own; several values of one field stand
+  below each other, and where the organisations differ each names those that
+  hold it. Then the last contact, and the notes of each organisation. Until it
+  is read, and on a server without it, the pane says what the row says. The
+  picture is not shown. Read only, foreign and off the disk like the list.
 * **Meetings (K7a).** On a server whose `/me` lists `meetings.list` (the
   core's R8, REST API 1.10.0) every organisation has a Meetings entry under
   its tickets; without it there is none, and nothing else changes. It opens
@@ -1154,7 +1164,7 @@ navigation again.
   on disk shows as "Cached" and is reloaded once like a page from memory; a
   hit, a restart or a failed reload extends no lifetime. The start makes
   its requests as before; the disk adds none and saves none. Meetings
-  never reach it (K7a, K7b), nor do conversations (N1, N2) or people (P1): the
+  never reach it (K7a, K7b), nor do conversations (N1, N2) or people (P1, P2): the
   memory keeps their pages, and what was read whole of them, for the session, and no change of
   theirs is written or read back.
   * **Bounds:** 64 MiB per profile directory, 24 hours since the last
@@ -1289,12 +1299,13 @@ a count), 3 in Handbuch, 5 in Archiv; the first organisation's rows name
 Website-Relaunch's tickets (row 6 names ticket #6), the second's name
 tickets the fixture does not have. It
 binds to 127.0.0.1 only, accepts one synthetic token (`inboxfixture.Token`)
-and refuses everything but the reads of C1, K7a, K7b, K7e, N1, N2 and P1 and the
+and refuses everything but the reads of C1, K7a, K7b, K7e, N1, N2, P1 and P2 and the
 writes of C1f, C2, K6, K3a, N3 and N4.
 The people (P1) are listed over REST (`/api/v1/people`) when R1's
 capabilities are on: 28 by name, two pages of 25. #1 is known to both
 organisations, of #2 nothing but the name is known, #3 tries to reach the
-terminal. The fixture searches the names alone.
+terminal. The fixture searches the names alone. Each has a card (P2,
+`/api/v1/people/:id`); #1 and #3 have values and notes the row does not show.
 How many meetings an organisation has (K7e,
 `/api/v1/organisations/:id/meetings`) is served too: the first has those of
 Website-Relaunch, the second none.

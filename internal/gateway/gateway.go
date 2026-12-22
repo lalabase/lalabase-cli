@@ -56,6 +56,7 @@ type Source interface {
 	ConversationRESTAnswer(ctx context.Context, id string) transport.Answer
 	ConversationPostsRESTAnswer(ctx context.Context, id string, q api.PostsQuery) transport.Answer
 	PeopleRESTAnswer(ctx context.Context, q api.PeopleQuery) transport.Answer
+	PersonRESTAnswer(ctx context.Context, id string) transport.Answer
 	MarkConversationRead(ctx context.Context, id, upTo, key string) (api.ConversationMark, transport.Answer)
 	PostToConversation(ctx context.Context, id, body, seenUpTo, key string) (api.ConversationPost, transport.Answer)
 }
@@ -171,6 +172,8 @@ func (g *Gateway) Read(ctx context.Context, t Ticket) tea.Cmd {
 		return g.ConversationPosts(ctx, t)
 	case api.PeopleRESTSpec.Name:
 		return g.People(ctx, t)
+	case api.PersonRESTSpec.Name:
+		return g.Person(ctx, t)
 	}
 	return func() tea.Msg {
 		err := fmt.Errorf("gateway: no read of %q", t.Key.Operation)
@@ -495,6 +498,8 @@ func CheckReadTicket(t Ticket) error {
 		return checkConversationTicket(t, api.ConversationPostsRESTSpec)
 	case api.PeopleRESTSpec.Name:
 		return CheckPeopleTicket(t)
+	case api.PersonRESTSpec.Name:
+		return CheckPersonTicket(t)
 	}
 	return fmt.Errorf("gateway: no read of %q", t.Key.Operation)
 }

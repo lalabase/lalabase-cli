@@ -511,7 +511,7 @@ func (m Model) selectionChanged() tea.Cmd {
 		return m.conversationSelectionChanged()
 	}
 	if a.people != nil {
-		return nil
+		return m.personSelectionChanged()
 	}
 	v := a.tickets
 	if v == nil || v.opened != "" {
@@ -588,6 +588,9 @@ func (m Model) due(msg gateway.Due) (Model, tea.Cmd) {
 	}
 	if a.messages != nil {
 		return m.conversationDue()
+	}
+	if a.people != nil {
+		return m.personDue()
 	}
 	if !m.previewable() {
 		return m, nil

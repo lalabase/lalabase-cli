@@ -18,8 +18,8 @@ import (
 // The people section (P1): the people of all organisations, one row per person
 // whatever organisations know them, page by page by name with a search. It
 // stands under "All organisations" alone, as the web's page above the
-// organisations does. Read only: the object pane shows what the selected row
-// says. The memory keeps the pages for this session alone (api.Spec.MemoryOnly):
+// organisations does. Read only: the object pane shows the selected person
+// (person.go). The memory keeps the pages for this session alone (api.Spec.MemoryOnly):
 // what an organisation keeps about a person stays off the disk.
 //
 // It has the shape of the meeting list and stands beside it on purpose, as the
@@ -113,6 +113,7 @@ func (a *app) leavePeople() {
 	if a.people != nil {
 		a.rememberPeople()
 		a.cancelArea(gateway.People)
+		a.dropPerson()
 		a.people = nil
 	}
 }
@@ -229,6 +230,7 @@ func (m Model) receivePeople(r gateway.PeopleResult) (Model, tea.Cmd) {
 	case cache.Remove:
 		v.rows, v.total, v.selected = nil, 0, ""
 		v.removed()
+		a.dropPerson()
 	default:
 		v.failed(d, r.Answer)
 	}
@@ -350,22 +352,6 @@ func organisationsOf(r api.PersonRow) []string {
 		names = append(names, textOr(s.Organisation.Name, uitext.UnnamedOrganisation))
 	}
 	return names
-}
-
-// personColumn is the object pane in the people section: what the row says of
-// the selected person.
-func (m Model) personColumn() present.Column {
-	a := m.app
-	c := present.Column{Title: uitext.Inline(uitext.Person), Cursor: -1}
-	v := a.people
-	i := v.index(v.selected)
-	if i < 0 {
-		c.Text = uitext.Body(uitext.NoItem)
-		return c
-	}
-	t := a.personFacts(v.rows[i])
-	c.Text, c.Styles, c.Offset = present.NewBody(strings.Join(t.lines, "\n")), t.styles, v.offset
-	return c
 }
 
 // personFacts are the lines of a row: the name, what the person is and where,

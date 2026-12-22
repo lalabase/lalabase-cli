@@ -110,3 +110,89 @@ func TestAPageOfPeopleAgainstItsOwnCounts(t *testing.T) {
 		}
 	}
 }
+
+// The card of one person (P2), after Api::V1::AllPeopleSerializer.card.
+const personCard = `{"data": {
+  "id": "00000000-0000-4000-8000-000000000001:member:00000000-0000-4000-8000-000000000011", "name": "Anna Albers", "picture": null, "kind": "member",
+  "lead_organisation_id": "00000000-0000-4000-8000-000000000001",
+  "fields": [
+    {"key": "name", "label": null, "differs": false, "values": [{"text": "Anna Albers", "kind": null, "organisation_ids": ["00000000-0000-4000-8000-000000000001", "00000000-0000-4000-8000-000000000002"]}]},
+    {"key": "email", "label": null, "differs": true, "values": [
+      {"text": "anna@nordlicht.example", "kind": "email", "organisation_ids": ["00000000-0000-4000-8000-000000000001"]},
+      {"text": "anna@suedwind.example", "kind": "email", "organisation_ids": ["00000000-0000-4000-8000-000000000002"]}]},
+    {"key": "detail:lager", "label": "Lager", "differs": true, "values": [{"text": "Kiefernweg 3", "kind": "address", "organisation_ids": ["00000000-0000-4000-8000-000000000001"]}]}],
+  "sources": [
+    {"id": "member:00000000-0000-4000-8000-000000000011", "kind": "member", "name": "Anna Albers", "notes": null, "organisation": {"id": "00000000-0000-4000-8000-000000000001", "name": "Nordlicht GmbH"}},
+    {"id": "person:00000000-0000-4000-8000-000000000071", "kind": "contact", "name": "Anna Albers", "notes": "Met in Leipzig.", "organisation": {"id": "00000000-0000-4000-8000-000000000002", "name": "S\u00fcdwind AG"}}],
+  "last_contact": {"on": "2026-01-04", "kind": "meeting", "organisation": {"id": "00000000-0000-4000-8000-000000000001", "name": "Nordlicht GmbH"}}
+}}`
+
+func TestThePersonIsReadWithEveryValueAndWhoHoldsIt(t *testing.T) {
+	ctx := context.Background()
+	const asked = "00000000-0000-4000-8000-000000000001:member:00000000-0000-4000-8000-000000000011"
+	api, sent := restAnswering(t, 200, personCard)
+	ans := api.PersonRESTAnswer(ctx, asked)
+	sentOnce(t, *sent, "/api/v1/people/"+asked)
+	p, decoded := DecodePersonREST(ans)
+	if !decoded.OK() || p.Name != "Anna Albers" || p.Kind != PersonMember || len(p.Fields) != 3 || len(p.Sources) != 2 || p.LastContact.Organisation.Name != "Nordlicht GmbH" {
+		t.Fatalf("%v %q %+v", decoded.Class, decoded.Message, p)
+	}
+	email, store := p.Fields[1], p.Fields[2]
+	if email.Label != nil || !email.Differs || len(email.Values) != 2 || email.Values[1].Text != "anna@suedwind.example" || email.Values[1].OrganisationIDs[0] != p.Sources[1].Organisation.ID ||
+		*store.Label != "Lager" || p.Sources[0].Notes != nil || *p.Sources[1].Notes != "Met in Leipzig." {
+		t.Fatalf("%+v %+v %+v", email, store, p.Sources)
+	}
+	// Any organisation's id of the person is answered with the first one's, the
+	// letters of an id in either case; everybody else's is another person.
+	for id, ok := range map[string]bool{
+		asked: true, strings.ToUpper(asked): true,
+		"00000000-0000-4000-8000-000000000002:person:00000000-0000-4000-8000-000000000071": true,
+		"00000000-0000-4000-8000-000000000001:person:00000000-0000-4000-8000-000000000071": false,
+		"": false,
+	} {
+		if err := CheckPerson(id, p); (err == nil) != ok {
+			t.Errorf("%q: %v", id, err)
+		}
+	}
+	if p.Sources = nil; CheckPerson(asked, p) == nil {
+		t.Error("a person no organisation knows")
+	}
+	api, sent = restAnswering(t, 200, personCard)
+	if ans := api.PersonRESTAnswer(ctx, "../me"); ans.Class != transport.InvalidInput || len(*sent) != 0 {
+		t.Fatalf("%v, sent %q", ans.Class, *sent)
+	}
+}
+
+// A person of whom nothing but the name is known is a card; a field the client
+// relies on, missing, fails the answer.
+func TestACardThatIsNotOneIsRefused(t *testing.T) {
+	read := func(change func(data map[string]any)) transport.Answer {
+		var body map[string]any
+		if err := json.Unmarshal([]byte(personCard), &body); err != nil {
+			t.Fatal(err)
+		}
+		change(body["data"].(map[string]any))
+		payload, _ := json.Marshal(body)
+		_, ans := DecodePersonREST(transport.Answer{Class: transport.Object, Payload: payload, Status: 200, Sent: true})
+		return ans
+	}
+	if ans := read(func(d map[string]any) { d["fields"], d["last_contact"] = []any{}, nil }); !ans.OK() {
+		t.Fatalf("a bare one: %v %q", ans.Class, ans.Message)
+	}
+	first := func(d map[string]any, list string) map[string]any { return d[list].([]any)[0].(map[string]any) }
+	for field, change := range map[string]func(d map[string]any){
+		"data.name":                               func(d map[string]any) { d["name"] = nil },
+		"data.fields":                             func(d map[string]any) { delete(d, "fields") },
+		"data.fields[0].label":                    func(d map[string]any) { delete(first(d, "fields"), "label") },
+		"data.fields[0].differs":                  func(d map[string]any) { delete(first(d, "fields"), "differs") },
+		"data.fields[0].values[0].text":           func(d map[string]any) { delete(first(first(d, "fields"), "values"), "text") },
+		"data.fields[0].values[0].organisation_i": func(d map[string]any) { delete(first(first(d, "fields"), "values"), "organisation_ids") },
+		"data.sources[0].notes":                   func(d map[string]any) { delete(first(d, "sources"), "notes") },
+		"data.sources[0].organisation.id":         func(d map[string]any) { delete(first(d, "sources")["organisation"].(map[string]any), "id") },
+		"data.last_contact.organisation":          func(d map[string]any) { delete(d["last_contact"].(map[string]any), "organisation") },
+	} {
+		if ans := read(change); ans.Class != transport.Protocol || !strings.Contains(ans.Message, field) {
+			t.Errorf("%s: %v %q", field, ans.Class, ans.Message)
+		}
+	}
+}

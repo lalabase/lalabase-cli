@@ -51,3 +51,38 @@ func TestThePeopleWorkAgainstTheFixture(t *testing.T) {
 		t.Errorf("before R1: %v", ans.Class)
 	}
 }
+
+// P2: every person has a card, whoever's id asks for it; an id of nobody, and a
+// fixture before R1, have none.
+func TestEveryPersonHasACardInTheFixture(t *testing.T) {
+	f, a, c := serve(t, Normal)
+	ctx := context.Background()
+	if report := reportOf(t, a, c); report.Via["person"] != features.REST {
+		t.Fatalf("via %v (missing %v)", report.Via["person"], report.Missing["person"])
+	}
+	for n := 1; n <= PeopleCount; n++ {
+		p, ans := api.DecodePersonREST(a.PersonRESTAnswer(ctx, PersonID(n)))
+		if !ans.OK() || api.CheckPerson(PersonID(n), p) != nil || p.Fields[0].Key != "name" {
+			t.Fatalf("#%d: %v %q %+v", n, ans.Class, ans.Message, p)
+		}
+	}
+	other := OrgB + ":person:00000000-0000-4000-8000-000000000901"
+	p, ans := api.DecodePersonREST(a.PersonRESTAnswer(ctx, other))
+	if !ans.OK() || p.ID != PersonID(1) || api.CheckPerson(other, p) != nil || p.Sources[1].Notes == nil {
+		t.Fatalf("the other organisation's id: %v %+v", ans.Class, p)
+	}
+	if last := f.Requests()[len(f.Requests())-1]; last.Route != "all_people.show" {
+		t.Errorf("recorded as %q", last.Route)
+	}
+	if ans := a.PersonRESTAnswer(ctx, OrgA+":person:nobody"); ans.Class != transport.NotFound {
+		t.Errorf("nobody: %v", ans.Class)
+	}
+	before, err := New(Normal, contract.Raw(), BeforeR1())
+	if err != nil {
+		t.Fatal(err)
+	}
+	old, _ := clientOf(t, before)
+	if ans := old.PersonRESTAnswer(ctx, PersonID(1)); ans.Class != transport.NotFound {
+		t.Errorf("before R1: %v", ans.Class)
+	}
+}

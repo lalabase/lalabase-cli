@@ -500,6 +500,12 @@ const (
 	LabelDepartment
 	LabelCompany
 	LabelLastContact
+	// P2: the card of a person.
+	LabelSalutation
+	LabelEmail
+	LabelPhone
+	LabelDetail
+	NotesFrom
 	LastContactOf
 	ContactMeeting
 	ContactTicket
@@ -752,5 +758,6 @@ var english = map[ID]string{
 	UnnamedPerson: "Unnamed person", KindMember: "Member", KindContact: "Contact",
 	KnownIn: "in %s", KnownInMore: "in %s +%d",
 	LabelFunction: "Function", LabelDepartment: "Department", LabelCompany: "Company", LabelLastContact: "Last contact",
+	LabelSalutation: "Salutation", LabelEmail: "Email", LabelPhone: "Phone", LabelDetail: "Detail", NotesFrom: "Notes from %s",
 	LastContactOf: "%s (%s)", ContactMeeting: "meeting", ContactTicket: "ticket",
 }

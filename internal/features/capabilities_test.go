@@ -118,8 +118,8 @@ var ticketView = []string{"tickets", "tickets_search", "ticket", "ticket_posts_p
 // ownWay are the other features that name capabilities, each with a test of
 // its own: the booking (K6), the comment (K3a), the meetings, the meeting and
 // how many an organisation has (K7a, K7b, K7e), the conversations, the conversation, its read mark and a reply
-// (N1 to N4), the people (P1).
-var ownWay = []string{bookFeature, commentFeature, meetingsFeature, meetingFeature, organisationMeetingsFeature, conversationsFeature, conversationFeature, conversationReadFeature, conversationReplyFeature, peopleFeature}
+// (N1 to N4), the people and one of them (P1, P2).
+var ownWay = []string{bookFeature, commentFeature, meetingsFeature, meetingFeature, organisationMeetingsFeature, conversationsFeature, conversationFeature, conversationReadFeature, conversationReplyFeature, peopleFeature, personFeature}
 
 // K1: a server that lists the capabilities of the core's R1 gets the
 // ticket view over REST, feature by feature; one before R1 (its /me of
@@ -446,8 +446,12 @@ func TestTheMeetingsOfAnOrganisationTakeTheRESTWayAlone(t *testing.T) {
 	}
 }
 
-// peopleFeature is the feature of the people of all organisations (P1).
-const peopleFeature = "people"
+// peopleFeature is the feature of the people of all organisations (P1),
+// personFeature that of the card of one (P2).
+const (
+	peopleFeature = "people"
+	personFeature = "person"
+)
 
 // P1: the people have the REST way alone; a server before API 1.19 keeps
 // everything else.
@@ -460,5 +464,18 @@ func TestThePeopleTakeTheRESTWayAlone(t *testing.T) {
 	report := Detect(contractServer, tools, slices.DeleteFunc(slices.Clone(caps), func(c string) bool { return c == "all_people.list" }))
 	if report.Enabled[peopleFeature] || !report.Enabled["inbox"] || !slices.Equal(report.Missing[peopleFeature], []string{"capability all_people.list"}) {
 		t.Fatalf("on %v, missing %v", report.Enabled[peopleFeature], report.Missing[peopleFeature])
+	}
+}
+
+// P2: the card of a person has the REST way alone; without it the list stays.
+func TestThePersonTakesTheRESTWayAlone(t *testing.T) {
+	tools, _ := contractTools(t)
+	caps := contractCapabilities(t)
+	if on := Detect(contractServer, tools, caps); !on.Enabled[personFeature] || on.Via[personFeature] != REST {
+		t.Fatalf("on %v via %v, missing %v", on.Enabled[personFeature], on.Via[personFeature], on.Missing[personFeature])
+	}
+	report := Detect(contractServer, tools, slices.DeleteFunc(slices.Clone(caps), func(c string) bool { return c == "all_people.show" }))
+	if report.Enabled[personFeature] || !report.Enabled[peopleFeature] || !slices.Equal(report.Missing[personFeature], []string{"capability all_people.show"}) {
+		t.Fatalf("on %v, people %v, missing %v", report.Enabled[personFeature], report.Enabled[peopleFeature], report.Missing[personFeature])
 	}
 }

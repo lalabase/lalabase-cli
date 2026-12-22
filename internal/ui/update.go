@@ -91,6 +91,8 @@ func (m Model) update(msg tea.Msg) (Model, tea.Cmd) {
 		return m.receiveMessages(msg)
 	case gateway.PeopleResult:
 		return m.receivePeople(msg)
+	case gateway.PersonResult:
+		return m.receivePerson(msg)
 	case gateway.ConversationResult:
 		return m.receiveConversation(msg)
 	case gateway.ConversationPostsResult:
@@ -593,6 +595,8 @@ func (m Model) open() (Model, tea.Cmd) {
 			return m.openMeeting()
 		case a.messages != nil:
 			return m.openConversation()
+		case a.people != nil:
+			return m.openPerson()
 		case a.projects != nil:
 			if a.projects.section == sectionMeetings {
 				return m.openMeetings(a.projects.selected)

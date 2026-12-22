@@ -246,7 +246,7 @@ func TestEveryReaderOfPrivateMattersStaysInMemory(t *testing.T) {
 			t.Errorf("%s: memory only %v", s.Name, s.MemoryOnly)
 		}
 	}
-	if got := MemoryOnly(); !slices.Equal(got, []string{MeetingsRESTSpec.Name, MeetingRESTSpec.Name, OrganisationMeetingsRESTSpec.Name, ConversationsRESTSpec.Name, ConversationRESTSpec.Name, ConversationPostsRESTSpec.Name, MarkConversationSpec.Name, PostToConversationSpec.Name, PeopleRESTSpec.Name}) {
+	if got := MemoryOnly(); !slices.Equal(got, []string{MeetingsRESTSpec.Name, MeetingRESTSpec.Name, OrganisationMeetingsRESTSpec.Name, ConversationsRESTSpec.Name, ConversationRESTSpec.Name, ConversationPostsRESTSpec.Name, MarkConversationSpec.Name, PostToConversationSpec.Name, PeopleRESTSpec.Name, PersonRESTSpec.Name}) {
 		t.Fatalf("%q", got)
 	}
 }
