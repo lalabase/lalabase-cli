@@ -227,6 +227,8 @@ type app struct {
 	// conversationMarks are the read marks (N3), by conversation, each the
 	// last of its conversation.
 	conversationMarks map[string]*conversationMark
+	// replies are the replies on their way or unclear (N4), by conversation.
+	replies map[string]*ticketOp
 	// previewToken names the timer of the row the cursor rests on: only the
 	// wake-up with the current token reads a preview.
 	previewToken uint64
@@ -297,7 +299,7 @@ func (a *app) reset() {
 	a.titles = map[string]*title{}
 	a.marks, a.origin = map[string]*markOp{}, nil
 	a.bookings, a.bookNotices, a.groupNotice = map[string]*ticketOp{}, nil, bookNotice{}
-	a.comments, a.drafts = map[string]*ticketOp{}, map[string]string{}
+	a.comments, a.replies, a.drafts = map[string]*ticketOp{}, map[string]*ticketOp{}, map[string]string{}
 	a.pause = time.Time{}
 }
 

@@ -210,6 +210,9 @@ func (m *Model) expire() {
 	for _, op := range a.comments {
 		op.cancel()
 	}
+	for _, op := range a.replies {
+		op.cancel()
+	}
 	for _, op := range a.conversationMarks {
 		op.cancel()
 	}

@@ -338,6 +338,7 @@ const (
 	AgentNotSettled
 	// M1: the dialog.
 	DialogTitle
+	DialogTitleNamed
 	DialogCaret
 	DialogSending
 	DialogRefused
@@ -453,6 +454,20 @@ const (
 	ReadRefused
 	ReadForbidden
 	ReadUnknown
+	// N4: a reply, and what stands where a conversation takes none.
+	ReplyHelp
+	ReplyAction
+	ReplyDone
+	ReplyNotDone
+	ReplyNotSent
+	ReplyRateLimited
+	ReplyForbidden
+	ReplyBusy
+	ReplyUnclearReading
+	ReplyUnclear
+	ReplyUnclearNotice
+	NoReplyAlone
+	NoReply
 	FileTakenBack
 	FilesTakenBack
 	EntryAdded
@@ -643,7 +658,7 @@ var english = map[ID]string{
 	AgentNotSettled: "The agents of #%d could not be updated: %s",
 	// M1: the box's title, the caret of the active field, what stands in
 	// the box's error line, and the keys of a field.
-	DialogTitle: "%s · #%d %s", DialogCaret: "\u258f",
+	DialogTitle: "%s · #%d %s", DialogTitleNamed: "%s · %s", DialogCaret: "\u258f",
 	DialogSending: "Sending\u2026", DialogRefused: "Not sent", DialogCut: "%s cut at %d characters",
 	DialogRequired: "%s is required",
 	BookKey:        "b", BookHelp: "book time", BookAction: "Book time", BookSendHelp: "book",
@@ -690,8 +705,16 @@ var english = map[ID]string{
 	ReadNotSent:     "Not marked as read; the server was not reached. R tries again.",
 	ReadRateLimited: "Not marked as read; rate limited. R tries again.",
 	ReadRefused:     "Not marked as read: %s", ReadForbidden: "You may not mark this conversation",
-	ReadUnknown:   "Result of marking as read unknown. R reads again.",
-	FileTakenBack: "1 file taken back", FilesTakenBack: "%d files taken back",
+	ReadUnknown: "Result of marking as read unknown. R reads again.",
+	ReplyHelp:   "reply", ReplyAction: "Reply", ReplyDone: "Reply sent in %s", ReplyNotDone: "Reply not sent in %s: %s",
+	ReplyNotSent: "Not sent; the server was not reached", ReplyRateLimited: "Not sent; rate limited",
+	ReplyForbidden: "You may not write in this conversation", ReplyBusy: "A reply in this conversation is still on its way",
+	ReplyUnclearReading: "Not clear whether it was sent; reading the conversation\u2026",
+	ReplyUnclear:        "Not clear whether it was sent; check the conversation behind this box",
+	ReplyUnclearNotice:  "Not clear whether it was sent in %s; check the conversation",
+	NoReplyAlone:        "No reply possible; nobody else is here.",
+	NoReply:             "No reply possible in this conversation.",
+	FileTakenBack:       "1 file taken back", FilesTakenBack: "%d files taken back",
 	EntryAdded: "%s added somebody.", EntryRemoved: "%s removed somebody.",
 	EntryAccepted: "%s accepted an invitation and takes part now.", EntryEnded: "Somebody no longer takes part.",
 	EntrySuccessor: "A successor joined, agreed by %s.", EntryOther: "The conversation was changed.",

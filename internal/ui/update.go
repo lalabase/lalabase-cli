@@ -111,6 +111,8 @@ func (m Model) update(msg tea.Msg) (Model, tea.Cmd) {
 			switch msg.Kind {
 			case gateway.Comment:
 				return m.endOnTicket(m.app.commentWrites(), msg)
+			case gateway.Reply:
+				return m.endOnTicket(m.app.replyWrites(), msg)
 			case gateway.MarkConversation:
 				return m.receiveConversationMark(msg)
 			}

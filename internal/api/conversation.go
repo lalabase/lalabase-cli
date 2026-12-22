@@ -34,16 +34,15 @@ var ConversationRESTSpec = Spec{
 // files alone, and neither an author once the account was erased.
 var ConversationPostsRESTSpec = Spec{
 	Name: "GET /api/v1/conversations/:conversation_id/posts", Path: "/api/v1/conversations/:conversation_id/posts",
-	Required: []string{
-		"data[].id", "data[].position", "data[].kind", "data[].system_event?",
-		"data[].author?.id", "data[].author?.name?", "data[].created_at", "data[].text?",
-		"meta.older?", "meta.newer",
-	},
+	Required: append(under("data[]", conversationPostFields), "meta.older?", "meta.newer"),
 	// Since API 1.29: the files of a message, each read as an Attachment, and
 	// how many were taken back.
 	Newer:      []string{"data[].files[]", "data[].withdrawn_files"},
 	MemoryOnly: true,
 }
+
+// conversationPostFields are what every post carries, read or written.
+var conversationPostFields = []string{"id", "position", "kind", "system_event?", "author?.id", "author?.name?", "created_at", "text?"}
 
 // The kinds of a post.
 const (
@@ -51,9 +50,15 @@ const (
 	PostSystem  = "system"
 )
 
+// The states of a conversation the client knows, an open list: a person can
+// write in an open one alone, not where nobody else reads any more.
+const (
+	ConversationOpen  = "open"
+	ConversationAlone = "alone"
+)
+
 // Conversation is one conversation without its posts. ReadPosition is the
-// position of the newest post the person has read, 0 for none; State is an
-// open list of words, "open" the one a person can write in.
+// position of the newest post the person has read, 0 for none.
 type Conversation struct {
 	ConversationHead
 	Project          *Ref   `json:"project"`
@@ -209,6 +214,41 @@ func (a *API) MarkConversationRead(ctx context.Context, id, upTo, key string) (C
 	ans := a.write(ctx, MarkConversationSpec, strings.Replace(MarkConversationSpec.Path, ":id", conversation, 1), body, key, &out)
 	if !ans.OK() {
 		return ConversationMark{}, ans
+	}
+	return out.Data, ans
+}
+
+// PostToConversationSpec is a message into a conversation over REST (N4, API
+// 1.18), always plain text. It answers the message as a page of posts has it.
+// The server waits for a first request with the same key instead of writing
+// twice.
+var PostToConversationSpec = Spec{
+	Name: "POST /api/v1/conversations/:conversation_id/posts", Path: "/api/v1/conversations/:conversation_id/posts",
+	Method:     http.MethodPost,
+	Required:   under("data", conversationPostFields),
+	Newer:      []string{"data.files[]", "data.withdrawn_files"},
+	MemoryOnly: true,
+}
+
+// PostToConversation writes body into a conversation. seenUpTo is the newest
+// post the person has seen, "" for none to name: the server marks the
+// conversation as read up to it, in the same step. key is the idempotency key
+// of the person's action.
+func (a *API) PostToConversation(ctx context.Context, id, body, seenUpTo, key string) (ConversationPost, transport.Answer) {
+	conversation, ok := segment(id)
+	if !ok {
+		return ConversationPost{}, noSegment(PostToConversationSpec, "conversation")
+	}
+	var out struct {
+		Data ConversationPost `json:"data"`
+	}
+	sent := struct {
+		Body     string `json:"body"`
+		SeenUpTo string `json:"seen_up_to,omitempty"`
+	}{body, seenUpTo}
+	ans := a.write(ctx, PostToConversationSpec, strings.Replace(PostToConversationSpec.Path, ":conversation_id", conversation, 1), sent, key, &out)
+	if !ans.OK() {
+		return ConversationPost{}, ans
 	}
 	return out.Data, ans
 }

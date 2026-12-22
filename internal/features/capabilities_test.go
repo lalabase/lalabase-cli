@@ -117,9 +117,9 @@ var ticketView = []string{"tickets", "tickets_search", "ticket", "ticket_posts_p
 
 // ownWay are the other features that name capabilities, each with a test of
 // its own: the booking (K6), the comment (K3a), the meetings and the meeting
-// (K7a, K7b), the conversations, the conversation and its read mark (N1 to
-// N3).
-var ownWay = []string{bookFeature, commentFeature, meetingsFeature, meetingFeature, conversationsFeature, conversationFeature, conversationReadFeature}
+// (K7a, K7b), the conversations, the conversation, its read mark and a reply
+// (N1 to N4).
+var ownWay = []string{bookFeature, commentFeature, meetingsFeature, meetingFeature, conversationsFeature, conversationFeature, conversationReadFeature, conversationReplyFeature}
 
 // K1: a server that lists the capabilities of the core's R1 gets the
 // ticket view over REST, feature by feature; one before R1 (its /me of
@@ -292,19 +292,31 @@ func TestAConversationNeedsBothItsReads(t *testing.T) {
 	}
 }
 
-// conversationReadFeature is the feature of the read mark (N3).
-const conversationReadFeature = "conversation_read"
+// The features of the read mark (N3) and of a reply (N4).
+const (
+	conversationReadFeature  = "conversation_read"
+	conversationReplyFeature = "conversation_reply"
+)
 
-// N3: without the read mark a conversation is read as before.
-func TestTheReadMarkIsAFeatureOfItsOwn(t *testing.T) {
+// N3, N4: without the read mark or a reply a conversation is read as before,
+// and neither needs the other.
+func TestEveryWriteOnAConversationIsAFeatureOfItsOwn(t *testing.T) {
 	tools, _ := contractTools(t)
 	caps := contractCapabilities(t)
-	if on := Detect(contractServer, tools, caps); !on.Enabled[conversationReadFeature] || on.Via[conversationReadFeature] != REST {
-		t.Fatalf("on %v via %v", on.Enabled[conversationReadFeature], on.Via[conversationReadFeature])
-	}
-	report := Detect(contractServer, tools, slices.DeleteFunc(slices.Clone(caps), func(c string) bool { return c == "conversations.read" }))
-	if report.Enabled[conversationReadFeature] || !report.Enabled[conversationFeature] {
-		t.Fatalf("without it: on %v, the conversation %v", report.Enabled[conversationReadFeature], report.Enabled[conversationFeature])
+	writes := map[string]string{conversationReadFeature: "conversations.read", conversationReplyFeature: "conversations.post"}
+	for feature, capability := range writes {
+		if on := Detect(contractServer, tools, caps); !on.Enabled[feature] || on.Via[feature] != REST {
+			t.Fatalf("%s: on %v via %v", feature, on.Enabled[feature], on.Via[feature])
+		}
+		report := Detect(contractServer, tools, slices.DeleteFunc(slices.Clone(caps), func(c string) bool { return c == capability }))
+		for name := range writes {
+			if report.Enabled[name] != (name != feature) {
+				t.Errorf("without %s: %s on %v", capability, name, report.Enabled[name])
+			}
+		}
+		if !report.Enabled[conversationFeature] {
+			t.Errorf("without %s: no conversation", capability)
+		}
 	}
 }
 

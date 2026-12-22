@@ -284,3 +284,50 @@ func TestAReadMarkConfirmsItsConversationAlone(t *testing.T) {
 		}
 	}
 }
+
+// N4: a reply. It counts only when the server answers a message that stands
+// behind the post the person had seen. Anything else is an answer nobody can
+// place, sent: the message may stand there.
+func TestAReplyIsConfirmedByAMessageAlone(t *testing.T) {
+	data := func(b map[string]any) map[string]any { return b["data"].(map[string]any) }
+	for name, tc := range map[string]struct {
+		edit     func(b map[string]any)
+		position int
+		ok       bool
+	}{
+		"behind the post seen": {nil, 4, true},
+		"nothing seen":         {nil, 0, true},
+		"at the post seen":     {nil, 5, false},
+		"a system entry":       {func(b map[string]any) { data(b)["kind"] = "system" }, 4, false},
+		"no id":                {func(b map[string]any) { data(b)["id"] = "" }, 4, false},
+		"files below zero":     {func(b map[string]any) { data(b)["withdrawn_files"] = -1 }, 4, false},
+	} {
+		srv := serveRecorded(t, "POST /api/v1/conversations/:conversation_id/posts", "ok", tc.edit)
+		gw, _, _ := meetingsGateway(t, srv)
+		w := WriteTicket{Session: 7, Op: 1, Kind: Reply, Key: "lalabase-reply-7-1-1", Conversation: talk, Value: "text", Position: tc.position}
+		if tc.position > 0 {
+			w.Seen = "post-4"
+		}
+		r := writeResult(t, gw.Write(context.Background(), w))
+		if r.Answer.OK() != tc.ok || !tc.ok && r.Answer.Class != transport.Protocol || !r.Answer.Sent || r.WriteTicket != w || (r.Post.Position == 5) != tc.ok {
+			t.Errorf("%s: %v %q sent %v, %+v", name, r.Answer.Class, r.Answer.Message, r.Answer.Sent, r.Post)
+		}
+	}
+	whole := WriteTicket{Op: 1, Kind: Reply, Conversation: talk, Value: "text", Seen: "post-1", Position: 1}
+	if err := CheckWriteTicket(whole); err != nil || whole.Target() != talk {
+		t.Fatal(err, whole.Target())
+	}
+	for name, change := range map[string]func(w *WriteTicket){
+		"no conversation":      func(w *WriteTicket) { w.Conversation = "" },
+		"no text":              func(w *WriteTicket) { w.Value = "" },
+		"a post, no position":  func(w *WriteTicket) { w.Position = 0 },
+		"a position, no post":  func(w *WriteTicket) { w.Seen = "" },
+		"a position below one": func(w *WriteTicket) { w.Position = -1 },
+	} {
+		w := whole
+		change(&w)
+		if CheckWriteTicket(w) == nil {
+			t.Errorf("%s: accepted", name)
+		}
+	}
+}

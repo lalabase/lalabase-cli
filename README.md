@@ -31,8 +31,8 @@ The picture shows the real program with invented data.
 * **Reading tickets quickly.** Move through a project's list and the ticket
   appears beside it, with its comments and attachments. Search, or group the
   list by status.
-* **Answering and booking without a context switch.** `k` writes a comment,
-  `b` books time on the ticket.
+* **Answering and booking without a context switch.** `k` writes a comment
+  or answers a message, `b` books time on the ticket.
 * **Handing a ticket to an agent.** `x` starts Claude Code beside the ticket,
   with the ticket as its task and the folder you assigned to that project.
 * **Keeping track of several agents.** The client shows which agent is
@@ -55,7 +55,8 @@ but the daily work on tickets.
 | Reading a meeting's summary, notes and transcript | yes | yes |
 | Your messages: the list of conversations with what is unread | yes | yes |
 | Reading a conversation, marked as read as you go | yes | yes |
-| Answering, starting a conversation | yes | not yet |
+| Answering in a conversation, in plain text | yes | yes |
+| Starting a conversation | yes | not yet |
 | Docs, the AI assistant | yes | no |
 | Clients, roles, settings, administration | yes | no |
 | Starting and watching Claude Code on a ticket | no | yes |

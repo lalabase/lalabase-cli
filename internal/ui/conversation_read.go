@@ -2,6 +2,7 @@ package ui
 
 import (
 	"context"
+	"slices"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/gboyke/lalabase-cli/internal/api"
@@ -64,17 +65,39 @@ func (m Model) dueMark() (*conversationDetail, api.ConversationPost) {
 		return nil, none
 	}
 	d := m.shownConversation()
-	if d == nil || !d.head.holds() || !d.posts.holds() || d.below || len(d.posts.page.Data) == 0 || !a.readMarkAllowed() {
+	if d == nil || !d.head.holds() || !a.readMarkAllowed() {
 		return nil, none
 	}
-	post := d.posts.page.Data[len(d.posts.page.Data)-1]
+	post, ok := a.newestSeen(d)
+	if !ok {
+		return nil, none
+	}
 	if c := a.conversationMarks[d.id]; c != nil && (c.running || c.post == post.ID && !c.again) {
 		return nil, none
 	}
-	if post.Position <= d.head.record.ReadPosition || a.pending(d.head.key) || a.postsOut(d) || m.small() {
+	if !a.unreadBehind(d) || a.pending(d.head.key) || m.small() {
 		return nil, none
 	}
 	return d, post
+}
+
+// newestSeen is the newest post the person has seen: the last one held, once it
+// was in sight, as the server last gave it, with no read of a newer one out.
+func (a *app) newestSeen(d *conversationDetail) (api.ConversationPost, bool) {
+	posts := d.posts.page.Data
+	if len(posts) == 0 || !d.posts.holds() || d.below || a.postsOut(d) {
+		return api.ConversationPost{}, false
+	}
+	return posts[len(posts)-1], true
+}
+
+// unreadBehind: behind the read position stands an entry that is not the
+// person's own, or one the pane does not hold. Their own needs no mark.
+func (a *app) unreadBehind(d *conversationDetail) bool {
+	read, posts := d.head.record.ReadPosition, d.posts.page.Data
+	return posts[0].Position > read+1 || slices.ContainsFunc(posts, func(p api.ConversationPost) bool {
+		return p.Position > read && !a.ownPost(p)
+	})
 }
 
 // markShown sends the mark that is due. It is asked after every message: a read
@@ -165,7 +188,7 @@ func (m Model) receiveConversationMark(r gateway.WriteResult) (Model, tea.Cmd) {
 		if r.Answer.Class == transport.NotFound {
 			// A refused write takes nothing away; the head says whether the
 			// conversation is gone.
-			return m, a.readHeadAgain(c, false)
+			return m, a.readHeadAgain(c.conversation, false)
 		}
 	}
 	return m, nil
@@ -212,17 +235,17 @@ func (a *app) afterConversationMark(c *conversationMark, mark *api.ConversationM
 		cmds = append(cmds, a.refreshMessages())
 	}
 	if head {
-		cmds = append(cmds, a.readHeadAgain(c, over))
+		cmds = append(cmds, a.readHeadAgain(c.conversation, over))
 	}
 	return tea.Batch(cmds...)
 }
 
-// readHeadAgain reads what the conversation of c is, if the pane still has it.
-// The read is the mark's, unless it starts over one that was out (over): that
+// readHeadAgain reads what the conversation id is, if the pane still has it.
+// The read is a write's, unless it starts over one that was out (over): that
 // is the person's, since no mark goes out while its own read of the head is.
-func (a *app) readHeadAgain(c *conversationMark, over bool) tea.Cmd {
+func (a *app) readHeadAgain(id string, over bool) tea.Cmd {
 	d := a.conversation
-	if d == nil || d.id != c.conversation || a.pending(d.head.key) {
+	if d == nil || d.id != id || a.pending(d.head.key) {
 		return nil
 	}
 	d.head.loading, d.head.ownRead = true, !over

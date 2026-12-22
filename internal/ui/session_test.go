@@ -263,6 +263,10 @@ type fakes struct {
 	gateTalk     bool
 	// N3: the read mark (conversation_read_harness_test.go).
 	reading readFakes
+	// N4: a reply (conversation_reply_harness_test.go), and the messages
+	// written while a test runs.
+	replying replyFakes
+	added    int
 }
 
 func (f *fakes) Me(context.Context) (api.Me, transport.Answer) {

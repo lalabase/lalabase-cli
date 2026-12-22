@@ -576,6 +576,9 @@ func (m Model) objectBindings() []binding {
 		if m.shownConversation() != nil || a.messages.index(a.messages.selected) >= 0 {
 			out = append(out, binding{Up, uitext.UpDownKey, uitext.ScrollHelp}, binding{PageUp, uitext.PageUpDownKey, uitext.PageScrollHelp})
 		}
+		if _, ok := m.replyTarget(); ok {
+			out = append(out, binding{AddComment, uitext.AddCommentKey, uitext.ReplyHelp})
+		}
 		out = append(out, binding{Back, uitext.EscapeKey, uitext.ListHelp})
 	case a.tickets != nil:
 		out = append(out, m.ticketBindings()...)

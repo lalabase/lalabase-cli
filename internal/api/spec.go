@@ -74,6 +74,7 @@ var Specs = []Spec{
 	TicketsRESTSpec, TicketRESTSpec, TicketByNumberRESTSpec, PostRESTSpec, BookTimeSpec, PostCommentSpec,
 	MeetingsRESTSpec, MeetingRESTSpec, ConversationsRESTSpec, ConversationRESTSpec, ConversationPostsRESTSpec,
 	MarkConversationSpec,
+	PostToConversationSpec,
 }
 
 // Missing returns the required paths the payload lacks, with list positions
