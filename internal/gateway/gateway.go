@@ -52,6 +52,8 @@ type Source interface {
 	MeetingsRESTAnswer(ctx context.Context, q api.MeetingQuery) transport.Answer
 	MeetingRESTAnswer(ctx context.Context, id string) transport.Answer
 	ConversationsRESTAnswer(ctx context.Context, q api.ConversationQuery) transport.Answer
+	ConversationRESTAnswer(ctx context.Context, id string) transport.Answer
+	ConversationPostsRESTAnswer(ctx context.Context, id string, perPage int) transport.Answer
 }
 
 // Gateway turns tickets into commands.
@@ -157,6 +159,10 @@ func (g *Gateway) Read(ctx context.Context, t Ticket) tea.Cmd {
 		return g.Meeting(ctx, t)
 	case api.ConversationsRESTSpec.Name:
 		return g.Conversations(ctx, t)
+	case api.ConversationRESTSpec.Name:
+		return g.Conversation(ctx, t)
+	case api.ConversationPostsRESTSpec.Name:
+		return g.ConversationPosts(ctx, t)
 	}
 	return func() tea.Msg {
 		err := fmt.Errorf("gateway: no read of %q", t.Key.Operation)
@@ -442,6 +448,8 @@ const (
 	MeetingPageSize = 25
 	// ConversationPageSize is N1's.
 	ConversationPageSize = 25
+	// ConversationPostsSize is N2's, the server's own.
+	ConversationPostsSize = 30
 )
 
 // CheckReadTicket says whether a ticket is one of the reads C1 sends, by
@@ -464,6 +472,10 @@ func CheckReadTicket(t Ticket) error {
 		return CheckMeetingTicket(t)
 	case api.ConversationsRESTSpec.Name:
 		return CheckConversationsTicket(t)
+	case api.ConversationRESTSpec.Name:
+		return checkConversationTicket(t, api.ConversationRESTSpec)
+	case api.ConversationPostsRESTSpec.Name:
+		return checkConversationTicket(t, api.ConversationPostsRESTSpec)
 	}
 	return fmt.Errorf("gateway: no read of %q", t.Key.Operation)
 }

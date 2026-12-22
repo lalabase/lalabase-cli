@@ -255,6 +255,12 @@ type fakes struct {
 	conversations       func(q api.ConversationQuery) transport.Answer
 	conversationQueries []api.ConversationQuery
 	gateConversations   bool
+	// N2: one conversation and its posts (conversation_harness_test.go); the
+	// gate holds both when gateTalk is set.
+	conversation func(id string) transport.Answer
+	posts        func(id string) transport.Answer
+	talkLog      []string
+	gateTalk     bool
 }
 
 func (f *fakes) Me(context.Context) (api.Me, transport.Answer) {
@@ -361,6 +367,8 @@ func defaultFakes(d recordedData) *fakes {
 	f.restTickets, f.restTicket, f.restPost = d.defaultTickets, d.defaultRESTTicket, d.defaultRESTPost
 	f.meetings, f.meeting = defaultMeetings, defaultMeeting
 	f.conversations = func(api.ConversationQuery) transport.Answer { return restNotFound() }
+	f.conversation = func(string) transport.Answer { return restNotFound() }
+	f.posts = f.conversation
 	return f
 }
 

@@ -1,0 +1,192 @@
+package gateway
+
+import (
+	"context"
+	"maps"
+	"testing"
+	"time"
+
+	"github.com/gboyke/lalabase-cli/internal/api"
+	"github.com/gboyke/lalabase-cli/internal/cache"
+	"github.com/gboyke/lalabase-cli/internal/features"
+	"github.com/gboyke/lalabase-cli/internal/queue"
+	"github.com/gboyke/lalabase-cli/internal/transport"
+)
+
+// N2: one conversation and its posts, read over REST alone, checked against
+// the question, filed only through Scope.Receive.
+
+const (
+	conversationGroup = "GET /api/v1/conversations/:id"
+	postsGroup        = "GET /api/v1/conversations/:conversation_id/posts"
+	talk              = "00000000-0000-4000-8000-000000000121"
+)
+
+// conversationKey is the read of one conversation of org, postsKey that of its
+// newest posts.
+func conversationKey(ns cache.Namespace, org, id string) cache.Key {
+	k := ns.Key(api.ConversationRESTSpec.Name)
+	k.Organisation, k.Ticket = org, id
+	return k
+}
+
+func postsKey(ns cache.Namespace, org, id string) cache.Key {
+	k := ns.Key(api.ConversationPostsRESTSpec.Name)
+	k.Organisation, k.Ticket, k.PostsPerPage = org, id, ConversationPostsSize
+	return k
+}
+
+func TestAConversationAndItsPostsAreReadOverRESTAndFiled(t *testing.T) {
+	for group, want := range map[string]string{
+		conversationGroup: "GET /api/v1/conversations/" + talk,
+		postsGroup:        "GET /api/v1/conversations/" + talk + "/posts?per_page=30",
+	} {
+		srv := serveRecorded(t, group, "ok", nil)
+		gw, scope, ns := meetingsGateway(t, srv)
+		key := conversationKey(ns, orgA, talk)
+		if group == postsGroup {
+			key = postsKey(ns, orgA, talk)
+		}
+		ticket := scope.Begin(Conversation, key, queue.User)
+		if ticket.Way != features.REST {
+			t.Fatalf("%s via %v", group, ticket.Way)
+		}
+		msg := result(t, run(gw.Read(context.Background(), ticket)))
+		switch r := msg.(type) {
+		case ConversationResult:
+			if !r.Answer.OK() || *r.Conversation.Title != "Angebot Relaunch" {
+				t.Fatalf("%v %q %+v", r.Answer.Class, r.Answer.Message, r.Conversation)
+			}
+		case ConversationPostsResult:
+			if !r.Answer.OK() || len(r.Posts.Data) != 4 {
+				t.Fatalf("%v %q %+v", r.Answer.Class, r.Answer.Message, r.Posts)
+			}
+		default:
+			t.Fatalf("%s: a %T", group, msg)
+		}
+		if got := srv.requests(); len(got) != 1 || got[0] != want {
+			t.Fatalf("sent %q, want %q", got, want)
+		}
+		store := cache.NewStore()
+		if d, ok := scope.Receive(store, msg.(Received), time.Now()); !ok || d != cache.Replace {
+			t.Fatalf("%v %v", d, ok)
+		}
+		if _, ok := store.Get(key); !ok {
+			t.Fatalf("%s: nothing filed", group)
+		}
+	}
+}
+
+// Another conversation, one of another organisation, posts out of order or
+// more of them than asked for are a contradiction, never shown.
+func TestAConversationThatIsNotTheOneAskedForIsRefused(t *testing.T) {
+	data := func(b map[string]any) map[string]any { return b["data"].(map[string]any) }
+	for name, edit := range map[string]func(b map[string]any){
+		"another conversation": func(b map[string]any) { data(b)["id"] = login },
+		"another organisation": func(b map[string]any) { data(b)["organisation"].(map[string]any)["id"] = "other" },
+		"a negative count":     func(b map[string]any) { data(b)["unread"] = -1 },
+	} {
+		srv := serveRecorded(t, conversationGroup, "ok", edit)
+		gw, scope, ns := meetingsGateway(t, srv)
+		r := result(t, run(gw.Read(context.Background(), scope.Begin(Conversation, conversationKey(ns, orgA, talk), queue.User)))).(ConversationResult)
+		if r.Answer.Class != transport.Protocol || r.Conversation.ID != "" {
+			t.Errorf("%s: %v %q", name, r.Answer.Class, r.Answer.Message)
+		}
+	}
+	posts := func(b map[string]any) []any { return b["data"].([]any) }
+	for name, c := range map[string]struct {
+		edit func(b map[string]any)
+		ok   bool
+	}{
+		"out of order": {func(b map[string]any) { posts(b)[0], posts(b)[1] = posts(b)[1], posts(b)[0] }, false},
+		"more than asked for": {func(b map[string]any) {
+			b["data"] = manyPosts(posts(b)[0].(map[string]any), ConversationPostsSize+1)
+		}, false},
+		"as many as asked for": {func(b map[string]any) { b["data"] = manyPosts(posts(b)[0].(map[string]any), ConversationPostsSize) }, true},
+		// The newest page has nothing newer.
+		"not the newest": {func(b map[string]any) { b["meta"].(map[string]any)["newer"] = true }, false},
+	} {
+		srv := serveRecorded(t, postsGroup, "ok", c.edit)
+		gw, scope, ns := meetingsGateway(t, srv)
+		r := result(t, run(gw.Read(context.Background(), scope.Begin(Conversation, postsKey(ns, orgA, talk), queue.User)))).(ConversationPostsResult)
+		if r.Answer.OK() != c.ok || !c.ok && (r.Answer.Class != transport.Protocol || len(r.Posts.Data) != 0) {
+			t.Errorf("%s: %v %q, %d posts", name, r.Answer.Class, r.Answer.Message, len(r.Posts.Data))
+		}
+	}
+}
+
+// manyPosts are n posts made from one, in their order.
+func manyPosts(post map[string]any, n int) []any {
+	out := make([]any, n)
+	for i := range out {
+		p := maps.Clone(post)
+		p["id"], p["position"] = "p"+string(rune('A'+i)), i+1
+		out[i] = p
+	}
+	return out
+}
+
+func TestAConversationTicketOutsideItsShapeSendsNothing(t *testing.T) {
+	srv := serveRecorded(t, conversationGroup, "ok", nil)
+	gw, scope, ns := meetingsGateway(t, srv)
+	for name, c := range map[string]struct {
+		area Area
+		edit func(k *cache.Key)
+	}{
+		"no conversation": {Conversation, func(k *cache.Key) { k.Ticket = "" }},
+		"nobody's":        {Conversation, func(k *cache.Key) { k.Organisation = "" }},
+		"a page":          {Conversation, func(k *cache.Key) { k.Page = 1 }},
+		"of a project":    {Conversation, func(k *cache.Key) { k.Project = website }},
+		"another size":    {Conversation, func(k *cache.Key) { k.PostsPerPage++ }},
+		"a page of posts": {Conversation, func(k *cache.Key) { k.PostsPage = 1 }},
+		"another area":    {Conversations, func(*cache.Key) {}},
+	} {
+		for _, k := range []cache.Key{conversationKey(ns, orgA, talk), postsKey(ns, orgA, talk)} {
+			c.edit(&k)
+			ticket := scope.Begin(c.area, k, queue.User)
+			r := result(t, run(gw.Read(context.Background(), ticket)))
+			if h := r.(Received).Header(); h.Answer.Class != transport.InvalidInput || CheckReadTicket(ticket) == nil {
+				t.Errorf("%s: %s: %v %q", k.Operation, name, h.Answer.Class, h.Answer.Message)
+			}
+		}
+	}
+	for _, k := range []cache.Key{conversationKey(ns, orgA, talk), postsKey(ns, orgA, talk)} {
+		if err := CheckReadTicket(scope.Begin(Conversation, k, queue.User)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Called on its own, each read refuses a ticket of the other's operation.
+	if r := result(t, run(gw.Conversation(context.Background(), scope.Begin(Conversation, postsKey(ns, orgA, talk), queue.User)))); r.(ConversationResult).Answer.Class != transport.InvalidInput {
+		t.Error("the conversation was read with the key of its posts")
+	}
+	if r := result(t, run(gw.ConversationPosts(context.Background(), scope.Begin(Conversation, conversationKey(ns, orgA, talk), queue.User)))); r.(ConversationPostsResult).Answer.Class != transport.InvalidInput {
+		t.Error("the posts were read with the key of the conversation")
+	}
+	if got := srv.requests(); len(got) != 0 {
+		t.Fatalf("sent %q", got)
+	}
+}
+
+// A conversation gone or out of reach is removed, and only it: the list it was
+// picked from stays, and another conversation.
+func TestAConversationOutOfReachIsRemovedAndTheListStays(t *testing.T) {
+	srv := serveRecorded(t, conversationGroup, "not_found", nil)
+	gw, scope, ns := meetingsGateway(t, srv)
+	store := cache.NewStore()
+	list, other, key := conversationsKey(ns, orgA, 1), conversationKey(ns, orgA, login), conversationKey(ns, orgA, talk)
+	for _, k := range []cache.Key{list, other, key} {
+		store.Apply(k, cache.Replace, []byte(`{}`), time.Now())
+	}
+	r := result(t, run(gw.Read(context.Background(), scope.Begin(Conversation, key, queue.User)))).(ConversationResult)
+	if d, ok := scope.Receive(store, r, time.Now()); !ok || d != cache.Remove {
+		t.Fatalf("%v %v", d, ok)
+	}
+	if _, ok := store.Get(key); ok {
+		t.Fatal("the conversation stayed")
+	}
+	for _, k := range []cache.Key{list, other} {
+		if _, ok := store.Get(k); !ok {
+			t.Fatalf("%s went with the conversation", k)
+		}
+	}
+}

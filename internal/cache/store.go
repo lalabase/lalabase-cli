@@ -57,7 +57,9 @@ type Key struct {
 	PerPage      int
 	Project      string
 	// C1c: the search of a ticket list, and the options of one ticket
-	// (internal/api, TicketOptions). A key of a ticket names it.
+	// (internal/api, TicketOptions). A key of one record names it here: a
+	// ticket or a meeting of its project, a conversation of its organisation
+	// (N2).
 	Query           string
 	Ticket          string
 	PostsPage       int
@@ -95,13 +97,13 @@ func (k Key) String() string {
 }
 
 // valid: a confirmed identity, an operation, and one scope: an
-// organisation or all of them (never both), or a project; a ticket needs
-// its project.
+// organisation or all of them (never both), or a project; one record (a
+// ticket, a conversation) needs its project or its organisation.
 func (k Key) valid() bool {
 	if k.ns.tokenID == "" || k.Operation == "" || (k.Global && k.Organisation != "") {
 		return false
 	}
-	if k.Ticket != "" && k.Project == "" {
+	if k.Ticket != "" && k.Project == "" && k.Organisation == "" {
 		return false
 	}
 	return k.Global || k.Organisation != "" || k.Project != ""

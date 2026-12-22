@@ -440,6 +440,17 @@ const (
 	LabelPeople
 	LabelUnreadMessages
 	LabelLastActivity
+	// N2: the conversation in the object pane, and its system entries.
+	NoMessages
+	OlderMessages
+	FileTakenBack
+	FilesTakenBack
+	EntryAdded
+	EntryRemoved
+	EntryAccepted
+	EntryEnded
+	EntrySuccessor
+	EntryOther
 	count
 )
 
@@ -663,4 +674,9 @@ var english = map[ID]string{
 	NoConversationsReach: "No conversations. Where the token reaches only some projects, it reads none.",
 	UntitledConversation: "Untitled conversation", OwnMessage: "You", OneFile: "1 file", FileCount: "%d files",
 	LabelPeople: "People", LabelUnreadMessages: "Unread messages", LabelLastActivity: "Last activity",
+	NoMessages: "No messages.", OlderMessages: "Older messages are not loaded here.",
+	FileTakenBack: "1 file taken back", FilesTakenBack: "%d files taken back",
+	EntryAdded: "%s added somebody.", EntryRemoved: "%s removed somebody.",
+	EntryAccepted: "%s accepted an invitation and takes part now.", EntryEnded: "Somebody no longer takes part.",
+	EntrySuccessor: "A successor joined, agreed by %s.", EntryOther: "The conversation was changed.",
 }

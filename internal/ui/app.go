@@ -79,6 +79,8 @@ const (
 	forFindPage
 	// forMessages: a page of the person's conversations (N1).
 	forMessages
+	// forConversation: the conversation in the object pane (N2).
+	forConversation
 )
 
 // waiter is one consumer of a read in flight: its ticket, how to cancel it,
@@ -219,6 +221,9 @@ type app struct {
 	messages           *messagesView
 	rememberedMessages map[string]position
 	messageCounts      map[string]count
+	// conversation is the conversation in the object pane (N2), of the list's
+	// selected row or, with the focus there, the one opened.
+	conversation *conversationDetail
 	// previewToken names the timer of the row the cursor rests on: only the
 	// wake-up with the current token reads a preview.
 	previewToken uint64
@@ -284,6 +289,7 @@ func (a *app) reset() {
 	a.projects, a.tickets, a.detail, a.meetings, a.meeting = nil, nil, nil, nil, nil
 	a.rememberedProject, a.rememberedTickets, a.previewToken = map[string]string{}, map[string]ticketPosition{}, 0
 	a.rememberedMeetings = map[string]meetingPosition{}
+	a.conversation = nil
 	a.messages, a.rememberedMessages, a.messageCounts = nil, map[string]position{}, map[string]count{}
 	a.titles = map[string]*title{}
 	a.marks, a.origin = map[string]*markOp{}, nil

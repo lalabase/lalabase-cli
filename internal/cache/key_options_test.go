@@ -64,7 +64,7 @@ func TestEveryRequestOptionIsolates(t *testing.T) {
 }
 
 // A key is scoped by one organisation, explicitly by all of them, or by a
-// project (with or without a ticket); a key scoped by nothing, or by an
+// project, with or without one record of it; a key scoped by nothing, or by an
 // organisation and all of them at once, is never filed.
 func TestAKeyIsScopedByOrganisationAllOrProject(t *testing.T) {
 	ns := namespace(t, "default", "https://a.example", "tok")
@@ -73,6 +73,11 @@ func TestAKeyIsScopedByOrganisationAllOrProject(t *testing.T) {
 		"project":      ticketList(ns, "p-1", "", 1),
 		"ticket":       ticket(ns, "p-1", "t-1"),
 		"organisation": func() Key { k := ns.Key("GET /api/v1/projects"); k.Organisation = "org-1"; return k }(),
+		"one record of an organisation": func() Key {
+			k := ns.Key("GET /api/v1/conversations/:id")
+			k.Organisation, k.Ticket = "org-1", "c-1"
+			return k
+		}(),
 	} {
 		s.Apply(k, Replace, []byte(`x`), t0)
 		if _, ok := s.Get(k); !ok {
@@ -83,6 +88,7 @@ func TestAKeyIsScopedByOrganisationAllOrProject(t *testing.T) {
 		"nothing":          ns.Key("list_tickets"),
 		"org and all":      func() Key { k := ticketList(ns, "p-1", "", 1); k.Organisation, k.Global = "org-1", true; return k }(),
 		"ticket, no proj.": func() Key { k := ticket(ns, "", "t-1"); return k }(),
+		"one of all":       func() Key { k := ticket(ns, "", "t-1"); k.Global = true; return k }(),
 	} {
 		s.Apply(k, Replace, []byte(`x`), t0)
 		if _, ok := s.Get(k); ok {

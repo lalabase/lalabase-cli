@@ -50,6 +50,7 @@ const (
 	talkOffer    = "00000000-0000-4000-8000-000000000121" // a title, two unread
 	talkAlone    = "00000000-0000-4000-8000-000000000122"
 	talkUntitled = "00000000-0000-4000-8000-000000000123" // the last word the person's own
+	talkRound    = "00000000-0000-4000-8000-000000000124" // an account that is gone
 	talkHostile  = "00000000-0000-4000-8000-000000000901" // B's
 	talkFiles    = "00000000-0000-4000-8000-000000000902" // B's
 )
@@ -59,6 +60,7 @@ const (
 const (
 	hostileTalk  = "Plan \x1b[31mred\x1b[0m \u202eevil"
 	hostileName  = "Mallory \x1b]52;c;cGF3bmVk\x07\u202eeve"
+	override     = "\u202e"
 	hostileWords = "first \x1b[2Jline\nsecond line"
 )
 
@@ -153,7 +155,18 @@ func shrinking(rows []api.ConversationRow, sizes ...int) func(q api.Conversation
 func newMessagesHarness(t *testing.T) *harness {
 	t.Helper()
 	h := newRESTHarness(t)
-	h.serveConversations(map[string][]api.ConversationRow{orgA: conversationRows(t, orgA), orgB: conversationRows(t, orgB)})
+	a, b := conversationRows(t, orgA), conversationRows(t, orgB)
+	h.serveConversations(map[string][]api.ConversationRow{orgA: a, orgB: b})
+	h.serveTalk(slices.Concat(a, b)...)
+	return h
+}
+
+// newFactsHarness is one whose server lists the conversations and reads none:
+// the pane shows the facts of the selected row alone (N1).
+func newFactsHarness(t *testing.T) *harness {
+	t.Helper()
+	h := newMessagesHarness(t)
+	h.setToken(h.d.me.Token.ReadOnly, "conversations.show")
 	return h
 }
 

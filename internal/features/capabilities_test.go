@@ -117,8 +117,8 @@ var ticketView = []string{"tickets", "tickets_search", "ticket", "ticket_posts_p
 
 // ownWay are the other features that name capabilities, each with a test of
 // its own: the booking (K6), the comment (K3a), the meetings and the meeting
-// (K7a, K7b), the conversations (N1).
-var ownWay = []string{bookFeature, commentFeature, meetingsFeature, meetingFeature, conversationsFeature}
+// (K7a, K7b), the conversations and the conversation (N1, N2).
+var ownWay = []string{bookFeature, commentFeature, meetingsFeature, meetingFeature, conversationsFeature, conversationFeature}
 
 // K1: a server that lists the capabilities of the core's R1 gets the
 // ticket view over REST, feature by feature; one before R1 (its /me of
@@ -271,6 +271,25 @@ func TestOneMeetingTakesTheRESTWayAlone(t *testing.T) {
 
 // conversationsFeature is the feature of the person's conversations (N1).
 const conversationsFeature = "conversations"
+
+// conversationFeature is the feature of one conversation in the pane (N2).
+const conversationFeature = "conversation"
+
+// N2: one conversation needs its two reads; the list stays on without them.
+func TestAConversationNeedsBothItsReads(t *testing.T) {
+	tools, _ := contractTools(t)
+	caps := contractCapabilities(t)
+	if on := Detect(contractServer, tools, caps); !on.Enabled[conversationFeature] || on.Via[conversationFeature] != REST {
+		t.Fatalf("on %v via %v", on.Enabled[conversationFeature], on.Via[conversationFeature])
+	}
+	for _, capability := range []string{"conversations.show", "conversations.posts"} {
+		listed := slices.DeleteFunc(slices.Clone(caps), func(c string) bool { return c == capability })
+		report := Detect(contractServer, tools, listed)
+		if report.Enabled[conversationFeature] || !report.Enabled[conversationsFeature] || !slices.Equal(report.Missing[conversationFeature], []string{"capability " + capability}) {
+			t.Errorf("without %s: on %v, missing %v", capability, report.Enabled[conversationFeature], report.Missing[conversationFeature])
+		}
+	}
+}
 
 // N1: conversations have the REST way alone; conversations.list turns the
 // list on, and nothing of theirs without it. A server before API 1.18

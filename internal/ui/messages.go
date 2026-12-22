@@ -16,7 +16,8 @@ import (
 
 // The messages section (N1): the person's conversations, of all
 // organisations or of one, page by page, the newest post first; the object
-// pane shows the selected row's facts. The memory keeps the pages for this
+// pane shows the selected row's facts, until Enter opens the conversation
+// (conversation.go). The memory keeps the pages for this
 // session alone (api.Spec.MemoryOnly), and nothing here asks the disk:
 // messages between people stay off it.
 //
@@ -124,6 +125,7 @@ func (a *app) leaveMessages() {
 	if a.messages != nil {
 		a.rememberMessages()
 		a.cancelArea(gateway.Conversations)
+		a.dropConversation()
 		a.messages = nil
 	}
 }
@@ -170,6 +172,7 @@ func (m Model) turnMessagesPage(delta int) (Model, tea.Cmd) {
 	v.selected, v.offset, v.corrected = "", 0, false
 	a.rememberMessages()
 	m.focus = view.List
+	a.dropConversation()
 	return m, a.loadMessages()
 }
 
@@ -215,10 +218,10 @@ func (m Model) receiveMessages(r gateway.ConversationsResult) (Model, tea.Cmd) {
 		v.fresh(a.now())
 		v.reselect()
 		m, cmd := m.correctMessagesPage()
-		if len(v.rows) == 0 && m.focus == view.Object {
+		if len(v.rows) == 0 && m.focus == view.Object && a.conversation == nil {
 			m.focus = view.List
 		}
-		return m, cmd
+		return m, tea.Batch(cmd, m.selectionChanged())
 	case cache.Remove:
 		v.rows, v.total, v.selected = nil, 0, ""
 		v.removed()
@@ -227,6 +230,7 @@ func (m Model) receiveMessages(r gateway.ConversationsResult) (Model, tea.Cmd) {
 			// as one that is not there: the token's reach is the reason.
 			v.err = uitext.Inline(uitext.NoConversationsReach)
 		}
+		a.dropConversation()
 		if m.focus == view.Object {
 			m.focus = view.List
 		}
@@ -333,7 +337,7 @@ func (m Model) messagesColumn() present.Column {
 		if l := r.LastMessage; l != nil {
 			secondary += " · " + writerOf(l) + ": " + firstWords(l)
 		}
-		row := present.Row{Primary: present.NewInline(a.conversationName(r)), Secondary: present.NewInline(secondary)}
+		row := present.Row{Primary: present.NewInline(a.conversationName(r.ConversationHead)), Secondary: present.NewInline(secondary)}
 		if r.Unread > 0 {
 			row.Trailing, row.TrailingStyle = uitext.Fill(uitext.CountValue, r.Unread), present.Strong
 		}
@@ -342,25 +346,25 @@ func (m Model) messagesColumn() present.Column {
 	return c
 }
 
-// conversationColumn is the object pane in the messages section: the facts of
-// the selected row, from the row alone.
-func (m Model) conversationColumn() present.Column {
+// conversationFactsColumn is the pane for a conversation that was not opened:
+// the facts of its row, from the row alone.
+func (m Model) conversationFactsColumn(id string) present.Column {
 	a := m.app
 	v := a.messages
 	c := present.Column{Title: uitext.Inline(uitext.Conversation), Cursor: -1}
-	i := v.index(v.selected)
+	i := v.index(id)
 	if i < 0 {
 		c.Text = uitext.Body(uitext.NoItem)
 		return c
 	}
 	r := v.rows[i]
-	title := titleOf(r)
+	title := titleOf(r.ConversationHead)
 	if title == "" {
 		title = uitext.Inline(uitext.UntitledConversation).String()
 	}
 	lines := []string{
 		labelLine(uitext.LabelTitle, title),
-		labelLine(uitext.LabelPeople, a.peopleOf(r)),
+		labelLine(uitext.LabelPeople, strings.Join(a.peopleOf(r.ConversationHead), ", ")),
 		labelLine(uitext.LabelOrganisation, textOr(r.Organisation.Name, uitext.UnnamedOrganisation)),
 		labelLine(uitext.LabelUnreadMessages, uitext.Fill(uitext.CountValue, r.Unread).String()),
 		labelLine(uitext.LabelLastActivity, a.when(r.LastPostAt)),
@@ -381,7 +385,7 @@ func (m Model) conversationColumn() present.Column {
 
 // titleOf is the title of a conversation, cleaned, or "" when nothing
 // readable is left of it; many have none.
-func titleOf(r api.ConversationRow) string {
+func titleOf(r api.ConversationHead) string {
 	if r.Title == nil {
 		return ""
 	}
@@ -393,7 +397,7 @@ func titleOf(r api.ConversationRow) string {
 
 // conversationName is the one line that names a conversation: its title, else
 // the names of the other people in it, else that it has no title.
-func (a *app) conversationName(r api.ConversationRow) string {
+func (a *app) conversationName(r api.ConversationHead) string {
 	if title := titleOf(r); title != "" {
 		return title
 	}
@@ -411,7 +415,7 @@ func (a *app) conversationName(r api.ConversationRow) string {
 }
 
 // peopleOf names everybody in a conversation, the person as "Name (you)".
-func (a *app) peopleOf(r api.ConversationRow) string {
+func (a *app) peopleOf(r api.ConversationHead) []string {
 	me := a.ownID()
 	names := make([]string, 0, len(r.People))
 	for _, p := range r.People {
@@ -421,7 +425,7 @@ func (a *app) peopleOf(r api.ConversationRow) string {
 		}
 		names = append(names, name)
 	}
-	return strings.Join(names, ", ")
+	return names
 }
 
 // writerOf names who wrote the last message: "You" for one's own; an erased

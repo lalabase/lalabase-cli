@@ -1,7 +1,7 @@
 // Package inboxfixture is a loopback stand-in for a Lalabase server, for the
 // automated and the manual runs of the interface: the start, the inbox and
 // (C1c) the projects and tickets, a project's meetings (K7a) and the person's
-// conversations (N1). One handler serves both: a PTY test
+// conversations (N1, N2). One handler serves both: a PTY test
 // mounts it on a test server, the tool tools/inbox-fixture listens on
 // 127.0.0.1 for a person at a terminal.
 //
@@ -136,7 +136,8 @@ type Request struct {
 	// Route is the capability of a REST read of the ticket view (K1):
 	// tickets.list, tickets.show, tickets.by_number, posts.show; of the
 	// meetings, meetings.list and meetings.show; of the conversations,
-	// conversations.list; or of a booking (K6), time_sessions.book.
+	// conversations.list, conversations.show and conversations.posts; or of a
+	// booking (K6), time_sessions.book.
 	Route string
 	// Args are the tool's arguments, or a REST read's path ids and query
 	// under the tools' names, numbers as numbers; for a booking the ticket
@@ -162,6 +163,8 @@ type Fixture struct {
 	filePost map[string]any
 	// conversations are the person's, the newest first (N1).
 	conversations []map[string]any
+	// talks are the same conversations opened, by id (N2).
+	talks map[string]*talk
 
 	// dropped names what a scenario took out of tools/list: a tool by its
 	// name, an argument as "tool:argument". A dropped tool is unknown to
@@ -360,6 +363,9 @@ func New(scenario Scenario, contractJSON []byte, opts ...Option) (*Fixture, erro
 		return nil, err
 	}
 	f.conversations = conversationRows(recorded)
+	if f.talks, err = conversationTalks(file, f.conversations); err != nil {
+		return nil, err
+	}
 	if f.people, f.meID, err = recordedPeople(f.me, f.ticketRow, f.ticketTmpl); err != nil {
 		return nil, err
 	}
@@ -541,7 +547,7 @@ func (f *Fixture) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write(out)
 	case r.Method == http.MethodGet && r.URL.Path == "/api/v1/projects":
 		f.projects(w, r, req)
-	case r.Method == http.MethodGet && (strings.HasPrefix(r.URL.Path, "/api/v1/projects/") || strings.HasPrefix(r.URL.Path, "/api/v1/tickets/") || strings.HasPrefix(r.URL.Path, "/api/v1/meetings/") || r.URL.Path == "/api/v1/conversations"):
+	case r.Method == http.MethodGet && (strings.HasPrefix(r.URL.Path, "/api/v1/projects/") || strings.HasPrefix(r.URL.Path, "/api/v1/tickets/") || strings.HasPrefix(r.URL.Path, "/api/v1/meetings/") || strings.HasPrefix(r.URL.Path+"/", "/api/v1/conversations/")):
 		f.rest(w, r, req)
 	case r.Method == http.MethodPost && r.URL.Path == "/api/mcp":
 		f.rpc(w, r, req)
