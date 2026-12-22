@@ -109,7 +109,7 @@ func (f *fakeLauncher) OpenPage(ref uint64, p launch.Page) tea.Cmd {
 	kind := f.openKind
 	f.mu.Unlock()
 	return func() tea.Msg {
-		return launch.Done{Ref: ref, Ticket: launch.Ticket{Org: p.Org, Project: p.Project, ID: p.ID, Number: p.Number}, Kind: kind, Action: launch.OpenPageAction}
+		return launch.Done{Ref: ref, Ticket: launch.Ticket{Org: p.Org, Project: p.Project, ID: p.ID, Number: p.Number}, Kind: kind, Action: launch.OpenPageAction, Page: p.Kind}
 	}
 }
 

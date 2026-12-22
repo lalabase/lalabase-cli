@@ -147,13 +147,13 @@ The help line at the bottom always names the keys that work right now.
 | `n` `N` | next and previous hit of the find |
 | `g` | group the list by status |
 | `[` `]` | previous and next page |
-| `Tab` | description, comments, attachments of a ticket; summary, notes, transcript of a meeting |
+| `Tab` | description, comments, attachments of a ticket; summary, notes, transcript of a meeting; the next file of a conversation |
 | `e` | read a long text whole, or fold a group |
 | `R` | refresh what is shown |
 | `r` | mark a notification as read |
-| `k` | write a comment |
+| `k` | write a comment, or a reply in a conversation |
 | `b` | book time |
-| `w` | open the ticket or meeting in the browser |
+| `w` | open the ticket, meeting or conversation in the browser |
 | `x` | start Claude Code on the ticket, or jump back to its agent |
 | `A` | show the agents |
 | `d` | remove an agent |

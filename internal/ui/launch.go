@@ -12,9 +12,9 @@ import (
 )
 
 // Launcher starts Claude Code beside a ticket (C7) and opens a file of a
-// ticket or of a comment (C10, C12) or the page of a ticket or a meeting
-// (w): one command per launch, whose message is a launch.Done with the
-// same ref. The command gives the session one (launch.New); tests give a
+// ticket, of a comment (C10, C12) or of a message (N5) or the page of a
+// ticket, a meeting or a conversation (w): one command per launch, whose
+// message is a launch.Done with the same ref. The command gives the session one (launch.New); tests give a
 // fake.
 type Launcher interface {
 	Launch(ref uint64, t launch.Ticket) tea.Cmd
@@ -26,17 +26,19 @@ type Launcher interface {
 	Again(ref uint64, t launch.Ticket, a launch.Again) tea.Cmd
 	Jumps() bool
 	// OpenFile opens a file of t or of one of its comments in the browser
-	// (C10, C12); its message is a launch.Done with the same ref.
+	// (C10, C12), or of a message, t then naming its conversation (N5); its
+	// message is a launch.Done with the same ref.
 	OpenFile(ref uint64, t launch.Ticket, f launch.File) tea.Cmd
-	// OpenPage opens the page of a ticket or a meeting in the browser (w);
-	// its message is a launch.Done with the same ref and the page's ids.
+	// OpenPage opens the page of a ticket, a meeting or a conversation in
+	// the browser (w); its message is a launch.Done with the same ref, the
+	// page's kind and its ids.
 	OpenPage(ref uint64, p launch.Page) tea.Cmd
 }
 
 // launchState is the one launch at a time, the opening of a file or a
 // page among them: its number, whether it runs, and the notice of the
-// newest one with the id of the ticket it was for (of the meeting, for w
-// on a meeting). A plain notice is a hint (L2): it is shown until its
+// newest one with the id of the ticket it was for (or of the meeting or the
+// conversation). A plain notice is a hint (L2): it is shown until its
 // deadline, a problem or a launch running has none. everywhere: x was
 // pressed in the agents' list, where no ticket is shown, so its notice
 // shows wherever the person is (C9c).
@@ -59,7 +61,7 @@ const hintFor = 5 * time.Second
 // cursor may stand on another row.
 func (m Model) launchTarget() (launch.Ticket, bool) {
 	a := m.app
-	if a.deps.Launcher == nil || a.launch.busy {
+	if !a.launcherFree() {
 		return launch.Ticket{}, false
 	}
 	d := a.detail
@@ -69,12 +71,20 @@ func (m Model) launchTarget() (launch.Ticket, bool) {
 	return launch.Ticket{Org: a.detailOrg(), Project: d.project, ID: d.id, Number: d.record.Number}, true
 }
 
+// launcherFree: there is a launcher, and nothing it started still runs.
+func (a *app) launcherFree() bool { return a.deps.Launcher != nil && !a.launch.busy }
+
 // fileTarget is what Enter opens (C10, C12): the selected file of the ticket
 // the pane shows, of its attachments or of a comment, when x's conditions
-// hold and the ticket's organisation is known. Like launchTarget it reads
-// the pane's record, never the list's cursor. The name is only for the
+// hold and the ticket's organisation is known; in a conversation the marked
+// file (N5), with the conversation in the ticket's place. Like launchTarget it
+// reads the pane's record, never the list's cursor. The name is only for the
 // notice.
 func (m Model) fileTarget() (launch.Ticket, launch.File, bool) {
+	if d := m.conversationTarget(); d != nil {
+		f, ok := d.markedFile()
+		return launch.Ticket{Org: d.head.key.Organisation, ID: d.id}, f, ok
+	}
 	t, ok := m.launchTarget()
 	if !ok || m.focus != view.Object || t.Org == "" {
 		return launch.Ticket{}, launch.File{}, false
@@ -98,14 +108,27 @@ func (m Model) openFile(t launch.Ticket, f launch.File) tea.Cmd {
 	return a.deps.Launcher.OpenFile(a.launch.ref, t, f)
 }
 
+// conversationTarget is the conversation the pane shows (N5), its messages
+// read, with the pane in focus and no launch running; nil for none.
+func (m Model) conversationTarget() *conversationDetail {
+	if m.focus != view.Object || !m.app.launcherFree() {
+		return nil
+	}
+	return m.shownConversation()
+}
+
 // pageTarget is what w opens: the ticket the pane shows, when x's
-// conditions hold and its organisation is known, or the meeting the pane
-// shows, read whole, with the pane in focus and no launch running. The ids
-// are the pane's record's, never the list's cursor's.
+// conditions hold and its organisation is known, the meeting the pane shows,
+// read whole, or the conversation, once its newest messages are there, with
+// the pane in focus and no launch running. The ids are the pane's record's, never the list's
+// cursor's.
 func (m Model) pageTarget() (launch.Page, bool) {
 	a := m.app
-	if m.focus != view.Object || a.deps.Launcher == nil || a.launch.busy {
+	if m.focus != view.Object || !a.launcherFree() {
 		return launch.Page{}, false
+	}
+	if d := m.shownConversation(); d != nil {
+		return launch.Page{Kind: launch.ConversationPage, Org: d.head.key.Organisation, ID: d.id}, true
 	}
 	if a.meetingsSection() {
 		d := a.meeting
@@ -127,9 +150,14 @@ func (m Model) openPage(p launch.Page) tea.Cmd {
 	a := m.app
 	a.launch.ref++
 	a.launch.busy, a.launch.ticket, a.launch.everywhere = true, p.ID, false
-	a.launch.notice, a.launch.tone = uitext.Inline(uitext.OpeningMeetingPage), present.NoticeWaiting
-	if p.Kind == launch.TicketPage {
+	a.launch.tone = present.NoticeWaiting
+	switch p.Kind {
+	case launch.TicketPage:
 		a.launch.notice = uitext.Fill(uitext.OpeningTicketPage, p.Number)
+	case launch.ConversationPage:
+		a.launch.notice = uitext.Inline(uitext.OpeningConversationPage)
+	default:
+		a.launch.notice = uitext.Inline(uitext.OpeningMeetingPage)
 	}
 	a.clearAgentsNotice()
 	a.launch.until = time.Time{}
@@ -226,8 +254,8 @@ func launchTone(k launch.Kind) present.Style {
 	return present.NoticeProblem
 }
 
-// launchShown: the notice's place is shown (the pane shows the ticket or
-// the meeting the notice is about, or x was pressed in the agents' list
+// launchShown: the notice's place is shown (the pane shows the ticket, the
+// meeting or the conversation the notice is about, or x was pressed in the agents' list
 // and that is open: inAgents), and a hint's deadline has not come by the
 // model's clock. A problem of the list stands there only (review round 1
 // of #43): it has no deadline, and outside the list nothing would take it
@@ -240,9 +268,12 @@ func (a *app) launchShown(inAgents bool) bool {
 	return a.launch.notice.String() != "" && shown
 }
 
-// paneShows: the pane holds the ticket or, in the meetings, the meeting of
-// this id.
+// paneShows: the pane holds the ticket or, in the meetings and the messages,
+// the meeting or the conversation of this id.
 func (a *app) paneShows(id string) bool {
+	if a.messages != nil {
+		return a.conversation != nil && a.conversation.id == id
+	}
 	if a.meetingsSection() {
 		return a.meeting != nil && a.meeting.id == id
 	}
@@ -302,11 +333,13 @@ func fileNotice(d launch.Done) present.Inline {
 }
 
 // pageNotice is the status text of opening a page (w): a file's, the
-// ticket's number in place of the name; a meeting has none (Number 0).
+// ticket's number or the kind of the page in place of the name.
 func pageNotice(d launch.Done) present.Inline {
 	switch {
-	case d.Kind == launch.FileOpened && d.Ticket.Number > 0:
+	case d.Kind == launch.FileOpened && d.Page == launch.TicketPage:
 		return uitext.Fill(uitext.TicketPageOpened, d.Ticket.Number)
+	case d.Kind == launch.FileOpened && d.Page == launch.ConversationPage:
+		return uitext.Inline(uitext.ConversationPageOpened)
 	case d.Kind == launch.FileOpened:
 		return uitext.Inline(uitext.MeetingPageOpened)
 	case d.Kind == launch.NotHandedOver:

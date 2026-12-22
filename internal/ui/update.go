@@ -339,6 +339,9 @@ func (m Model) sessionKey(kind Action) (Model, tea.Cmd) {
 		if a.meetingsSection() {
 			return m.nextMeetingArea(), nil
 		}
+		if a.messages != nil {
+			return m.nextFile(), nil
+		}
 		return m.nextArea(), nil
 	case Order:
 		// o is contextual: in the details of a notification it opens the
@@ -522,6 +525,7 @@ func (m Model) scrollObject(g view.Geometry, lines int) {
 		d := a.conversation
 		d.offset = max(0, min(top, min(top, c.Offset)+lines))
 		d.atEnd = d.offset == top
+		d.markLeft = !m.markInSight()
 		d.below = d.below && !d.atEnd
 	case a.messages != nil:
 		a.messages.offset = max(0, min(top, a.messages.offset+lines))

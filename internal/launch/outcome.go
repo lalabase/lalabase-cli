@@ -88,7 +88,10 @@ type Done struct {
 	// Action is what was asked for. Agent is the agent a start recorded
 	// ("" when it recorded none), or the one the jump was for; Replaces
 	// the agent a start again replaces (C9c), whose files the launch does
-	// not touch: the interface settles it (agents.Settle).
+	// not touch: the interface settles it (agents.Settle). Page is the kind
+	// of the page an OpenPageAction was for, 0 when it was canceled before it
+	// ran.
 	Action          Action
 	Agent, Replaces string
+	Page            PageKind
 }

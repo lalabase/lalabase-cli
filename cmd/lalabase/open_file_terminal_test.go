@@ -3,6 +3,7 @@
 package main
 
 import (
+	"fmt"
 	"testing"
 
 	"github.com/gboyke/lalabase-cli/internal/inboxfixture"
@@ -65,6 +66,53 @@ func TestPTYOpenACommentsFileOverSSHStartsNothing(t *testing.T) {
 		t.Fatal(err)
 	}
 	c.finish(t, 0)
+}
+
+// N5: in a conversation Tab marks a file of a message and Enter asks to open
+// it, w its page, at every width; beside the list neither does anything.
+func TestPTYOpenFromAConversationOverSSHStartsNothing(t *testing.T) {
+	t.Parallel()
+
+	for _, width := range []uint16{80, 120} {
+		t.Run(fmt.Sprint(width), func(t *testing.T) {
+			f, url := fixtureServer(t, inboxfixture.Normal)
+			c := startTerminalWith(t, "inbox-normal", width, terminalOptions{
+				url: url, marker: "Token can write: yes", limit: inboxLimit,
+				env: []string{"SSH_CONNECTION=192.168.0.1 22 192.168.0.2 22"},
+			})
+			if err := c.ready(); err != nil {
+				t.Fatalf("%v\n%s", err, c.bytes())
+			}
+			openOffer(t, c, width)
+			c.expect(t, "the keys", width, "tab next file", "w open in browser")
+			if c.screenShows(width, "open file") {
+				t.Fatalf("enter offered without a mark:\n%s", c.bytes())
+			}
+			c.act(t, keyTab, width, "> test_document.pdf", "enter open file")
+			if err := c.until("the mark and the counts after it", readyLimit, func() bool { return conversationReads(f)["conversations.list"] == 2 }); err != nil {
+				t.Fatal(err)
+			}
+			asked := len(f.Requests())
+			c.act(t, keyEnter, width, "No browser can be opened here")
+			if n := len(f.Requests()) - asked; n != 0 {
+				t.Fatalf("opening sent %d requests", n)
+			}
+			// The interface goes on, and the mark is the conversation's.
+			c.act(t, keyEsc, width, "> Angebot Relaunch", "esc organisations")
+			c.act(t, keyDown+keyDown+keyDown+keyDown+keyDown, width, "> Conversation 6")
+			c.act(t, keyEnter, width, "floor plan.pdf", "tab next file")
+			// The notice stood with the conversation before, so what w brings is
+			// its own.
+			if c.screenShows(width, "No browser can be opened here") {
+				t.Fatalf("the notice of another conversation:\n%s", c.bytes())
+			}
+			c.act(t, "w", width, "No browser can be opened here")
+			c.act(t, keyTab, width, "> floor plan.pdf")
+			c.act(t, keyTab, width, "> offer.pdf")
+			c.act(t, keyTab, width, "> floor plan.pdf")
+			c.quit(t)
+		})
+	}
 }
 
 // C12: a server before R7 sends a count alone: the comment says so, and

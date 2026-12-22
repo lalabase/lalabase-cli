@@ -46,7 +46,7 @@ type xTarget struct {
 // agent whose start again is out (its replacement may still be settling).
 func (m Model) xNow() (xTarget, bool) {
 	a := m.app
-	if a == nil || a.deps.Launcher == nil || a.launch.busy {
+	if a == nil || !a.launcherFree() {
 		return xTarget{}, false
 	}
 	var ag agents.Agent

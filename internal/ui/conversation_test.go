@@ -71,7 +71,7 @@ Passt dir Donnerstag für die Durchsicht?`
 	for _, l := range c.Meta {
 		bar = append(bar, l.Text.String())
 	}
-	if got := strings.Join(bar, "|"); got != "Organisation|Nordlicht GmbH||Project|Website-Relaunch||People|Ben Berger|Anna Albers (you)" {
+	if got := strings.Join(bar, "|"); got != "Organisation|Nordlicht GmbH||Project|Website-Relaunch||People|Ben Berger|Anna Albers (you)||Actions|reply|refresh" {
 		t.Errorf("bar %q", got)
 	}
 	if got := strings.Join(c.Wrapped[:3], "|"); got != "Angebot Relaunch||Ben Berger  2 Jan 09:00" {

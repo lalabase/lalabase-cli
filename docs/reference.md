@@ -305,10 +305,20 @@ navigation again.
       message is there. `k` is back once that read has reached the end
       (after a failed one `R` reads again), with the text as a draft: sending
       it is a new message with a new key.
+  * **A file of a message (N5):** `Tab` puts the mark `>` on a file and
+    `Enter` opens the marked one in the browser (see "Opening a file").
+    `Tab` begins with the first file from the top of the pane on, or with the
+    last one above it, then goes to the next file, round those of the messages
+    in the pane; after you scrolled away from the mark it begins with what is in
+    sight again. `Enter` opens the marked file there too, and its notice names
+    it. Opening the conversation again and a reply at its end take the mark
+    away. Files in older messages come with `u`. `w` opens the page of the
+    conversation (see "Opening the page"). In a wide pane Actions ends the
+    bar as in a ticket, here with `w`, `k` and `R`.
   * `Esc` goes back to the list, where the pane keeps the conversation while
     its row is the selected one: `Enter` and `→` show it again without a
     request, unless the list has learned of a newer entry since; `Enter` goes
-    to its end and reads again what failed. While the pane has the focus it
+    to its end, with no file marked, and reads again what failed. While the pane has the focus it
     keeps its conversation wherever a refreshed list moves the row, or without
     one, and reads what is new when the list tells of an entry newer than it
     holds; only a list the server answers as not found takes it away. After
@@ -446,7 +456,7 @@ navigation again.
   creator, last change); every section's heading is bold and ends in a
   rule; a comment is its author in bold, its time faint, and its text
   indented below; an attachment's type, size and text status are faint.
-* **Opening a file (C10, C12).** The client shows no images. In the section of
+* **Opening a file (C10, C12, N5).** The client shows no images. In the section of
   attachments (`Tab`) the arrows select a file and `Enter` opens it in the
   default browser, on the server's own address for the file: the client
   builds that address from the profile's server and the ids, sends no request
@@ -456,7 +466,10 @@ navigation again.
   a file opens it the same way and on a comment does nothing, `e` on a file
   expands its comment, and `b` and `x` act on the ticket from anywhere. A file
   that leaves the page (another page, the other order, a refresh without it)
-  gives way to its comment, or to the page's first. The client downloads
+  gives way to its comment, or to the page's first. In a conversation `Tab`
+  marks a file and `Enter` opens it, on an address below its message
+  (`/org/:org/conversations/:id/posts/:post/files/:file`), where the server
+  asks first whether you read the conversation. The client downloads
   nothing; the server lets the browser show images (not SVG) and PDFs, and the
   browser saves every other type. Logged out, the browser asks for the login and lands on
   the organisation's home, not on the file: `Enter` again opens it. Logged in
@@ -468,10 +481,13 @@ navigation again.
   before REST API 1.8.0 sends a comment's count without its files, and a page
   kept from one has no more: the comment says "2 files, not listed by this
   server", with nothing to select.
-* **Opening the page.** `w` opens the ticket or the meeting the pane shows,
-  with the pane in focus, in the default browser, on its page in the web app
-  (`/org/:org/projects/:project/tickets/:id`, or
-  `/org/:org/projects/:project/meetings/:id`). It stands
+* **Opening the page.** `w` opens the ticket, the meeting or the
+  conversation (N5) the pane shows, with the pane in focus, in the default
+  browser, on its page in the web app
+  (`/org/:org/projects/:project/tickets/:id`,
+  `/org/:org/projects/:project/meetings/:id` or
+  `/org/:org/conversations/:id`, a conversation belonging to no project). It
+  is offered once the pane has the conversation's messages. It stands
   under Actions in the bar on the right and in the help. As for a file the
   client builds the address from the profile's server and the ids it checked,
   never from an answer (a meeting's answer carries a path; it is not read),
@@ -481,7 +497,8 @@ navigation again.
   one launch at a time with `x` and the files: while one runs, `w` does
   nothing. The notices are a file's, with the ticket's number in place of
   the name ("Opening ticket #12 in the browser…", "Sent ticket #12 to the
-  browser"; for a meeting "the meeting"), and over SSH or without a program
+  browser"; for a meeting "the meeting", for a conversation "the
+  conversation"), and over SSH or without a program
   for the browser a notice that nothing started.
 * **Paging the ticket (C1d).** `Tab` moves between the description, the
   comments and the attachments and brings the section's heading into
@@ -1241,8 +1258,8 @@ them unread), none in the second. #1 to #4 are the recorded ones: two unread
 messages, one the person is alone in, one without a title, one whose last
 writer is gone. #5 has a title, a person and a message that try to reach the
 terminal (a colour, a title change, a copy to the clipboard, a cleared
-screen, a right-to-left override), #6 a last message of two files without a
-word. Each can be read (N2, `/api/v1/conversations/:id` and its `/posts`, the
+screen, a right-to-left override), #6 a last message of two files (N5: two
+ids) without a word. Each can be read (N2, `/api/v1/conversations/:id` and its `/posts`, the
 newest page or the one `before` or `after` a position): #1 to #4 as recorded, with a file in #1 and a system entry
 in #2 and #4; #5 has a file whose name tries to reach the terminal too; #7
 has 70 messages, more than two pages. The read mark (N3, `POST …/read`) moves

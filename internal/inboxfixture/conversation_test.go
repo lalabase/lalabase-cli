@@ -50,6 +50,9 @@ func TestEveryConversationOfTheListOpens(t *testing.T) {
 	if len(posts) != ConversationCount {
 		t.Fatalf("%d conversations", len(posts))
 	}
+	if p := posts[ConversationID(6)].Data; len(p) != 1 || len(p[0].Files) != 2 || *p[0].Files[0].ID == *p[0].Files[1].ID || *p[0].Files[1].ID != ConversationFileID(6, 2) {
+		t.Errorf("#6: %+v", p)
+	}
 	if p := posts[ConversationID(5)].Data; len(p) != 2 || p[0].Files[0].Filename != HostileFileName || p[1].Kind != api.PostSystem {
 		t.Errorf("#5: %+v", p)
 	}
