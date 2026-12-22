@@ -576,7 +576,7 @@ func TestTheLineAboveWhatIsNew(t *testing.T) {
 	lineAt := func(h *harness) string {
 		c := h.m.objectColumn()
 		for i, line := range c.Wrapped {
-			if strings.HasSuffix(line, " new") && c.Styles[i].StyleAt(0) == present.Strong {
+			if strings.HasSuffix(line, " new") && c.Styles[i].StyleAt(0) == present.New {
 				return line + " above " + c.Wrapped[i+2] + ", " + c.Wrapped[i+3]
 			}
 		}
@@ -584,7 +584,7 @@ func TestTheLineAboveWhatIsNew(t *testing.T) {
 	}
 	h := newMessagesHarness(t)
 	h.openTalk(orgA, talkOffer)
-	if got := lineAt(h); got != "2 new above Ben Berger  2 Jan 09:02, Hier ist es." {
+	if got := lineAt(h); got != "2 new above Ben Berger  2 Jan 09:02 · new, Hier ist es." {
 		t.Errorf("as recorded: %q", got)
 	}
 	h.f.setTalk(head(1, 3), nil)
@@ -598,10 +598,10 @@ func TestTheLineAboveWhatIsNew(t *testing.T) {
 	}{
 		"read":                       {40, 0, ""},
 		"only the own behind it":     {3, 0, ""},
-		"the own one is not new":     {7, 9, "9 new above Ben Berger  3 Jan 09:00, message 9"},
+		"the own one is not new":     {7, 9, "9 new above Ben Berger  3 Jan 09:00 · new, message 9"},
 		"none of them somebody's":    {40, 3, ""},
-		"all of them, and older":     {2, 33, "33 new above Ben Berger  3 Jan 09:00, message 11"},
-		"the read position on a gap": {12, 20, "20 new above Ben Berger  3 Jan 09:00, message 13"},
+		"all of them, and older":     {2, 33, "33 new above Ben Berger  3 Jan 09:00 · new, message 11"},
+		"the read position on a gap": {12, 20, "20 new above Ben Berger  3 Jan 09:00 · new, message 13"},
 	} {
 		h := newMessagesHarness(t)
 		h.f.setTalk(head(c.read, c.unread), longTalk(40))
@@ -624,7 +624,7 @@ func TestTheLineAboveWhatIsNew(t *testing.T) {
 		))
 	})
 	h.openTalk(orgA, talkOffer)
-	if got := lineAt(h); got != "1 new above Unknown user  3 Jan 09:00, second" {
+	if got := lineAt(h); got != "1 new above Unknown user  3 Jan 09:00 · new, second" {
 		t.Errorf("behind a system entry: %q", got)
 	}
 	// The facts of the row alone name no read position, and no line.

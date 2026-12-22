@@ -439,7 +439,7 @@ func (m Model) refreshPlan() []refreshRead {
 	case m.focus == view.Object && a.conversation != nil:
 		shown = []refreshRead{{a.canRefreshConversation(), a.refreshConversation}}
 	case m.focus != view.Navigation && a.messages != nil:
-		shown = []refreshRead{{!a.pending(a.messages.key), a.refreshMessages}}
+		shown = []refreshRead{{!a.pending(a.messages.key), func() tea.Cmd { a.retryPreview(); return a.refreshMessages() }}}
 	}
 	switch {
 	case m.focus != view.Navigation && a.meetingsSection():

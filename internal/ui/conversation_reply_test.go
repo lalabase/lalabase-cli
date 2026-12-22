@@ -9,6 +9,7 @@ import (
 	"github.com/gboyke/lalabase-cli/internal/api"
 	"github.com/gboyke/lalabase-cli/internal/cache"
 	"github.com/gboyke/lalabase-cli/internal/gateway"
+	"github.com/gboyke/lalabase-cli/internal/queue"
 	"github.com/gboyke/lalabase-cli/internal/transport"
 )
 
@@ -235,7 +236,7 @@ func TestAReplyBehindMessagesThePaneLacks(t *testing.T) {
 		return headAnswer(c)
 	}
 	h.f.mu.Unlock()
-	h.drive(h.m.app.readPosts(h.m.app.conversation))
+	h.drive(h.m.app.readPosts(h.m.app.conversation, queue.User))
 	h.f.setConversations(func(api.ConversationQuery) transport.Answer {
 		return transport.Answer{Class: transport.Temporary, Status: 503, Sent: true}
 	})

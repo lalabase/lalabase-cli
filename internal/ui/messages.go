@@ -16,8 +16,8 @@ import (
 
 // The messages section (N1): the person's conversations, of all
 // organisations or of one, page by page, the newest post first; the object
-// pane shows the selected row's facts, until Enter opens the conversation
-// (conversation.go). The memory keeps the pages for this
+// pane shows the selected row's conversation (conversation.go). The memory keeps
+// the pages for this
 // session alone (api.Spec.MemoryOnly), and nothing here asks the disk:
 // messages between people stay off it.
 //
@@ -37,7 +37,7 @@ type messagesView struct {
 	total, perPage int
 	status
 	selected string
-	// offset is the scroll of the selected row's facts in the pane.
+	// offset is the scroll of what the selected row says in the pane.
 	offset    int
 	corrected bool
 }
@@ -116,7 +116,8 @@ func (m Model) openMessages(org string) (Model, tea.Cmd) {
 	}
 	v.key = a.messagesKey(org, v.page)
 	a.messages = v
-	return m, a.loadMessages()
+	load := a.loadMessages()
+	return m, tea.Batch(load, m.selectionChanged())
 }
 
 // leaveMessages closes the list, remembering its position and canceling its
@@ -173,7 +174,8 @@ func (m Model) turnMessagesPage(delta int) (Model, tea.Cmd) {
 	a.rememberMessages()
 	m.focus = view.List
 	a.dropConversation()
-	return m, a.loadMessages()
+	load := a.loadMessages()
+	return m, tea.Batch(load, m.selectionChanged())
 }
 
 // refreshMessages is R in the messages section: the page, not again while a
@@ -347,9 +349,10 @@ func (m Model) messagesColumn() present.Column {
 	return c
 }
 
-// conversationFactsColumn is the pane for a conversation that was not opened:
-// the facts of its row, from the row alone.
-func (m Model) conversationFactsColumn(id string) present.Column {
+// conversationRowColumn is the pane while it has no posts to show: what the row
+// alone says of the conversation, laid out as the conversation will be, down to
+// its last message, which the server cuts short.
+func (m Model) conversationRowColumn(id string) present.Column {
 	a := m.app
 	v := a.messages
 	c := present.Column{Title: uitext.Inline(uitext.Conversation), Cursor: -1}
@@ -359,17 +362,12 @@ func (m Model) conversationFactsColumn(id string) present.Column {
 		return c
 	}
 	r := v.rows[i]
-	title := titleOf(r.ConversationHead)
-	if title == "" {
-		title = uitext.Inline(uitext.UntitledConversation).String()
+	_, meta := m.conversationLayout()
+	record := api.Conversation{ConversationHead: r.ConversationHead}
+	if meta {
+		c.Meta = a.conversationBar(record)
 	}
-	lines := []string{
-		labelLine(uitext.LabelTitle, title),
-		labelLine(uitext.LabelPeople, strings.Join(a.peopleOf(r.ConversationHead), ", ")),
-		labelLine(uitext.LabelOrganisation, textOr(r.Organisation.Name, uitext.UnnamedOrganisation)),
-		labelLine(uitext.LabelUnreadMessages, uitext.Fill(uitext.CountValue, r.Unread).String()),
-		labelLine(uitext.LabelLastActivity, a.when(r.LastPostAt)),
-	}
+	t := a.conversationTop(record, meta)
 	if l := r.LastMessage; l != nil {
 		var words string
 		if l.Text != nil {
@@ -378,9 +376,15 @@ func (m Model) conversationFactsColumn(id string) present.Column {
 		if strings.TrimSpace(words) == "" {
 			words = firstWords(l)
 		}
-		lines = append(lines, "", writerOf(l)+": "+words)
+		tone := present.Author
+		if l.Own {
+			tone = present.Own
+		}
+		t.addLead(writerOf(l), tone, "", present.Faint)
+		t.add(bodyLine, words)
 	}
-	c.Text, c.Offset = present.NewBody(strings.Join(lines, "\n")), v.offset
+	c.Title = present.NewInline(a.conversationName(r.ConversationHead))
+	c.Text, c.Styles, c.Offset = present.NewBody(strings.Join(t.lines, "\n")), t.styles, v.offset
 	return c
 }
 

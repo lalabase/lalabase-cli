@@ -210,9 +210,10 @@ navigation again.
   is the message, or that somebody joined or left after it: the server names
   no time of the message itself. `[`/`]` turn the pages, `R` reads the page
   again, `Esc` goes back, and a return finds the remembered page and row.
-  The object pane shows the selected row's facts (title,
-  people, organisation, unread messages, last activity, the last message,
-  which the server cuts at 120 characters) from the row alone; starting a
+  The object pane shows the conversation of the selected row (N8, below), and
+  until it was read, or where the server reads none to the client, what the
+  row says of it: its name, organisation and people, and the last message,
+  which the server cuts at 120 characters. Starting a
   conversation stays in the web app for now. Archived
   conversations stand in the list like any other: the server does not mark
   them.
@@ -228,10 +229,10 @@ navigation again.
   Every text of a conversation is foreign and cleaned where it is shown.
   Conversations stay in memory for the session alone: nothing of them
   reaches the disk cache.
-* **A conversation (N2a, N2b, N3, N4).** Where `/me` also lists `conversations.show`
-  and `conversations.posts`, `Enter` (or `→`) on a row reads that conversation
-  into the object pane, in two requests: what it is and its newest 30
-  entries. A row the cursor only rests on is not read. The pane carries the
+* **A conversation (N2a, N2b, N3, N4, N8).** Where `/me` also lists `conversations.show`
+  and `conversations.posts`, the object pane shows the conversation itself, in
+  two requests: what it is and its newest 30
+  entries. `Enter` (or `→`) goes into it. The pane carries the
   conversation's name and opens at its end; `up`/`down` and `u`/`space`
   scroll. Entries stand oldest first: who wrote it ("(you)" beside your
   own, "Unknown user" for an account that is gone), the time in your zone,
@@ -240,9 +241,21 @@ navigation again.
   server names who did it, not whom it is about, and the sentence says no
   more. The organisation, the project if there is one and the people stand
   in the bar on the right, or under the name in a narrow pane.
+  * **The preview (N8):** when the cursor rests on a row for 300 ms and the
+    pane is on the screen, its conversation is read as a ticket's preview is:
+    behind your own actions, within the previews' 30 starts a minute, canceled
+    when the cursor moves on. Of a conversation with nothing unread the entries
+    alone are read, one request; what it is follows when you go into it, and
+    with it the project. One seen before shows from memory at once ("Cached")
+    and is read again after the pause. `Enter` and `→` read again nothing the
+    preview has read, and make a preview still waiting your own read. The
+    preview stays as it is until the list tells of a newer entry; one that
+    failed says so and is read again by `R`, with the list, or by `Enter`.
+    It marks nothing as read: that takes the focus (below).
   * **What is new:** while the server counts unread messages, a line "2 new"
     stands above the first message in the pane behind your read position that
-    somebody else wrote. The number is the server's. Where the unread ones
+    somebody else wrote, and each such message from there on ends the line of
+    its writer in "new". The number is the server's. Where the unread ones
     begin before the oldest message in the pane, the line stands at the top
     of them and moves up as older ones come. It stays while you read, and
     goes when `R` or the next open reads the conversation again.
@@ -261,7 +274,8 @@ navigation again.
     mark, so the list of all is read again when the conversation counted as
     unread or does now, and the inbox counts after every mark, as the server
     reads the conversation's notification with it. A conversation read
-    elsewhere since the list was read says so when you go into it: its row and
+    elsewhere since the list was read says so once it is read, also in its
+    preview: its row and
     the counts of messages follow, and no mark is sent.
     A mark that was refused or never arrived says so in the pane ("Not marked
     as read; …"); `R`, or going into the conversation again, sends it once

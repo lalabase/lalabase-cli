@@ -243,7 +243,7 @@ func TestTheDoorToAConversationBesideItsPage(t *testing.T) {
 		t.Errorf("read %q, help %q", got, h.helpText())
 	}
 	h.drive(h.press("left"))
-	if a.conversation != nil || h.m.focus != view.List {
+	if a.conversation.id != a.messages.selected || h.m.shownConversation() != nil || h.m.focus != view.List {
 		t.Errorf("beside the list: %+v", a.conversation)
 	}
 

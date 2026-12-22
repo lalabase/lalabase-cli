@@ -99,24 +99,35 @@ func TestTheConversationsOfAllOrganisationsShowNewestFirst(t *testing.T) {
 	}
 }
 
-// The pane follows the cursor with the facts of the row, without a request.
-func TestThePaneShowsTheFactsOfTheSelectedConversation(t *testing.T) {
+// Until the messages are there the pane shows what the row says, where the
+// conversation will stand and without a request: its name, who is in it and its
+// last message.
+func TestThePaneShowsWhatTheRowSays(t *testing.T) {
 	t.Parallel()
 
 	h := newMessagesHarness(t)
 	h.openMessages(orgA)
-	for id, want := range map[string]string{
-		talkOffer: "Title: Angebot Relaunch\nPeople: Ben Berger, Anna Albers (you)\nOrganisation: Nordlicht GmbH\n" +
-			"Unread messages: 2\nLast activity: 2 Jan 09:03\n\nBen Berger: Passt dir Donnerstag für die Durchsicht?",
-		talkUntitled: "Title: Untitled conversation\nPeople: Anna Albers (you), Ben Berger\nOrganisation: Nordlicht GmbH\n" +
-			"Unread messages: 0\nLast activity: 31 Dec 2025 09:00\n\nYou: Wann passt dir der Termin?",
+	h.narrow()
+	for _, c := range []struct {
+		title, facts, last string
+		tone               present.Style
+	}{
+		{"Angebot Relaunch", "Nordlicht GmbH\nBen Berger, Anna Albers (you)", "Ben Berger\nPasst dir Donnerstag für die Durchsicht?", present.Author},
+		{"Übergabe", "Nordlicht GmbH\nAnna Albers (you)", "Ben Berger\nDanke, dann bin ich raus.", present.Author},
+		{"Ben Berger", "Nordlicht GmbH\nAnna Albers (you), Ben Berger", "You\nWann passt dir der Termin?", present.Own},
 	} {
-		h.m.app.messages.selected = id
-		if c := h.m.objectColumn(); c.Title.String() != "Conversation" || c.Text.String() != want {
-			t.Errorf("%s:\n%s\nwant\n%s", c.Title.String(), c.Text.String(), want)
+		pane, want := h.m.objectColumn(), c.title+"\n"+c.facts+"\n\n"+c.last
+		if pane.Title.String() != c.title || pane.Text.String() != want || pane.Styles[4].StyleAt(0) != c.tone || len(pane.Meta) != 0 {
+			t.Errorf("%s, %+v:\n%s\nwant\n%s", pane.Title.String(), pane.Styles, pane.Text.String(), want)
 		}
+		h.press("down")
 	}
-	h.m.app.messages.selected = talkOffer
+	// In a wide pane the facts stand in the bar, as the conversation's will.
+	h.feed(tea.WindowSizeMsg{Width: 200, Height: 40})
+	h.press("pgup")
+	if c := h.m.objectColumn(); len(c.Meta) != 6 || c.Meta[1].Text.String() != "Nordlicht GmbH" || c.Text.String() != "Angebot Relaunch\n\nBen Berger\nPasst dir Donnerstag für die Durchsicht?" {
+		t.Errorf("wide: %+v\n%s", c.Meta, c.Text.String())
+	}
 	h.press("down")
 	if h.m.app.messages.selected != talkAlone || len(h.f.conversationReads()) != 1 {
 		t.Fatalf("selected %q, %d reads", h.m.app.messages.selected, len(h.f.conversationReads()))
@@ -125,7 +136,7 @@ func TestThePaneShowsTheFactsOfTheSelectedConversation(t *testing.T) {
 	h.drive(h.chooseMessages(orgB))
 	h.press("down")
 	row, pane := h.m.listColumn().Rows[1], h.m.objectColumn().Text.String()
-	if row.Primary.String() != "Untitled conversation" || !strings.HasSuffix(row.Secondary.String(), "· You: 2 files") || !strings.HasSuffix(pane, "You: 2 files") {
+	if row.Primary.String() != "Untitled conversation" || !strings.HasSuffix(row.Secondary.String(), "· You: 2 files") || !strings.HasSuffix(pane, "You\n2 files") {
 		t.Fatalf("%q | %q\n%s", row.Primary.String(), row.Secondary.String(), pane)
 	}
 }
@@ -333,7 +344,7 @@ func TestAConversationWithoutWordsOrNames(t *testing.T) {
 			t.Errorf("row %d: %q | %q, want %q", i, got.Primary.String(), got.Secondary.String(), want)
 		}
 	}
-	if pane := h.m.objectColumn().Text.String(); !strings.HasSuffix(pane, "Last activity: 2 Jan 09:03") || !strings.Contains(pane, "People: Unknown user, Anna Albers (you)") {
+	if pane := h.m.objectColumn().Text.String(); pane != "Unknown user\nNordlicht GmbH\nUnknown user, Anna Albers (you)\n" {
 		t.Errorf("the pane:\n%s", pane)
 	}
 }
@@ -368,7 +379,7 @@ func TestAListOfConversationsIsReadOnceAndTakenBack(t *testing.T) {
 	}
 }
 
-// PgDn moves by a screen in the list and scrolls the facts in the pane; the
+// PgDn moves by a screen in the list and scrolls what the row says in the pane; the
 // agents lead back to the pane they were opened from; a session that ended
 // shows and keeps nothing.
 func TestTheKeysOfTheMessagesReachTheirPane(t *testing.T) {
@@ -387,12 +398,12 @@ func TestTheKeysOfTheMessagesReachTheirPane(t *testing.T) {
 	if h.m.focus != view.Object {
 		t.Fatalf("back at focus %d", h.m.focus)
 	}
-	h.feed(tea.WindowSizeMsg{Width: 120, Height: 12})
+	h.feed(tea.WindowSizeMsg{Width: 60, Height: 12})
 	h.press("down")
 	if got := h.m.objectColumn().Offset; got != 1 {
-		t.Fatalf("the facts stand at line %d", got)
+		t.Fatalf("the pane stands at line %d", got)
 	}
-	// The facts of another conversation start at their first line.
+	// Another conversation starts at its first line.
 	h.serveConversations(map[string][]api.ConversationRow{orgB: conversationRows(t, orgB)[1:]})
 	h.drive(h.press("R"))
 	if got := h.m.objectColumn(); got.Offset != 0 || h.m.app.messages.selected != talkFiles {

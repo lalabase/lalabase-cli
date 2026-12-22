@@ -49,11 +49,11 @@ Ich lese es heute.
 
 2 new
 
-Ben Berger  2 Jan 09:02
+Ben Berger  2 Jan 09:02 · new
 Hier ist es.
 test_document.pdf · application/pdf · 452 B
 
-Ben Berger  2 Jan 09:03
+Ben Berger  2 Jan 09:03 · new
 Passt dir Donnerstag für die Durchsicht?`
 	c := h.m.objectColumn()
 	if h.m.focus != view.Object || c.Title.String() != "Angebot Relaunch" || c.Notice.String() != "" || h.talkText() != want {
@@ -218,10 +218,10 @@ func TestAHostileConversationReachesNoTerminal(t *testing.T) {
 	}
 }
 
-// The arrow opens it as Enter does. A row the cursor rests on reads nothing:
-// its facts show; back on a conversation opened before Enter shows it from
-// memory and reads it once more.
-func TestOnlyTheFocusReadsAConversation(t *testing.T) {
+// The arrow opens it as Enter does. A row the cursor passes reads nothing (the
+// preview waits for the pause); back on a conversation opened before, the pane
+// shows it from memory, and Enter reads it once more.
+func TestAConversationIsReadOnceForItsLooks(t *testing.T) {
 	t.Parallel()
 
 	h := newMessagesHarness(t)
@@ -231,7 +231,7 @@ func TestOnlyTheFocusReadsAConversation(t *testing.T) {
 	h.drive(h.press("pgup"))
 	h.drive(h.press("up"))
 	h.drive(h.feed(tea.WindowSizeMsg{Width: 130, Height: 40})...)
-	if n := len(h.f.talkReads()); n != 0 || h.m.objectColumn().Title.String() != "Conversation" {
+	if n := len(h.f.talkReads()); n != 0 || h.m.objectColumn().Title.String() != "Angebot Relaunch" {
 		t.Fatalf("%d reads for rows the cursor passed", n)
 	}
 	h.drive(h.press("right"))
@@ -253,21 +253,21 @@ func TestOnlyTheFocusReadsAConversation(t *testing.T) {
 	}
 	h.drive(h.press("esc"))
 	h.drive(h.press("down"))
-	if h.m.app.conversation != nil || !strings.HasPrefix(h.m.objectColumn().Text.String(), "Title: Übergabe") {
+	if h.m.shownConversation() != nil || !strings.HasPrefix(h.talkText(), "Übergabe") || strings.Contains(h.talkText(), "Hier ist es.") {
 		t.Fatal("the next row shows the conversation before it")
 	}
 	h.drive(h.press("up"))
-	again := h.press("enter")
 	if got := h.paneNotice(); got != "Cached" || !strings.Contains(h.talkText(), "Hier ist es.") {
 		t.Fatalf("from memory: %q\n%s", got, h.talkText())
 	}
+	again := h.press("enter")
 	h.drive(again)
 	if n := len(h.f.talkReads()); n != 4 || h.paneNotice() != "" {
 		t.Fatalf("%d reads, %q", n, h.paneNotice())
 	}
 	h.drive(h.press("esc"))
 	h.drive(h.press("pgdown"))
-	if h.m.app.conversation != nil {
+	if h.m.shownConversation() != nil || h.m.app.conversation.id != h.m.app.messages.selected {
 		t.Fatal("a page further the pane shows the conversation before it")
 	}
 }
@@ -610,7 +610,7 @@ func TestAPartOfAConversationThatFails(t *testing.T) {
 	h.drive(h.press("esc"))
 	h.drive(h.press("down"))
 	h.drive(h.press("enter"))
-	if c := h.m.objectColumn(); c.Notice.String() != "Could not reach the server. R retry." || c.Title.String() != "Conversation" || !strings.HasPrefix(c.Text.String(), "Title: Übergabe") {
+	if c := h.m.objectColumn(); c.Notice.String() != "Could not reach the server. R retry." || c.Title.String() != "Übergabe" || !strings.HasPrefix(c.Text.String(), "Übergabe\nNordlicht GmbH\nAnna Albers (you)\n\nBen Berger\nDanke, dann bin ich raus.") {
 		t.Fatalf("never read: %q %q\n%s", c.Title.String(), c.Notice.String(), c.Text.String())
 	}
 	h.f.setTalk(nil, posts)
@@ -752,7 +752,7 @@ func TestANewListLeavesTheOpenConversation(t *testing.T) {
 			t.Errorf("%s: help %q", name, h.helpText())
 		}
 		h.drive(h.press("esc"))
-		if h.m.app.conversation != nil || h.m.shownConversation() != nil || strings.Contains(h.meetingText(), "Hier ist es.") {
+		if d := h.m.app.conversation; d != nil && d.id == talkOffer || h.m.shownConversation() != nil || strings.Contains(h.meetingText(), "Hier ist es.") {
 			t.Errorf("%s: the pane kept it beside the list", name)
 		}
 	}
@@ -807,7 +807,8 @@ func TestLeavingAConversationTakesItsReadsBack(t *testing.T) {
 		}
 		h.waitFor("both reads on the wire", func() bool { return len(h.f.talkReads()) == 2 })
 		leave(h)
-		if h.m.app.conversation != nil {
+		there := func() bool { d := h.m.app.conversation; return d != nil && (d.id == talkOffer || d.posts.known) }
+		if there() {
 			t.Errorf("%s: still there", name)
 		}
 		for _, r := range results {
@@ -817,7 +818,7 @@ func TestLeavingAConversationTakesItsReadsBack(t *testing.T) {
 			}
 			h.feed(msg)
 		}
-		if h.m.app.conversation != nil {
+		if there() {
 			t.Errorf("%s: a late answer opened it", name)
 		}
 		close(gate)
@@ -834,8 +835,8 @@ func TestLeavingAConversationTakesItsReadsBack(t *testing.T) {
 }
 
 // A server that lists the conversations and reads none (or one that names one
-// of the two reads alone) keeps the row's facts, and Enter is not offered.
-func TestWithoutTheReadOfAConversationThePaneShowsTheFacts(t *testing.T) {
+// of the two reads alone) keeps what the row says, and Enter is not offered.
+func TestWithoutTheReadOfAConversationThePaneShowsItsRow(t *testing.T) {
 	t.Parallel()
 
 	h := newFactsHarness(t)
@@ -847,7 +848,7 @@ func TestWithoutTheReadOfAConversationThePaneShowsTheFacts(t *testing.T) {
 		t.Error("Enter reads")
 	}
 	h.drive(h.press("right"))
-	if h.m.focus != view.Object || len(h.f.talkReads()) != 0 || !strings.HasPrefix(h.m.objectColumn().Text.String(), "Title: Angebot Relaunch") {
+	if h.m.focus != view.Object || len(h.f.talkReads()) != 0 || !strings.HasSuffix(h.talkText(), "Ben Berger\nPasst dir Donnerstag für die Durchsicht?") {
 		t.Errorf("focus %d, read %q", h.m.focus, h.f.talkReads())
 	}
 }

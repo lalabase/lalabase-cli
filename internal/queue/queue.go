@@ -12,8 +12,8 @@
 //   - a job is retried at most once: a read on any temporary failure, a write
 //     only when the server cannot have acted on it (a 429, or nothing was
 //     sent). A retry runs the same job, so it carries the same idempotency key;
-//   - previews (the ticket the cursor rests on, and the one reload of a
-//     cached ticket shown) start at most PreviewBudget times per rolling
+//   - previews (the ticket, the meeting or the conversation the cursor rests
+//     on, and the one reload of a cached ticket shown) start at most PreviewBudget times per rolling
 //     BudgetWindow, retries counted: browsing is the commonest thing a
 //     person does, and the six a minute it shared with the rest left the
 //     pane loading for up to a minute. Other background work starts at
@@ -51,7 +51,8 @@ type Priority int
 const (
 	// User: an action of the person (opening, writing).
 	User Priority = iota
-	// Preview: the ticket the cursor rests on, background work with a
+	// Preview: what the cursor rests on (a ticket's row, a meeting's, a
+	// conversation's), background work with a
 	// budget of its own (PreviewBudget), before the other background work.
 	Preview
 	// Background: other background work, with BackgroundBudget; no

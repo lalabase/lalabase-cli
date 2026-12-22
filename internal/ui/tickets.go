@@ -565,6 +565,9 @@ func (m Model) due(msg gateway.Due) (Model, tea.Cmd) {
 	if a != nil && a.meetings != nil {
 		return m.meetingDue(msg)
 	}
+	if a != nil && a.messages != nil {
+		return m.conversationDue(msg)
+	}
 	if a == nil || a.expired || msg.Session != a.session || msg.Token != a.previewToken || !m.previewable() {
 		return m, nil
 	}

@@ -5,6 +5,7 @@ import (
 	"github.com/gboyke/lalabase-cli/internal/api"
 	"github.com/gboyke/lalabase-cli/internal/gateway"
 	"github.com/gboyke/lalabase-cli/internal/present"
+	"github.com/gboyke/lalabase-cli/internal/queue"
 	"github.com/gboyke/lalabase-cli/internal/ui/view"
 	"github.com/gboyke/lalabase-cli/internal/uitext"
 )
@@ -138,7 +139,7 @@ func (a *app) afterReply(op *ticketOp, r *gateway.WriteResult) tea.Cmd {
 	var cmds []tea.Cmd
 	if d != nil {
 		if newer {
-			cmds = append(cmds, a.readPosts(d))
+			cmds = append(cmds, a.readPosts(d, queue.User))
 		}
 		if unclear || over || between {
 			cmds = append(cmds, a.readHeadAgain(op.ticket, over))

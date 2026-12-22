@@ -30,10 +30,10 @@ func TestPTYMessagesFlow(t *testing.T) {
 			c.expect(t, "the directory and the counters", width, "All organisations", "Nordlicht GmbH", "Südwind AG", "33", "30")
 			c.moveTo(t, keyDown, width, "All organisations", "Messages", 1)
 			c.act(t, keyEnter, width, "> Angebot Relaunch", "All organisations › Messages · page 1 of 2",
-				"Title: Angebot Relaunch", "People: Ben Berger, Anna Albers (you)", "Unread messages: 2", "Ben Berger: Passt dir Donnerstag")
+				"Hier ist es.", "Passt dir Donnerstag für die Durchsicht?", "2 new")
 			// Without a title the names stand in, the person's own aside.
-			c.act(t, keyDown+keyDown, width, "> Ben Berger", "You: Wann passt dir der Termin?")
-			c.act(t, keyDown+keyDown, width, "Mallory", "Unread messages: 1")
+			c.act(t, keyDown+keyDown, width, "> Ben Berger", "Anna Albers (you)", "Wann passt dir der Termin?")
+			c.act(t, keyDown+keyDown, width, "Mallory", "voice.pdf", "1 new")
 			c.act(t, "]", width, "> Conversation 26", "All organisations › Messages · page 2 of 2")
 			c.act(t, "R", width, "> Conversation 26")
 			// The list told every organisation's count.
@@ -71,7 +71,8 @@ func TestPTYMessagesFlow(t *testing.T) {
 }
 
 // Reading a conversation (N2a) through a real terminal, at 80 and 120
-// columns: Enter opens it and shows its messages from their end, with a
+// columns: the pane shows the one the cursor rests on (N8), from its end, and
+// marks nothing; Enter goes into it. With a
 // file, a system entry, a name and a file name that try to reach the
 // terminal, and a conversation longer than its newest page, whose older posts
 // page up brings (N2b). R reads what is new, Esc goes back to the list. Each is
@@ -86,7 +87,10 @@ func TestPTYConversationFlow(t *testing.T) {
 			home := t.TempDir()
 			c := startDisk(t, inboxfixture.Normal, width, url, home)
 			c.moveTo(t, keyDown, width, "All organisations", "Messages", 1)
-			c.act(t, keyEnter, width, "> Angebot Relaunch", "Unread messages: 2", "enter open")
+			c.act(t, keyEnter, width, "> Angebot Relaunch", "2 new", "Hier ist es.", "test_document.pdf", "Passt dir Donnerstag für die Durchsicht?", "enter open")
+			if reads := conversationReads(f); reads["conversations.show"] != 1 || reads["conversations.posts"] != 1 || reads["conversations.read"] != 0 {
+				t.Fatalf("the preview read %v", reads)
+			}
 			c.act(t, keyEnter, width, "Hier ist es.", "test_document.pdf", "Anna Albers (you)", "Passt dir Donnerstag für die Durchsicht?", "esc list")
 			// It was read (N3): the count goes, what was new stays marked until
 			// R reads the conversation again.
@@ -118,16 +122,16 @@ func TestPTYConversationFlow(t *testing.T) {
 			c.act(t, keyEsc, width, "Messages", "enter open messages")
 			c.expect(t, "the counts after the mark", width, unreadCount(width, 3))
 			c.act(t, keyEsc, width, "> Angebot Relaunch", "esc organisations")
-			c.act(t, keyDown, width, "> Übergabe", "Unread messages: 1")
-			c.act(t, keyEnter, width, "Ich übernehme ab Montag.", "Anna Albers removed somebody.")
+			c.act(t, keyDown, width, "> Übergabe", "1 new", "Anna Albers removed somebody.")
+			c.act(t, keyEnter, width, "Ich übernehme ab Montag.", "Anna Albers removed somebody.", "esc list")
 			c.act(t, keyEsc, width, "> Übergabe", "enter open")
-			c.act(t, keyDown+keyDown+keyDown, width, "Unread messages: 1", "Mallory", "enter open")
-			c.act(t, keyEnter, width, "voice.pdf", "added")
+			c.act(t, keyDown+keyDown+keyDown, width, "1 new", "Mallory", "voice.pdf", "enter open")
+			c.act(t, keyEnter, width, "voice.pdf", "added", "esc list")
 			c.act(t, keyEsc, width, "Mallory", "enter open")
-			c.act(t, keyDown+keyDown, width, "> Conversation 7", "enter open")
+			c.act(t, keyDown+keyDown, width, "> Conversation 7", "The last word of conversation 7.", "enter open")
 			// The newest page opens at its end: the last word is in sight, the
 			// first of the page is not.
-			c.act(t, keyEnter, width, "The last word of conversation 7.", "Message 69 of a long")
+			c.act(t, keyEnter, width, "The last word of conversation 7.", "Message 69 of a long", "esc list")
 			if c.screenShows(width, "Message 41 of a long") {
 				t.Fatal("the long conversation opened at the start of its page")
 			}
@@ -187,8 +191,9 @@ func TestPTYConversationFlow(t *testing.T) {
 			if !slices.Equal(marks, want) {
 				t.Fatalf("marked %q, want %q", marks, want)
 			}
-			// Two reads for each open and for each refresh, none for a row the
-			// cursor rested on, one for the older page.
+			// Two reads for each conversation and for each refresh, one for the
+			// older page: going in reads again nothing its preview read, and a
+			// row passed is not read.
 			if reads := conversationReads(f); reads["conversations.show"] != 6 || reads["conversations.posts"] != 7 {
 				t.Fatalf("the looks at the conversations read %v", reads)
 			}

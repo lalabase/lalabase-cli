@@ -180,6 +180,10 @@ func TestOnlyAuthorsAndTheTwoWaitsDrawViolet(t *testing.T) {
 	if got := styled("x", present.Own); got != "\x1b[1;38;2;121;194;250mx\x1b[m" {
 		t.Fatalf("own: %q", got)
 	}
+	// What was not read (N8) has a colour of its own, bold as the authors.
+	if got := styled("x", present.New); got != "\x1b[1;38;2;157;207;146mx\x1b[m" {
+		t.Fatalf("new: %q", got)
+	}
 }
 
 // The app's name opens the header in its colour; the rest of the line,

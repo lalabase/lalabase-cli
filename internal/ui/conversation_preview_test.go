@@ -1,0 +1,483 @@
+package ui
+
+import (
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	tea "charm.land/bubbletea/v2"
+	"github.com/gboyke/lalabase-cli/internal/agents"
+	"github.com/gboyke/lalabase-cli/internal/api"
+	"github.com/gboyke/lalabase-cli/internal/gateway"
+	"github.com/gboyke/lalabase-cli/internal/present"
+	"github.com/gboyke/lalabase-cli/internal/queue"
+	"github.com/gboyke/lalabase-cli/internal/transport"
+	"github.com/gboyke/lalabase-cli/internal/ui/view"
+)
+
+// N8: the conversation of the row the cursor rests on.
+
+// onlyPosts are the reads of the preview of a conversation with nothing unread.
+func onlyPosts(id string) []string { return []string{"posts " + id + " 30"} }
+
+// After the pause the pane shows the conversation itself: its posts, and where
+// something is unread what the conversation is too, whose read position says
+// which are new. A row passed reads nothing. Nothing is marked as read, and
+// every count stays.
+func TestTheCursorPreviewsItsConversation(t *testing.T) {
+	t.Parallel()
+
+	h := newReadingHarness(t)
+	h.openMessages(orgA)
+	seen := []string{}
+	h.previewDue()
+	if got := h.newReads(&seen); !slices.Equal(got, opened(talkOffer)) {
+		t.Fatalf("an unread one read %q", got)
+	}
+	if got := h.talkText(); h.m.focus != view.List || !strings.Contains(got, "Danke.") || !strings.Contains(got, "2 new\n\nBen Berger  2 Jan 09:02 · new\nHier ist es.") {
+		t.Fatalf("focus %d\n%s", h.m.focus, got)
+	}
+	if c := h.m.objectColumn(); c.Title.String() != "Angebot Relaunch" || c.Notice.String() != "" || c.Offset != len(c.Wrapped) {
+		t.Errorf("title %q, notice %q, line %d", c.Title.String(), c.Notice.String(), c.Offset)
+	}
+	h.press("down")
+	passed := h.m.app.previewToken
+	h.press("down")
+	h.drive(h.feed(gateway.Due{Session: h.m.app.session, Token: passed})...)
+	h.drive(h.feed(gateway.Due{Session: h.m.app.session + 1, Token: h.m.app.previewToken})...)
+	if got := h.newReads(&seen); len(got) != 0 {
+		t.Fatalf("a row that was passed read %q", got)
+	}
+	h.previewDue()
+	if got := h.newReads(&seen); !slices.Equal(got, onlyPosts(talkUntitled)) || h.m.shownConversation() == nil || strings.Contains(h.talkText(), "new") {
+		t.Fatalf("a read one read %q\n%s", got, h.talkText())
+	}
+	// The pause is over once: the timer that fires late reads nothing more.
+	h.previewDue()
+	if got := h.newReads(&seen); len(got) != 0 {
+		t.Errorf("read twice: %q", got)
+	}
+	if h.m.scheduleConversationPreview() != nil {
+		t.Error("a timer runs for what would read nothing")
+	}
+	if marks := h.f.readMarks(); len(marks) != 0 {
+		t.Errorf("a preview marked %v", marks)
+	}
+	if got := h.m.app.messages.rows[0].Unread; got != 2 || messageCountShown(h.m, orgA) != "3" {
+		t.Errorf("unread %d, the count %s", got, messageCountShown(h.m, orgA))
+	}
+}
+
+// Going into a conversation that was previewed reads what the preview did not,
+// and marks it as read like any other.
+func TestEnterAfterAPreview(t *testing.T) {
+	t.Parallel()
+
+	for _, key := range []string{"enter", "right"} {
+		h := newReadingHarness(t)
+		h.openMessages(orgA)
+		h.previewDue()
+		seen := h.f.talkReads()
+		h.drive(h.press(key))
+		if got := h.newReads(&seen); len(got) != 0 {
+			t.Errorf("%s: a conversation in the pane was read again: %q", key, got)
+		}
+		if marks := h.f.readMarks(); len(marks) != 1 || marks[0].id != talkOffer || !strings.Contains(h.talkText(), "2 new") {
+			t.Errorf("%s: marked %v", key, marks)
+		}
+		// Back in the list what was new still says so; the next look has none.
+		h.drive(h.press("esc"))
+		if !strings.Contains(h.talkText(), "2 new") {
+			t.Errorf("%s: beside the list\n%s", key, h.talkText())
+		}
+		h.drive(h.press("down"))
+		h.press("down")
+		h.previewDue()
+		seen = h.f.talkReads()
+		h.drive(h.press(key))
+		if got := h.newReads(&seen); !slices.Equal(got, []string{"head " + talkUntitled}) || h.m.app.conversation.head.record.Project != nil {
+			t.Errorf("%s: a read one read %q", key, got)
+		}
+		h.drive(h.press("esc"))
+		h.press("up")
+		h.press("up")
+		h.previewDue()
+		if got := h.talkText(); !strings.Contains(got, "Hier ist es.") || strings.Contains(got, "new") {
+			t.Errorf("%s: seen before\n%s", key, got)
+		}
+	}
+}
+
+// heldPreview has the preview of the selected conversation wait in the queue for
+// its spent budget, and returns its reads.
+func (h *harness) heldPreview() (held []<-chan tea.Msg) {
+	h.t.Helper()
+	h.spendBudgets()
+	cmds := h.feed(gateway.Due{Session: h.m.app.session, Token: h.m.app.previewToken})
+	batch, _ := cmds[0]().(tea.BatchMsg)
+	for _, cmd := range batch {
+		held = append(held, h.background(cmd))
+	}
+	for _, w := range h.m.app.waiters {
+		share := w.ticket.ShareKey()
+		h.waitFor("the preview in the queue", func() bool { return h.q.Sharers(share) == 1 })
+	}
+	return held
+}
+
+// The cursor moves on: what of the preview waits still is taken back.
+func TestAPreviewLeftIsTakenBack(t *testing.T) {
+	t.Parallel()
+
+	h := newMessagesHarness(t)
+	h.openMessages(orgA)
+	held := h.heldPreview()
+	h.press("down")
+	for _, r := range held {
+		h.driveWithin(h.feed(h.receive(r))...)
+	}
+	if got := h.f.talkReads(); len(held) != 2 || len(got) != 0 || len(h.m.app.waiters) != 0 || h.paneNotice() != "" {
+		t.Errorf("%d reads held, read %q, %d waiters, %q", len(held), got, len(h.m.app.waiters), h.paneNotice())
+	}
+}
+
+// A preview the queue holds for its budget becomes the person's read when they
+// go into the conversation: it goes out at once, and once.
+func TestAnOpenTakesThePreviewAlong(t *testing.T) {
+	t.Parallel()
+
+	for _, key := range []string{"enter", "right"} {
+		h := newMessagesHarness(t)
+		h.openMessages(orgA)
+		held := h.heldPreview()
+		if len(held) != 2 || h.paneNotice() != "Loading…" || !strings.HasSuffix(h.talkText(), "Passt dir Donnerstag für die Durchsicht?") {
+			t.Fatalf("%s: %d reads, %q\n%s", key, len(held), h.paneNotice(), h.talkText())
+		}
+		h.driveWithin(h.press(key))
+		if got := h.f.talkReads(); !slices.Equal(got, opened(talkOffer)) || h.m.shownConversation() == nil {
+			t.Fatalf("%s: read %q", key, got)
+		}
+		for _, r := range held {
+			h.driveWithin(h.feed(h.receive(r))...)
+		}
+		if got := h.f.talkReads(); len(got) != 2 || strings.Count(h.talkText(), "Hier ist es.") != 1 || h.paneNotice() != "" {
+			t.Errorf("%s: read %q, %q\n%s", key, got, h.paneNotice(), h.talkText())
+		}
+	}
+}
+
+// A conversation seen before shows from the memory at once, and is read again
+// after the pause.
+func TestAPreviewFromTheMemory(t *testing.T) {
+	t.Parallel()
+
+	h := newMessagesHarness(t)
+	h.openMessages(orgA)
+	h.press("down")
+	h.press("down")
+	h.previewDue()
+	h.press("up")
+	if h.m.shownConversation() != nil {
+		t.Fatal("the row above shows the conversation before it")
+	}
+	h.press("down")
+	if h.m.shownConversation() == nil || h.paneNotice() != "Cached" {
+		t.Fatalf("from memory: %q\n%s", h.paneNotice(), h.talkText())
+	}
+	h.previewDue()
+	if got := h.f.talkReads(); len(got) != 2 || h.paneNotice() != "" {
+		t.Errorf("read %q, %q", got, h.paneNotice())
+	}
+	// The list's page from the memory brings the preview of its row, whatever
+	// becomes of its own read.
+	h.m.focus = view.List
+	h.drive(h.choose(orgA))
+	h.f.setConversations(func(api.ConversationQuery) transport.Answer { return failing(transport.Temporary, 503) })
+	list := h.chooseMessages(orgA)
+	if h.m.shownConversation() == nil || h.paneNotice() != "Cached" {
+		t.Errorf("before the list was read again: %q\n%s", h.paneNotice(), h.talkText())
+	}
+	h.drive(list)
+	h.previewDue()
+	if got := h.f.talkReads(); len(got) != 3 || h.m.app.messages.selected != talkUntitled || h.m.shownConversation() == nil {
+		t.Errorf("a list from the memory: read %q", got)
+	}
+	h.drive(h.press("]"))
+	h.drive(h.press("["))
+	if h.m.app.conversation == nil || h.m.app.conversation.id != h.m.app.messages.selected {
+		t.Errorf("a page from the memory previews nothing: %+v", h.m.app.conversation)
+	}
+}
+
+// A row that tells of a newer entry has the preview read what is new; as many
+// pages as there are, all of them within the previews' budget.
+func TestAPreviewFollowsItsRow(t *testing.T) {
+	t.Parallel()
+
+	h := newMessagesHarness(t)
+	h.f.setTalk(nil, longTalk(4))
+	h.openMessages(orgA)
+	h.previewDue()
+	rows := conversationRows(t, orgA)
+	rows[0].LastPostAt = "2026-01-04T08:00:00Z"
+	h.serveConversations(map[string][]api.ConversationRow{orgA: rows})
+	h.f.setTalk(nil, longTalk(120))
+	h.drive(h.press("R"))
+	seen := h.f.talkReads()
+	next := h.feed(gateway.Due{Session: h.m.app.session, Token: h.m.app.previewToken})
+	for len(next) > 0 {
+		for _, w := range h.m.app.waiters {
+			if !w.canceled && w.ticket.Area == gateway.Conversation && w.ticket.Priority != queue.Preview {
+				t.Errorf("a read of the preview is the person's: %+v", w.ticket)
+			}
+		}
+		var msgs []tea.Msg
+		for _, cmd := range next {
+			msgs = append(msgs, messages(t, cmd)...)
+		}
+		next = h.feed(msgs...)
+	}
+	want := append(refreshed(talkOffer, 4), "posts "+talkOffer+" 100 after 104")
+	if got := h.newReads(&seen); !slices.Equal(got, slices.Sorted(slices.Values(want))) || !strings.Contains(h.talkText(), "message 120") {
+		t.Errorf("read %q, want %q", got, want)
+	}
+	h.previewDue()
+	if got := h.newReads(&seen); len(got) != 0 {
+		t.Errorf("read again: %q", got)
+	}
+}
+
+// A preview that failed says so and is left alone until R, which reads the list
+// and then the preview once more, or Enter.
+func TestAPreviewThatFails(t *testing.T) {
+	t.Parallel()
+
+	for name, c := range map[string]struct {
+		key    string
+		posts  bool // which part fails
+		notice string
+		want   []string
+	}{
+		"the posts, R":     {"R", true, "Could not reach the server. R retry.", onlyPosts(talkOffer)},
+		"the posts, Enter": {"enter", true, "Could not reach the server. R retry.", onlyPosts(talkOffer)},
+		"the head, R":      {"R", false, "Could not reach the server. R retry.", []string{"head " + talkOffer}},
+	} {
+		h := newMessagesHarness(t)
+		heads, posts := h.f.conversation, h.f.posts
+		down := func(string) transport.Answer { return failing(transport.Temporary, 503) }
+		if c.posts {
+			h.f.setTalk(nil, down)
+		} else {
+			h.f.setTalk(down, nil)
+		}
+		h.openMessages(orgA)
+		h.previewDue()
+		if got := h.paneNotice(); got != c.notice || !strings.Contains(h.talkText(), "Passt dir Donnerstag für die Durchsicht?") {
+			t.Fatalf("%s: %q\n%s", name, got, h.talkText())
+		}
+		h.f.setTalk(heads, posts)
+		seen := h.f.talkReads()
+		h.drive(h.feed(tea.WindowSizeMsg{Width: 130, Height: 40})...)
+		h.previewDue()
+		if got := h.newReads(&seen); len(got) != 0 {
+			t.Errorf("%s: read again by itself: %q", name, got)
+		}
+		token := h.m.app.previewToken
+		h.drive(h.press(c.key))
+		if timer := h.m.app.previewToken != token; timer != (c.key == "R") {
+			t.Errorf("%s: a timer runs: %v", name, timer)
+		}
+		h.previewDue()
+		if got := h.newReads(&seen); !slices.Equal(got, c.want) || h.paneNotice() != "" || !strings.Contains(h.talkText(), "2 new") {
+			t.Errorf("%s: read %q, want %q, %q", name, got, c.want, h.paneNotice())
+		}
+	}
+}
+
+// The list tells of a newer entry while the preview is still out: it is not
+// asked for a second time, and the news stays for the next look.
+func TestAPreviewStillOutIsReadOnce(t *testing.T) {
+	t.Parallel()
+
+	h := newMessagesHarness(t)
+	h.openMessages(orgA)
+	held := h.heldPreview()
+	h.m.app.messages.rows[0].LastPostAt = "2026-01-04T08:00:00Z"
+	if cmds := h.feed(gateway.Due{Session: h.m.app.session, Token: h.m.app.previewToken}); len(held) != 2 || len(cmds) != 0 || len(h.m.app.waiters) != 2 {
+		t.Errorf("%d reads held, %d more, %d waiters", len(held), len(cmds), len(h.m.app.waiters))
+	}
+	if h.m.scheduleConversationPreview() == nil {
+		t.Error("the news is lost")
+	}
+}
+
+// That a conversation takes no reply is said where k would stand: with the
+// focus on it, not for each one the cursor passes.
+func TestNoReplyIsSaidInThePaneAlone(t *testing.T) {
+	t.Parallel()
+
+	h := newMessagesHarness(t)
+	h.openMessages(orgA)
+	h.press("down")
+	h.previewDue()
+	if d := h.m.shownConversation(); d == nil || d.id != talkAlone || h.paneNotice() != "" {
+		t.Fatalf("beside the list: %q", h.paneNotice())
+	}
+	h.drive(h.press("right"))
+	if got := h.paneNotice(); !strings.HasPrefix(got, "No reply possible") {
+		t.Errorf("in the pane: %q", got)
+	}
+}
+
+// Where no preview is due: a pane that is not in sight, a dialog or the agents
+// in front, an ended session, a server that reads no conversation, no row.
+func TestWhereNothingIsPreviewed(t *testing.T) {
+	t.Parallel()
+
+	for name, away := range map[string]func(h *harness){
+		"one column":  func(h *harness) { h.feed(tea.WindowSizeMsg{Width: 60, Height: 30}) },
+		"too small":   func(h *harness) { h.feed(tea.WindowSizeMsg{Width: 20, Height: 5}) },
+		"a dialog":    func(h *harness) { h.m.mode = Dialog },
+		"the agents":  func(h *harness) { h.press("A") },
+		"the session": func(h *harness) { h.m.app.expired = true },
+		"no row":      func(h *harness) { h.m.app.messages.rows = nil },
+	} {
+		h := newMessagesHarness(t)
+		h.withWatcher(agentOn(6, agents.Working, h.now))
+		h.openMessages(orgA)
+		token := h.m.app.previewToken
+		away(h)
+		h.drive(h.feed(gateway.Due{Session: h.m.app.session, Token: token})...)
+		h.previewDue()
+		if got := h.f.talkReads(); len(got) != 0 {
+			t.Errorf("%s: read %q", name, got)
+		}
+		if cmd := h.m.scheduleConversationPreview(); cmd != nil {
+			t.Errorf("%s: a timer runs", name)
+		}
+	}
+	h := newFactsHarness(t)
+	h.openMessages(orgA)
+	h.previewDue()
+	if got := h.f.talkReads(); len(got) != 0 || h.m.scheduleConversationPreview() != nil {
+		t.Errorf("a server that reads none: %q", got)
+	}
+	// Without the gateway's events there are no timers.
+	h = newMessagesHarness(t)
+	h.openMessages(orgA)
+	h.m.app.deps.Events = nil
+	if h.m.scheduleConversationPreview() != nil {
+		t.Error("a timer without events")
+	}
+	// A pane that comes into sight has its preview due.
+	h = newMessagesHarness(t)
+	h.feed(tea.WindowSizeMsg{Width: 60, Height: 30})
+	h.openMessages(orgA)
+	token := h.m.app.previewToken
+	h.feed(tea.WindowSizeMsg{Width: 120, Height: 30})
+	if h.m.app.previewToken == token {
+		t.Error("a wider terminal sets no timer")
+	}
+	h.previewDue()
+	if got := h.f.talkReads(); len(got) != 2 {
+		t.Errorf("a wider terminal read %q", got)
+	}
+}
+
+// The door from the inbox opens a conversation as the person's: the row the
+// list had selected is not previewed beside it.
+func TestTheDoorPreviewsNoOther(t *testing.T) {
+	t.Parallel()
+
+	h := newMessagesHarness(t)
+	h.openMessages(orgA) // its page is in the memory now
+	far := idOf(720030)
+	h.aboutTalks(far)
+	h.drive(h.choose(orgA))
+	seen := h.f.talkReads()
+	h.drive(h.press("enter"))
+	h.previewDue()
+	if got := h.newReads(&seen); !slices.Equal(got, opened(far)) || h.m.app.conversation.id != far {
+		t.Errorf("read %q", got)
+	}
+}
+
+// What the server says of the conversation is taken in a preview as well: read
+// elsewhere, its row and the counts follow; more unread than the list knew, the
+// counts are read, as no mark will do it.
+func TestThePreviewAndTheCounts(t *testing.T) {
+	t.Parallel()
+
+	for name, c := range map[string]struct{ row, unread, lists int }{
+		"read elsewhere":        {2, 0, 1},
+		"as the list says":      {2, 2, 0},
+		"new since the list":    {0, 1, 1},
+		"nothing new, as known": {0, 0, 0},
+	} {
+		h := newReadingHarness(t)
+		h.f.setTalk(func(string) transport.Answer {
+			head := recordedTalk(t).head("ok")
+			head.Unread = c.unread
+			return headAnswer(head)
+		}, nil)
+		h.openMessages(orgA)
+		h.m.app.messages.rows[0].Unread = c.row
+		if c.row == 0 {
+			// Its head in the memory still counts one: it is read again.
+			h.m.app.selectedConversation().head.unread = 1
+		}
+		lists := len(h.f.conversationReads())
+		h.previewDue()
+		if got := h.m.app.messages.rows[0].Unread; got != c.unread || len(h.f.conversationReads())-lists != c.lists {
+			t.Errorf("%s: unread %d, %d reads of the list", name, got, len(h.f.conversationReads())-lists)
+		}
+	}
+}
+
+// New is what somebody else wrote behind the read position: the person's own
+// message there and a system entry carry no word, nor does what was read.
+func TestEachNewMessageSaysSo(t *testing.T) {
+	t.Parallel()
+
+	h := newMessagesHarness(t)
+	anna := &api.Ref{ID: idOf(11), Name: "Anna Albers"}
+	h.f.setTalk(func(string) transport.Answer {
+		head := recordedTalk(t).head("ok")
+		head.ReadPosition, head.Unread = 1, 2
+		return headAnswer(head)
+	}, func(string) transport.Answer {
+		return objectAnswer(postsOf(
+			api.ConversationPost{Text: strPtr("read")},
+			api.ConversationPost{Text: strPtr("first")},
+			api.ConversationPost{Text: strPtr("own"), Author: anna},
+			api.ConversationPost{Kind: api.PostSystem, SystemEvent: strPtr("participant_added")},
+			api.ConversationPost{Text: strPtr("second")},
+		))
+	})
+	h.openMessages(orgA)
+	h.previewDue()
+	c := h.m.objectColumn()
+	at := "  " + timeOf("2026-01-03T09:00:00Z", h.now, time.UTC)
+	want := []string{
+		"Angebot Relaunch", "Nordlicht GmbH · Website-Relaunch", "Ben Berger, Anna Albers (you)", "", "Unknown user" + at, "read", "", "2 new", "",
+		"Unknown user" + at + " · new", "first", "", "Anna Albers (you)" + at, "own", "",
+		"Unknown user added somebody. ·" + at[1:], "", "Unknown user" + at + " · new", "second",
+	}
+	if got := c.Wrapped; !slices.Equal(got, want) {
+		t.Fatalf("%q\nwant\n%q", got, want)
+	}
+	for i, line := range want {
+		word := strings.HasSuffix(line, "new")
+		if got := c.Styles[i].StyleAt(max(0, len(line)-1)) == present.New; got != word {
+			t.Errorf("%q: the last word drawn as new: %v", line, got)
+		}
+	}
+	if !c.Styles[7].Rule {
+		t.Error("no rule beside how many are new")
+	}
+	if head, line := c.Styles[9], want[9]; head.StyleAt(0) != present.Author || head.StyleAt(len("Unknown user")+3) != present.Faint ||
+		head.StyleAt(len(line)-len("new")-1) != present.Faint || c.Styles[1].StyleAt(0) != present.Faint {
+		t.Errorf("the author and the time of a new message: %+v", head)
+	}
+}

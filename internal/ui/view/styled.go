@@ -105,6 +105,8 @@ func styleOf(s present.Style) lipgloss.Style {
 		return style.Bold(true).Foreground(brandColor)
 	case present.Author:
 		return style.Bold(true).Foreground(authorColor)
+	case present.New:
+		return style.Bold(true).Foreground(greenColor)
 	case present.AgentApproval:
 		return style.Bold(true).Foreground(authorColor)
 	case present.AgentWaiting:

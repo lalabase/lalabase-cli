@@ -17,9 +17,9 @@ import (
 	"github.com/gboyke/lalabase-cli/internal/uitext"
 )
 
-// The conversation in the object pane (N2a): read when Enter or the arrow
-// brings the focus to it, two reads (what it is, its newest posts), never for
-// a row the cursor only rests on: the pane shows that row's facts. Messages
+// The conversation in the object pane (N2a): read after the pause for the row
+// the cursor rests on (N8, the end of this file), and when Enter or the arrow
+// brings the focus to it, two reads (what it is, its newest posts). Messages
 // stand oldest first and the pane opens at its end, at the newest.
 // Like the list it stays in memory alone, and the disk is never asked.
 //
@@ -167,14 +167,14 @@ func (m Model) openConversation() (Model, tea.Cmd) {
 	}
 	m.focus, d.atEnd, d.below, d.file = view.Object, true, false, talkFile{}
 	a.markAgain()
-	return m, a.readConversation(d, func(s status) bool { return !s.holds() })
+	return m, a.readConversation(d, queue.User, func(s status) bool { return !s.holds() })
 }
 
 // conversationSelectionChanged follows what may have changed the selection or
 // the focus: the conversation goes when the focus left for elsewhere and its row
-// is not the selected one; a pane that has the focus and holds none reads the
-// selected row's. One it holds is read again when its row has news, else that
-// is Enter's and R's.
+// is not the selected one, and the selected one's preview is due after the
+// pause; a pane that has the focus and holds none reads the selected row's. One
+// it holds is read again when its row has news, else that is Enter's and R's.
 func (m Model) conversationSelectionChanged() tea.Cmd {
 	a := m.app
 	d := a.conversation
@@ -189,7 +189,7 @@ func (m Model) conversationSelectionChanged() tea.Cmd {
 				a.dropConversation()
 			}
 		}
-		return nil
+		return m.scheduleConversationPreview()
 	}
 	if d == nil {
 		d = a.selectedConversation()
@@ -197,7 +197,7 @@ func (m Model) conversationSelectionChanged() tea.Cmd {
 	if d == nil {
 		return nil
 	}
-	return a.readConversation(d, func(status) bool { return false })
+	return a.readConversation(d, queue.User, func(status) bool { return false })
 }
 
 // selectedConversation makes the pane hold the selected row's conversation:
@@ -243,41 +243,56 @@ func (a *app) holdConversation(head api.ConversationHead) *conversationDetail {
 	return d
 }
 
-// readConversation reads both parts of the conversation as the person's, each
-// when its row has news or again says so, unless a read of it is out. That one
-// may be older than the news, which then stay for the next look.
-func (a *app) readConversation(d *conversationDetail, again func(status) bool) tea.Cmd {
-	i := a.messages.index(d.id)
-	wanted := func(s status, asOf *string, out bool) bool {
-		news := i >= 0 && later(a.messages.rows[i].LastPostAt, *asOf)
-		if out || !news && !again(s) {
-			return false
+// readConversation reads both parts of the conversation, each when its row has
+// news or again says so, unless a read of it is out. That one may be older than
+// the news, which then stay for the next look. A preview's read that is out
+// becomes the person's: they join it, so its budget holds nothing they opened. A
+// preview reads the posts, and what the conversation is where that says which of
+// them are new.
+func (a *app) readConversation(d *conversationDetail, prio queue.Priority, again func(status) bool) tea.Cmd {
+	wanted := func(s status, asOf *string, keys ...cache.Key) bool {
+		if slices.ContainsFunc(keys, a.pending) {
+			return prio == queue.User && !slices.ContainsFunc(keys, a.personWaits)
 		}
+		news := a.rowNews(d, *asOf)
 		if news {
-			*asOf = a.messages.rows[i].LastPostAt
+			*asOf = a.messages.rows[a.messages.index(d.id)].LastPostAt
 		}
-		return true
+		return news || again(s)
 	}
 	var cmds []tea.Cmd
-	if wanted(d.head.status, &d.head.asOf, a.pending(d.head.key)) {
+	if (prio == queue.User || a.countsNew(d)) && wanted(d.head.status, &d.head.asOf, d.head.key) {
 		d.head.loading, d.head.ownRead = true, false
-		cmds = append(cmds, a.issue(gateway.Conversation, d.head.key, forConversation, queue.User))
+		cmds = append(cmds, a.issue(gateway.Conversation, d.head.key, forConversation, prio))
 	}
-	if wanted(d.posts.status, &d.posts.asOf, a.postsOut(d)) {
-		cmds = append(cmds, a.readPosts(d))
+	if wanted(d.posts.status, &d.posts.asOf, d.posts.key, d.newerKey()) {
+		cmds = append(cmds, a.readPosts(d, prio))
 	}
 	return tea.Batch(cmds...)
 }
 
+// rowNews: the conversation's row names an entry later than asOf.
+func (a *app) rowNews(d *conversationDetail, asOf string) bool {
+	i := a.messages.index(d.id)
+	return i >= 0 && later(a.messages.rows[i].LastPostAt, asOf)
+}
+
+// countsNew: the row or the head held counts unread messages, so the head's read
+// position says where they begin.
+func (a *app) countsNew(d *conversationDetail) bool {
+	i := a.messages.index(d.id)
+	return d.head.unread > 0 || i >= 0 && a.messages.rows[i].Unread > 0
+}
+
 // readPosts reads what came after the posts held. What the server gave in this
 // look is added to; a page the memory kept, or none, is read whole.
-func (a *app) readPosts(d *conversationDetail) tea.Cmd {
+func (a *app) readPosts(d *conversationDetail, prio queue.Priority) tea.Cmd {
 	k := d.posts.key
 	if d.posts.holdsServerData() {
 		k = d.newerKey()
 	}
 	d.posts.loading = true
-	return a.issue(gateway.Conversation, k, forConversation, queue.User)
+	return a.issue(gateway.Conversation, k, forConversation, prio)
 }
 
 // later: the server's time a is after b. "" is none yet: every other is later
@@ -293,9 +308,9 @@ func later(a, b string) bool {
 
 // heard follows a part that landed: the head names the time of the last entry,
 // and the last post held is one. A list that names the same entry later is no
-// news.
+// news. A head that was never read is its row's facts, and follows nothing.
 func (d *conversationDetail) heard() {
-	if at := d.head.record.LastPostAt; later(at, d.head.asOf) {
+	if at := d.head.record.LastPostAt; d.head.known && later(at, d.head.asOf) {
 		d.head.asOf = at
 	}
 	if posts := d.posts.page.Data; len(posts) > 0 {
@@ -329,7 +344,7 @@ func (a *app) readOlder(d *conversationDetail) tea.Cmd {
 // refreshConversation is R on the conversation.
 func (a *app) refreshConversation() tea.Cmd {
 	a.markAgain()
-	return a.readConversation(a.conversation, func(status) bool { return true })
+	return a.readConversation(a.conversation, queue.User, func(status) bool { return true })
 }
 
 // canRefreshConversation: R would read one of its parts now.
@@ -354,7 +369,7 @@ func (a *app) dropConversation() {
 // row follows the head, which was asked for later than the list. Read elsewhere
 // meanwhile, the conversation counts no more: the counts are read again. One
 // that counts now is about to be marked, and the mark reads them; where nothing
-// is marked they are read here too.
+// is marked (a preview's never is) they are read here too.
 func (m Model) receiveConversation(r gateway.ConversationResult) (Model, tea.Cmd) {
 	a := m.app
 	dec, ok := m.receive(r)
@@ -369,7 +384,7 @@ func (m Model) receiveConversation(r gateway.ConversationResult) (Model, tea.Cmd
 				if i := v.index(d.id); i >= 0 {
 					counted := v.rows[i].Unread > 0
 					v.rows[i].Unread = r.Conversation.Unread
-					if counts := r.Conversation.Unread > 0; counts != counted && (counted || !a.readMarkAllowed()) {
+					if counts := r.Conversation.Unread > 0; counts != counted && (counted || m.focus != view.Object || !a.readMarkAllowed()) {
 						return m, a.issueMessageCounts()
 					}
 				}
@@ -423,8 +438,11 @@ func (m Model) receiveConversationPosts(r gateway.ConversationPostsResult) (Mode
 		held.Data = slices.Concat(held.Data, r.Posts.Data)
 		d.show(held)
 		if r.Posts.Meta.Newer {
-			d.posts.loading = true
-			return m, a.issue(gateway.Conversation, d.newerKey(), forConversation, queue.User)
+			prio := queue.Preview
+			if m.focus == view.Object {
+				prio = queue.User
+			}
+			return m, a.readPosts(d, prio)
 		}
 	default:
 		held.Data, held.Meta.Older = slices.Concat(r.Posts.Data, held.Data), r.Posts.Meta.Older
@@ -518,9 +536,9 @@ func (a *app) conversationGone() {
 
 // --- the view ----------------------------------------------------------------
 
-// shownConversation is the conversation the pane draws, nil when it shows a
-// row's facts: without one, and before its posts came. Beside a list on
-// another row there is none (conversationSelectionChanged).
+// shownConversation is the conversation the pane draws, nil when it shows what
+// the row says: without one, and before its posts came. Beside a list on another
+// row there is none (conversationSelectionChanged).
 func (m Model) shownConversation() *conversationDetail {
 	if d := m.app.conversation; d != nil && d.posts.known {
 		return d
@@ -529,27 +547,26 @@ func (m Model) shownConversation() *conversationDetail {
 }
 
 // conversationColumn is the object pane in the messages section: the
-// conversation once its posts are there, under its name; before that, and for
-// a row that was not opened, the row's facts.
+// conversation once its posts are there, under its name; before that what its
+// row says, in the same place.
 func (m Model) conversationColumn() present.Column {
 	a := m.app
 	d := m.shownConversation()
 	if d == nil {
 		d = a.conversation
 		if d == nil {
-			return m.conversationFactsColumn(a.messages.selected)
+			return m.conversationRowColumn(a.messages.selected)
 		}
-		c := m.conversationFactsColumn(d.id)
-		c.Notice = d.notice(a.standing(d))
+		c := m.conversationRowColumn(d.id)
+		c.Notice = d.notice(m.standing(d))
 		if a.messages.index(d.id) < 0 {
 			c.Text = present.Body{} // the notice says it all
 		}
 		return c
 	}
 	head := d.head.record
-	c := present.Column{Title: present.NewInline(a.conversationName(head.ConversationHead)), Cursor: -1, Notice: d.notice(a.standing(d))}
-	g := layoutWith(m.width, m.height, 1, m.focus)
-	meta := view.MetaFits(view.InnerWidth(g, view.Object))
+	c := present.Column{Title: present.NewInline(a.conversationName(head.ConversationHead)), Cursor: -1, Notice: d.notice(m.standing(d))}
+	g, meta := m.conversationLayout()
 	if meta {
 		c.Meta = append(a.conversationBar(head), m.actionsMeta(slices.Concat(m.pageBinding(), m.replyBinding(), m.refreshBinding()))...)
 	}
@@ -561,13 +578,20 @@ func (m Model) conversationColumn() present.Column {
 	return c
 }
 
+// conversationLayout is the pane's place, and whether it has room for the bar.
+func (m Model) conversationLayout() (view.Geometry, bool) {
+	g := layoutWith(m.width, m.height, 1, m.focus)
+	return g, view.MetaFits(view.InnerWidth(g, view.Object))
+}
+
 // standing is what the pane says of the conversation while its reads say
-// nothing: what became of the read mark, else that it takes no reply.
-func (a *app) standing(d *conversationDetail) present.Inline {
-	if mark := a.markNotice(d); mark.String() != "" {
+// nothing: what became of the read mark, else, where k would stand, that it
+// takes no reply.
+func (m Model) standing(d *conversationDetail) present.Inline {
+	if mark := m.app.markNotice(d); mark.String() != "" || m.focus != view.Object {
 		return mark
 	}
-	return a.noReply(d)
+	return m.app.noReply(d)
 }
 
 // notice says what the reads of the two parts brought: an error first, the
@@ -628,16 +652,7 @@ func (a *app) conversationBar(r api.Conversation) []present.MetaLine {
 // the post at the top of the pane stays there. The text above the posts is
 // small and built for every frame.
 func (a *app) conversationLines(d *conversationDetail, r api.Conversation, c present.Column, width int, meta bool, method ansi.Method) ([]string, []present.LineStyle) {
-	t := ticketLines{file: -1}
-	t.addLead(a.conversationName(r.ConversationHead), present.Strong, "", present.Strong)
-	if !meta {
-		facts := textOr(r.Organisation.Name, uitext.UnnamedOrganisation)
-		if r.Project != nil {
-			facts += " · " + textOr(r.Project.Name, uitext.UnnamedProject)
-		}
-		t.add(present.LineStyle{RestStyle: present.Faint}, facts, strings.Join(a.peopleOf(r.ConversationHead), ", "))
-	}
-	t.add(plainLine, "")
+	t := a.conversationTop(r, meta)
 	d.addOlder(&t)
 	key := conversationWrapKey{width: width, method: method, gen: d.gen, head: strings.Join(t.lines, "\n"), newAt: a.firstNew(d), unread: d.head.unread, file: d.file}
 	if d.wrap.lines == nil || d.wrap.key != key {
@@ -658,6 +673,22 @@ func (a *app) conversationLines(d *conversationDetail, r api.Conversation, c pre
 		d.wraps++
 	}
 	return d.wrap.lines, d.wrap.styles
+}
+
+// conversationTop is the text above the posts: the name, and without a bar the
+// facts under it.
+func (a *app) conversationTop(r api.Conversation, meta bool) ticketLines {
+	t := ticketLines{file: -1}
+	t.addLead(a.conversationName(r.ConversationHead), present.Strong, "", present.Strong)
+	if !meta {
+		facts := textOr(r.Organisation.Name, uitext.UnnamedOrganisation)
+		if r.Project != nil {
+			facts += " · " + textOr(r.Project.Name, uitext.UnnamedProject)
+		}
+		t.add(present.LineStyle{RestStyle: present.Faint}, facts, strings.Join(a.peopleOf(r.ConversationHead), ", "))
+	}
+	t.add(plainLine, "")
+	return t
 }
 
 // place is the line of w that shows what line offset of the wrap before
@@ -709,22 +740,37 @@ func (d *conversationDetail) addOlder(t *ticketLines) {
 
 // addTalk appends the posts, oldest first: a message as a ticket's comment
 // (who wrote it, the time, its text and its files), a system entry as one
-// faint line, and above the post newAt how many are new. It returns the line
-// each post starts at and those of the files that can be opened, marked the one
-// with the mark. Every text is foreign and cleaned here.
+// faint line. Above the post newAt a rule says how many are new, and from there
+// on each message of somebody else says so itself: the rule may be out of sight.
+// It returns the line each post starts at and those of the files that can be
+// opened, marked the one with the mark. Every text is foreign and cleaned here.
 func (a *app) addTalk(t *ticketLines, posts []api.ConversationPost, newAt, unread int, marked talkFile) (starts []postLine, files []talkFilePlace) {
 	for i, p := range posts {
 		if i > 0 {
 			t.add(plainLine, "")
 		}
 		if i == newAt {
-			t.addLead(uitext.Fill(uitext.NewMessages, unread).String(), present.Strong, "", present.Strong)
+			t.addLead(uitext.Fill(uitext.NewMessages, unread).String(), present.New, "", present.New)
+			t.styles[len(t.styles)-1].Rule = true
 			t.add(plainLine, "")
 		}
 		starts = append(starts, postLine{p.Position, len(t.lines)})
+		if newAt >= 0 && i >= newAt && p.Kind != api.PostSystem && !a.ownPost(p) {
+			files = append(files, a.addPost(t, p, marked)...)
+			t.markNew(starts[len(starts)-1].line)
+			continue
+		}
 		files = append(files, a.addPost(t, p, marked)...)
 	}
 	return starts, files
+}
+
+// markNew ends the line, who wrote a message and when, in the word that it is
+// new.
+func (t *ticketLines) markNew(line int) {
+	from := len(t.lines[line])
+	t.lines[line] += " · " + uitext.Inline(uitext.NewMessage).String()
+	t.styles[line].Spans = append(t.styles[line].Spans, present.Span{From: from + len(" · "), To: len(t.lines[line]), Style: present.New})
 }
 
 func (a *app) addPost(t *ticketLines, p api.ConversationPost, marked talkFile) (files []talkFilePlace) {
@@ -783,4 +829,59 @@ func systemEntry(p api.ConversationPost) string {
 		}
 	}
 	return uitext.Inline(uitext.EntryOther).String()
+}
+
+// --- the preview -------------------------------------------------------------
+
+// The preview (N8) is the conversation itself for the row the cursor rests on,
+// under the rules of a ticket's: from the memory at once, read after the pause,
+// within the previews' budget. It marks nothing as read (conversation_read.go):
+// that is the focus's.
+
+// scheduleConversationPreview shows what the memory keeps of the selected row's
+// conversation and starts the timer of its read, where one is due.
+func (m Model) scheduleConversationPreview() tea.Cmd {
+	a := m.app
+	if !m.conversationPreviewable() || a.deps.Events == nil {
+		return nil
+	}
+	d := a.selectedConversation()
+	if !a.rowNews(d, d.posts.asOf) && (!a.countsNew(d) || !a.rowNews(d, d.head.asOf)) {
+		return nil
+	}
+	a.previewToken++
+	return a.deps.Events.Timer(previewDelay, a.previewToken)
+}
+
+// conversationPreviewable: the state in which a conversation's preview may be
+// read. With the focus on the pane the read is the person's, and the agents have
+// the pane for their tickets.
+func (m Model) conversationPreviewable() bool {
+	a := m.app
+	v := a.messages
+	return v != nil && !a.expired && m.mode == Navigate && m.focus != view.Object && m.focus != view.Agents &&
+		v.index(v.selected) >= 0 && a.conversationOn() && m.objectVisible()
+}
+
+// conversationDue is the wake-up of a preview timer in the messages section. A
+// part that failed is not read again by it: R asks (retryPreview), or Enter.
+func (m Model) conversationDue(msg gateway.Due) (Model, tea.Cmd) {
+	a := m.app
+	if a.expired || msg.Session != a.session || msg.Token != a.previewToken || !m.conversationPreviewable() {
+		return m, nil
+	}
+	return m, a.readConversation(a.selectedConversation(), queue.Preview, func(status) bool { return false })
+}
+
+// retryPreview makes a part of the conversation beside the list that failed due
+// again: the list R reads brings its preview.
+func (a *app) retryPreview() {
+	if d := a.conversation; d != nil {
+		if !d.head.holds() {
+			d.head.asOf = ""
+		}
+		if !d.posts.holds() {
+			d.posts.asOf = ""
+		}
+	}
 }

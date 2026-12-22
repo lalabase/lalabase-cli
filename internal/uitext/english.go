@@ -443,15 +443,13 @@ const (
 	OwnMessage
 	OneFile
 	FileCount
-	LabelPeople
-	LabelUnreadMessages
-	LabelLastActivity
 	// N2: the conversation in the object pane, and its system entries.
 	NoMessages
 	OlderMessages
 	OlderLoading
 	OlderFailed
 	NewMessages
+	NewMessage
 	NewBelow
 	// N3: why a conversation was not marked as read.
 	ReadNotSent
@@ -705,10 +703,9 @@ var english = map[ID]string{
 	NoConversations: "No conversations.", NoneOnConversationPage: "No conversations on this page.",
 	NoConversationsReach: "No conversations. Where the token reaches only some projects, it reads none.",
 	UntitledConversation: "Untitled conversation", OwnMessage: "You", OneFile: "1 file", FileCount: "%d files",
-	LabelPeople: "People", LabelUnreadMessages: "Unread messages", LabelLastActivity: "Last activity",
 	NoMessages: "No messages.", OlderMessages: "Older messages: u at the top loads them.",
 	OlderLoading: "Loading older messages…", OlderFailed: "Older messages could not be loaded: u tries again.",
-	NewMessages: "%d new", NewBelow: "New messages below.",
+	NewMessages: "%d new", NewMessage: "new", NewBelow: "New messages below.",
 	ReadNotSent:     "Not marked as read; the server was not reached. R tries again.",
 	ReadRateLimited: "Not marked as read; rate limited. R tries again.",
 	ReadRefused:     "Not marked as read: %s", ReadForbidden: "You may not mark this conversation",

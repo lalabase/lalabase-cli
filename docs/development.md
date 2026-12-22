@@ -154,7 +154,8 @@ go-licenses check ./... --include_tests --allowed_licenses=MIT,Apache-2.0,BSD-2-
   broke off, was too large or the caller left; a window not in the future
   pauses 5 seconds. A job is
   retried at most once: a read on a temporary failure, a write only after a
-  429 or when nothing was sent. Previews (and the one reload of a cached
+  429 or when nothing was sent. Previews (a ticket's, a meeting's, a
+  conversation's, and the one reload of a cached
   ticket shown) start at most 30 times per rolling minute and go before
   other background work, which is counted apart, at most six times. The
   core allows 60 requests a minute per IP address under `/api/`
