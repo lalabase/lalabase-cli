@@ -582,6 +582,36 @@ func TestRInTheChooserReadsTheMessageCountsAgain(t *testing.T) {
 	if v := h.m.app.messages; v.org != orgA || len(v.rows) != 25 || v.rows[0].Unread != 2 || v.loading {
 		t.Fatalf("the open list took the answer: %+v", v)
 	}
+	// Of an open list of all it is page 1: that page is shown anew, its second
+	// page stays what it is.
+	h.drive(h.chooseMessages(""))
+	h.press("esc")
+	rows[0].Unread = 5
+	h.serveConversations(map[string][]api.ConversationRow{orgA: rows, orgB: conversationRows(t, orgB)})
+	h.drive(h.press("R"))
+	if v := h.m.app.messages; v.rows[v.index(talkOffer)].Unread != 5 || messageCountShown(h.m, orgA) != "1" {
+		t.Fatalf("page 1 of all kept its rows: %+v", v.rows[0])
+	}
+	h.press("esc")
+	h.drive(h.press("]"))
+	h.press("esc")
+	h.drive(h.press("R"))
+	if v := h.m.app.messages; v.page != 2 || v.index(talkOffer) >= 0 || len(v.rows) != 7 {
+		t.Fatalf("page 2 took page 1's rows: page %d, %d rows", v.page, len(v.rows))
+	}
+	// After an outage the first R that succeeds brings them too.
+	orgs := h.f.organisations
+	h.f.organisations = func() ([]api.Ref, transport.Answer) { return nil, failing(transport.Temporary, 503) }
+	h.f.setConversations(func(api.ConversationQuery) transport.Answer { return failing(transport.Temporary, 503) })
+	h.drive(h.press("R"))
+	h.f.organisations = orgs
+	h.serveConversations(map[string][]api.ConversationRow{orgA: conversationRows(t, orgA), orgB: conversationRows(t, orgB)})
+	h.drive(h.press("R"))
+	if got := messageCountShown(h.m, orgA); got != "3" {
+		t.Fatalf("after an outage: %s", got)
+	}
+	h.drive(h.chooseMessages(orgA))
+	h.press("esc")
 	// Leaving the messages does not take that read back.
 	h.serveConversations(map[string][]api.ConversationRow{orgA: conversationRows(t, orgA)})
 	reads := len(h.f.conversationReads())

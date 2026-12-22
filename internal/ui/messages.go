@@ -289,10 +289,8 @@ func (a *app) countMessages(seq uint64, key cache.Key, p api.ConversationPage) {
 }
 
 // issueMessageCounts reads the list of all organisations for the counts it
-// carries, in the counters' area, whatever list is open. Before a list was
-// read nothing is counted and nothing is read: the start keeps its five
-// requests, and an R after it adds none. A read already out is not issued
-// again.
+// carries, in the counters' area, whatever list is open (refreshPlan). A read
+// already out is not issued again.
 func (a *app) issueMessageCounts() tea.Cmd {
 	key := a.messagesKey("", 1)
 	if a.pending(key) {
