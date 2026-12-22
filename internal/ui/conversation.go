@@ -254,11 +254,11 @@ func (a *app) readConversation(d *conversationDetail, prio queue.Priority, again
 		if slices.ContainsFunc(keys, a.pending) {
 			return prio == queue.User && !slices.ContainsFunc(keys, a.personWaits)
 		}
-		news := a.rowNews(d, *asOf)
-		if news {
-			*asOf = a.messages.rows[a.messages.index(d.id)].LastPostAt
+		if at := a.rowLast(d); later(at, *asOf) {
+			*asOf = at
+			return true
 		}
-		return news || again(s)
+		return again(s)
 	}
 	var cmds []tea.Cmd
 	if (prio == queue.User || a.countsNew(d)) && wanted(d.head.status, &d.head.asOf, d.head.key) {
@@ -271,10 +271,18 @@ func (a *app) readConversation(d *conversationDetail, prio queue.Priority, again
 	return tea.Batch(cmds...)
 }
 
+// rowLast is the time of the last entry the conversation's row names, "" with
+// no row, which is later than nothing.
+func (a *app) rowLast(d *conversationDetail) string {
+	if i := a.messages.index(d.id); i >= 0 {
+		return a.messages.rows[i].LastPostAt
+	}
+	return ""
+}
+
 // rowNews: the conversation's row names an entry later than asOf.
 func (a *app) rowNews(d *conversationDetail, asOf string) bool {
-	i := a.messages.index(d.id)
-	return i >= 0 && later(a.messages.rows[i].LastPostAt, asOf)
+	return later(a.rowLast(d), asOf)
 }
 
 // countsNew: the row or the head held counts unread messages, so the head's read
@@ -566,7 +574,7 @@ func (m Model) conversationColumn() present.Column {
 	}
 	head := d.head.record
 	c := present.Column{Title: present.NewInline(a.conversationName(head.ConversationHead)), Cursor: -1, Notice: d.notice(m.standing(d))}
-	g, meta := m.conversationLayout()
+	g, meta := m.objectLayout()
 	if meta {
 		c.Meta = append(a.conversationBar(head), m.actionsMeta(slices.Concat(m.pageBinding(), m.replyBinding(), m.refreshBinding()))...)
 	}
@@ -576,12 +584,6 @@ func (m Model) conversationColumn() present.Column {
 		c.Offset = len(c.Wrapped) // the view keeps the last line at the bottom
 	}
 	return c
-}
-
-// conversationLayout is the pane's place, and whether it has room for the bar.
-func (m Model) conversationLayout() (view.Geometry, bool) {
-	g := layoutWith(m.width, m.height, 1, m.focus)
-	return g, view.MetaFits(view.InnerWidth(g, view.Object))
 }
 
 // standing is what the pane says of the conversation while its reads say
@@ -621,8 +623,13 @@ func (a *app) firstNew(d *conversationDetail) int {
 		return -1
 	}
 	return slices.IndexFunc(d.posts.page.Data, func(p api.ConversationPost) bool {
-		return p.Position > d.head.readTo && p.Kind != api.PostSystem && !a.ownPost(p)
+		return p.Position > d.head.readTo && a.fromOthers(p)
 	})
+}
+
+// fromOthers: the post is a message somebody else wrote, what can be new.
+func (a *app) fromOthers(p api.ConversationPost) bool {
+	return p.Kind != api.PostSystem && !a.ownPost(p)
 }
 
 func (a *app) ownPost(p api.ConversationPost) bool {
@@ -754,13 +761,12 @@ func (a *app) addTalk(t *ticketLines, posts []api.ConversationPost, newAt, unrea
 			t.styles[len(t.styles)-1].Rule = true
 			t.add(plainLine, "")
 		}
-		starts = append(starts, postLine{p.Position, len(t.lines)})
-		if newAt >= 0 && i >= newAt && p.Kind != api.PostSystem && !a.ownPost(p) {
-			files = append(files, a.addPost(t, p, marked)...)
-			t.markNew(starts[len(starts)-1].line)
-			continue
-		}
+		line := len(t.lines)
+		starts = append(starts, postLine{p.Position, line})
 		files = append(files, a.addPost(t, p, marked)...)
+		if newAt >= 0 && i >= newAt && a.fromOthers(p) {
+			t.markNew(line)
+		}
 	}
 	return starts, files
 }
@@ -842,15 +848,14 @@ func systemEntry(p api.ConversationPost) string {
 // conversation and starts the timer of its read, where one is due.
 func (m Model) scheduleConversationPreview() tea.Cmd {
 	a := m.app
-	if !m.conversationPreviewable() || a.deps.Events == nil {
+	if !m.conversationPreviewable() {
 		return nil
 	}
 	d := a.selectedConversation()
-	if !a.rowNews(d, d.posts.asOf) && (!a.countsNew(d) || !a.rowNews(d, d.head.asOf)) {
+	if due := a.rowNews(d, d.posts.asOf) || a.countsNew(d) && a.rowNews(d, d.head.asOf); !due {
 		return nil
 	}
-	a.previewToken++
-	return a.deps.Events.Timer(previewDelay, a.previewToken)
+	return a.startPreviewTimer()
 }
 
 // conversationPreviewable: the state in which a conversation's preview may be
@@ -863,11 +868,12 @@ func (m Model) conversationPreviewable() bool {
 		v.index(v.selected) >= 0 && a.conversationOn() && m.objectVisible()
 }
 
-// conversationDue is the wake-up of a preview timer in the messages section. A
-// part that failed is not read again by it: R asks (retryPreview), or Enter.
-func (m Model) conversationDue(msg gateway.Due) (Model, tea.Cmd) {
+// conversationDue is the wake-up of a current preview timer in the messages
+// section. A part that failed is not read again by it: R asks (retryMessages),
+// or Enter.
+func (m Model) conversationDue() (Model, tea.Cmd) {
 	a := m.app
-	if a.expired || msg.Session != a.session || msg.Token != a.previewToken || !m.conversationPreviewable() {
+	if !m.conversationPreviewable() {
 		return m, nil
 	}
 	return m, a.readConversation(a.selectedConversation(), queue.Preview, func(status) bool { return false })

@@ -116,8 +116,7 @@ func (m Model) openMessages(org string) (Model, tea.Cmd) {
 	}
 	v.key = a.messagesKey(org, v.page)
 	a.messages = v
-	load := a.loadMessages()
-	return m, tea.Batch(load, m.selectionChanged())
+	return m, tea.Batch(a.loadMessages(), m.selectionChanged())
 }
 
 // leaveMessages closes the list, remembering its position and canceling its
@@ -174,12 +173,18 @@ func (m Model) turnMessagesPage(delta int) (Model, tea.Cmd) {
 	a.rememberMessages()
 	m.focus = view.List
 	a.dropConversation()
-	load := a.loadMessages()
-	return m, tea.Batch(load, m.selectionChanged())
+	return m, tea.Batch(a.loadMessages(), m.selectionChanged())
 }
 
-// refreshMessages is R in the messages section: the page, not again while a
-// read of it is out.
+// retryMessages is R on the list: the page, and the preview of a conversation
+// that failed with it.
+func (a *app) retryMessages() tea.Cmd {
+	a.retryPreview()
+	return a.refreshMessages()
+}
+
+// refreshMessages reads the page again, not again while a read of it is out:
+// for R, and after a mark or a reply.
 func (a *app) refreshMessages() tea.Cmd {
 	v := a.messages
 	v.corrected, v.loading = false, true
@@ -362,7 +367,7 @@ func (m Model) conversationRowColumn(id string) present.Column {
 		return c
 	}
 	r := v.rows[i]
-	_, meta := m.conversationLayout()
+	_, meta := m.objectLayout()
 	record := api.Conversation{ConversationHead: r.ConversationHead}
 	if meta {
 		c.Meta = a.conversationBar(record)

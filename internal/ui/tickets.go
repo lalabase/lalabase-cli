@@ -537,6 +537,12 @@ func (m Model) schedulePreview() tea.Cmd {
 	if d := a.detail; d != nil && d.id == a.tickets.selected && (d.loading || !d.awaitingReload()) {
 		return nil
 	}
+	return a.startPreviewTimer()
+}
+
+// startPreviewTimer starts the pause after which the preview of what the cursor
+// rests on is due, in any section; a new one makes those before stale.
+func (a *app) startPreviewTimer() tea.Cmd {
 	if a.deps.Events == nil {
 		return nil
 	}
@@ -551,6 +557,13 @@ func (m Model) previewable() bool {
 	return v != nil && !a.expired && m.mode == Navigate && v.opened == "" && v.selected != "" && a.ticketOn() && m.objectVisible()
 }
 
+// objectLayout is the object pane's place with one row in the list, and whether
+// it has room for the bar: the width alone decides where the facts stand.
+func (m Model) objectLayout() (view.Geometry, bool) {
+	g := layoutWith(m.width, m.height, 1, m.focus)
+	return g, view.MetaFits(view.InnerWidth(g, view.Object))
+}
+
 // objectVisible: the object pane is on the screen in the current geometry;
 // a terminal too small to show anything shows no pane.
 func (m Model) objectVisible() bool {
@@ -560,15 +573,19 @@ func (m Model) objectVisible() bool {
 
 // due is the wake-up of a preview timer: with the current token and the
 // state still previewable, the selected ticket is read as background work.
+// The section shown decides what the wake-up reads.
 func (m Model) due(msg gateway.Due) (Model, tea.Cmd) {
 	a := m.app
-	if a != nil && a.meetings != nil {
-		return m.meetingDue(msg)
+	if a == nil || a.expired || msg.Session != a.session || msg.Token != a.previewToken {
+		return m, nil
 	}
-	if a != nil && a.messages != nil {
-		return m.conversationDue(msg)
+	if a.meetings != nil {
+		return m.meetingDue()
 	}
-	if a == nil || a.expired || msg.Session != a.session || msg.Token != a.previewToken || !m.previewable() {
+	if a.messages != nil {
+		return m.conversationDue()
+	}
+	if !m.previewable() {
 		return m, nil
 	}
 	v := a.tickets
