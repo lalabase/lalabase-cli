@@ -632,6 +632,7 @@ func (m Model) conversationColumn() present.Column {
 			return m.conversationRowColumn(a.messages.selected)
 		}
 		c := m.conversationRowColumn(d.id)
+		c.Foot = m.composerFoot()
 		c.Notice = d.notice(m.standing(d))
 		if a.messages.index(d.id) < 0 {
 			c.Text = present.Body{} // the notice says it all
@@ -639,12 +640,20 @@ func (m Model) conversationColumn() present.Column {
 		return c
 	}
 	head := d.head.record
-	c := present.Column{Title: present.NewInline(a.conversationName(head.ConversationHead)), Cursor: -1, Notice: d.notice(m.standing(d))}
+	c := present.Column{Title: present.NewInline(a.conversationName(head.ConversationHead)), Cursor: -1, Notice: d.notice(m.standing(d)), Foot: m.composerFoot()}
 	g, meta := m.objectLayout()
 	if meta {
-		c.Meta = append(a.conversationBar(head), m.actionsMeta(slices.Concat(m.pageBinding(), m.replyBinding(), m.refreshBinding()))...)
+		c.Meta = a.conversationBar(head)
+		if !m.composing() {
+			// The keys beside a field are too long for the bar; the help has them.
+			c.Meta = append(c.Meta, m.actionsMeta(slices.Concat(m.pageBinding(), m.refreshBinding()))...)
+		}
 	}
-	c.Wrapped, c.Styles = a.conversationLines(d, head, c, view.TextWidth(c, g, view.Object), meta, m.widthMethod)
+	older := uitext.OlderKey
+	if m.composed() != nil {
+		older = uitext.OlderCtrlKey
+	}
+	c.Wrapped, c.Styles = a.conversationLines(d, head, c, view.TextWidth(c, g, view.Object), meta, older, m.widthMethod)
 	c.Offset = d.offset
 	if d.atEnd {
 		c.Offset = len(c.Wrapped) // the view keeps the last line at the bottom
@@ -653,8 +662,8 @@ func (m Model) conversationColumn() present.Column {
 }
 
 // standing is what the pane says of the conversation while its reads say
-// nothing: what became of the read mark, else, where k would stand, that it
-// takes no reply.
+// nothing: what became of the read mark, else, where the field would stand, that
+// it takes no message.
 func (m Model) standing(d *conversationDetail) present.Inline {
 	if mark := m.app.markNotice(d); mark.String() != "" || m.focus != view.Object {
 		return mark
@@ -724,9 +733,9 @@ func (a *app) conversationBar(r api.Conversation) []present.MetaLine {
 // when what it was wrapped from is the same, else wrapped once more, and then
 // the post at the top of the pane stays there. The text above the posts is
 // small and built for every frame.
-func (a *app) conversationLines(d *conversationDetail, r api.Conversation, c present.Column, width int, meta bool, method ansi.Method) ([]string, []present.LineStyle) {
+func (a *app) conversationLines(d *conversationDetail, r api.Conversation, c present.Column, width int, meta bool, older uitext.ID, method ansi.Method) ([]string, []present.LineStyle) {
 	t := a.conversationTop(r, meta)
-	d.addOlder(&t)
+	d.addOlder(&t, older)
 	key := conversationWrapKey{width: width, method: method, gen: d.gen, head: strings.Join(t.lines, "\n"), newAt: a.firstNew(d), unread: d.head.unread, file: d.file}
 	if d.wrap.lines == nil || d.wrap.key != key {
 		posts, files := a.addTalk(&t, d.posts.page.Data, key.newAt, key.unread, d.file)
@@ -793,9 +802,9 @@ func (w conversationWrap) place(before conversationWrap, offset int) int {
 	return min(end-1, w.posts[j].line+offset-before.posts[i].line)
 }
 
-// addOlder says that there are posts before the first one held, and how the
-// read of them stands.
-func (d *conversationDetail) addOlder(t *ticketLines) {
+// addOlder says that there are posts before the first one held and which key
+// reads them, and how the read of them stands.
+func (d *conversationDetail) addOlder(t *ticketLines, key uitext.ID) {
 	if !d.olderPosts() {
 		return
 	}
@@ -808,7 +817,11 @@ func (d *conversationDetail) addOlder(t *ticketLines) {
 	case d.older.err.String() != "":
 		t.add(present.LineStyle{RestStyle: present.Faint}, d.older.err.String())
 	}
-	t.add(present.LineStyle{RestStyle: present.Faint}, uitext.Inline(line).String(), "")
+	says := uitext.Inline(line)
+	if line != uitext.OlderLoading {
+		says = uitext.Fill(line, uitext.Inline(key).String())
+	}
+	t.add(present.LineStyle{RestStyle: present.Faint}, says.String(), "")
 }
 
 // addTalk appends the posts, oldest first: a message as a ticket's comment

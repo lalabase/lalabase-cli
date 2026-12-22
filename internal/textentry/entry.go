@@ -188,6 +188,13 @@ func (e *Entry) Move(lines int) {
 	e.follow()
 }
 
+// Reaches reports whether the text has a line that many above (negative) or
+// below the caret's: what else the key does is for where the caret cannot go.
+func (e *Entry) Reaches(lines int) bool {
+	to := e.caretLine() + lines
+	return to >= 0 && to < len(e.lines)
+}
+
 // Page moves the caret by the lines in sight, up with a negative pages.
 func (e *Entry) Page(pages int) { e.Move(pages * max(1, e.height)) }
 

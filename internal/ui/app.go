@@ -269,6 +269,11 @@ type app struct {
 	comments    map[string]*ticketOp
 	bookNotices []bookNotice
 	drafts      map[string]string
+	// composers are the fields of the conversations written in (N10), by id;
+	// entered is when a text came into sight in one that no key wrote just now
+	// (samePress), until the next key.
+	composers map[string]*composer
+	entered   time.Time
 	// groupNotice says why g did not group (C11); it stands as long as a
 	// hint.
 	groupNotice bookNotice
@@ -319,6 +324,7 @@ func (a *app) reset() {
 	a.marks, a.origin = map[string]*markOp{}, nil
 	a.bookings, a.bookNotices, a.groupNotice = map[string]*ticketOp{}, nil, bookNotice{}
 	a.comments, a.replies, a.drafts = map[string]*ticketOp{}, map[string]*ticketOp{}, map[string]string{}
+	a.composers, a.entered = map[string]*composer{}, time.Time{}
 	a.pause = time.Time{}
 }
 

@@ -432,6 +432,21 @@ func TestUpAndDownKeepTheColumn(t *testing.T) {
 	assertEntry(t, e, e.Value(), 2)
 }
 
+// Whether a line stands above or below the caret's is asked of the lines as
+// wrapped.
+func TestReachesAsksForALineAsShown(t *testing.T) {
+	e := sized(t, "aaa bbb\nc", 6, 10) // aaa, bbb, c
+	for _, want := range []struct{ up, down bool }{{true, false}, {true, true}, {false, true}} {
+		if e.Reaches(-1) != want.up || e.Reaches(1) != want.down {
+			t.Errorf("line %d: up %v, down %v", e.caretLine(), e.Reaches(-1), e.Reaches(1))
+		}
+		e.Move(-1)
+	}
+	if e := sized(t, "", 4, 10); e.Reaches(-1) || e.Reaches(1) {
+		t.Error("an empty one has another line")
+	}
+}
+
 func TestUpAndDownWalkWrappedLinesAndWideCharacters(t *testing.T) {
 	e := sized(t, "\u4e16\u754c\u4e16\u754cabcd", 5, 10)
 	// Lines: two wide characters, two wide characters, abcd.

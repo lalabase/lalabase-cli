@@ -13,38 +13,34 @@ import (
 	"github.com/gboyke/lalabase-cli/internal/transport"
 )
 
-// N4: a reply in a conversation. What it shares with every write through a
-// dialog (write.go) has the booking's and the comment's tests; these pin its
-// own.
+// N4: a reply in a conversation, written in the field at its foot (N10, whose
+// keys composer_test.go has). What it shares with every write on a ticket
+// (write.go) has the booking's and the comment's tests; these pin its own.
 
 var replyLost = transport.Answer{Class: transport.Temporary, Message: "connection lost", Sent: true}
 
-// k, a text, Ctrl-S: the message goes out once, as written, with the newest
-// message seen, and stands at the end of the conversation from the answer
-// alone. The list and the counts are read again; nothing else is, and the
-// person's own message needs no read mark.
+// A text, Enter: the message goes out once, as written, with the newest message
+// seen, and stands at the end of the conversation from the answer alone. The
+// list and the counts are read again; nothing else is, and the person's own
+// message needs no read mark.
 func TestAReplyStandsInItsConversation(t *testing.T) {
 	t.Parallel()
 
 	h := newReadingHarness(t)
 	h.openTalk(orgA, talkOffer)
 	h.drive(h.press("up"))
-	if !strings.Contains(h.helpText(), "k reply") {
-		t.Fatalf("no k: %s", h.helpText())
-	}
-	h.m.app.drafts[talkOffer] = "An old draft. "
+	h.typeText("An old draft. ")
+	h.drive(h.press("esc"))
+	h.drive(h.press("right"))
 	h.writeReply("Thursday\n  <b>at ten</b> & so  \r\n\n")
-	if h.m.mode != DialogLines || !strings.Contains(boxed(h.m), "Reply · Angebot Relaunch") {
-		t.Fatalf("mode %d:\n%s", h.m.mode, boxed(h.m))
-	}
 	talks, lists, inboxes := len(h.f.talkReads()), len(h.f.conversationReads()), len(h.f.inboxCalls())
-	h.drive(h.press("ctrl+s"))
+	h.drive(h.press("enter"))
 	calls := h.f.replies()
 	if len(calls) != 1 || calls[0] != (replyCall{talkOffer, "An old draft. Thursday\n  <b>at ten</b> & so  ", lastOfOffer, calls[0].key}) || !strings.HasPrefix(calls[0].key, "lalabase-reply-") || !transport.ValidKey(calls[0].key) {
 		t.Fatalf("calls %+v", calls)
 	}
-	if h.m.dialog != nil || len(h.m.app.drafts) != 0 || h.status() != "Reply sent in Angebot Relaunch" {
-		t.Fatalf("dialog %v, drafts %q, status %q", h.m.dialog != nil, h.m.app.drafts, h.status())
+	if h.written() != "" || h.fieldLine() != "" || h.status() != "Reply sent in Angebot Relaunch" {
+		t.Fatalf("the field %q, line %q, status %q", h.written(), h.fieldLine(), h.status())
 	}
 	if !h.endsWith("Passt dir Donnerstag", "", "Anna Albers (you)  1 Feb", "An old draft. Thursday", "<b>at ten</b> & so") || !h.m.app.conversation.atEnd {
 		t.Errorf("the pane:\n%s", h.talkText())
@@ -67,7 +63,7 @@ func TestAReplyStandsInItsConversation(t *testing.T) {
 	}
 }
 
-// Where k does nothing, and what stands in its place: a sentence where the
+// Where no field stands, and what stands in its place: a sentence where the
 // conversation takes no message, for a person who could write one elsewhere.
 func TestWhereNoReplyIsOffered(t *testing.T) {
 	t.Parallel()
@@ -96,35 +92,30 @@ func TestWhereNoReplyIsOffered(t *testing.T) {
 		"alone, a read-only token": {func(h *harness) { h.setToken(&yes) }, talkAlone, ""},
 		"a read-only token":        {func(h *harness) { h.setToken(&yes) }, talkOffer, ""},
 		"a server without replies": {func(h *harness) { h.setToken(&no, "conversations.post") }, talkOffer, ""},
-		"no head": {func(h *harness) {
-			h.f.setTalk(func(string) transport.Answer {
-				return transport.Answer{Class: transport.Temporary, Status: 503, Sent: true}
-			}, nil)
-		}, talkOffer, "*"},
 	} {
 		h := newReadingHarness(t)
 		if c.before != nil {
 			c.before(h)
 		}
 		h.openTalk(orgA, c.id)
-		if h.press("k"); h.offers(AddComment) || strings.Contains(h.helpText(), "k ") || h.m.dialog != nil {
-			t.Errorf("%s: k acts: %s", name, h.helpText())
+		h.feed(tea.PasteMsg{Content: "Yes."})
+		h.press("k")
+		h.press("enter")
+		if h.m.composing() || len(h.foot()) != 0 || h.offers(InsertText) || h.offers(Submit) || h.m.dialog != nil || h.written() != "" || len(h.f.replies()) != 0 {
+			t.Errorf("%s: a field %q: %s", name, h.foot(), h.helpText())
 		}
-		if c.notice != "*" && h.paneNotice() != c.notice {
+		if !h.offers(Quit) || !strings.Contains(h.helpText(), "R refresh") {
+			t.Errorf("%s: not the keys of a pane: %s", name, h.helpText())
+		}
+		if h.paneNotice() != c.notice {
 			t.Errorf("%s: notice %q", name, h.paneNotice())
 		}
-	}
-	h := newReadingHarness(t)
-	h.openTalk(orgA, talkOffer)
-	h.drive(h.press("esc"))
-	if h.press("k"); h.offers(AddComment) || h.m.dialog != nil {
-		t.Errorf("k from the list: %s", h.helpText())
 	}
 }
 
 // A reply names the newest message the person has seen: none that came below
-// what was in sight, none where the last read failed, and not one that came
-// behind the open box.
+// what was in sight, none where the last read failed. One that comes while the
+// person writes is in sight above the field, and marked.
 func TestAReplyNamesWhatWasSeen(t *testing.T) {
 	t.Parallel()
 
@@ -139,13 +130,13 @@ func TestAReplyNamesWhatWasSeen(t *testing.T) {
 		"new ones below": {func(h *harness) {
 			h.drive(h.press("up"))
 			h.f.say(talkOffer, "Below.")
-			h.drive(h.press("R"))
+			h.drive(h.refresh())
 		}, ""},
 		"a read that failed": {func(h *harness) {
 			h.f.setTalk(nil, func(string) transport.Answer {
 				return transport.Answer{Class: transport.Temporary, Status: 503, Sent: true}
 			})
-			h.drive(h.press("R"))
+			h.drive(h.refresh())
 			h.f.setTalk(nil, longTalk(40))
 		}, ""},
 	} {
@@ -164,18 +155,14 @@ func TestAReplyNamesWhatWasSeen(t *testing.T) {
 	h := newReadingHarness(t)
 	h.openTalk(orgA, talkOffer)
 	h.writeReply("Yes.")
-	came := h.f.say(talkOffer, "Behind the box.")
+	came := h.f.say(talkOffer, "Above the field.")
 	h.drive(h.m.app.refreshConversation())
-	if !strings.Contains(h.talkText(), "Behind the box.") || len(h.f.readMarks()) != 1 {
-		t.Fatalf("%d marks\n%s", len(h.f.readMarks()), h.talkText())
+	if !strings.Contains(h.talkText(), "Above the field.") || len(h.f.readMarks()) != 2 || h.f.readTo(talkOffer) != came.Position {
+		t.Fatalf("marks %v, read to %d\n%s", h.f.readMarks(), h.f.readTo(talkOffer), h.talkText())
 	}
-	h.drive(h.press("ctrl+s"))
-	if calls := h.f.replies(); len(calls) != 1 || calls[0].seen != lastOfOffer {
+	h.drive(h.press("enter"))
+	if calls := h.f.replies(); len(calls) != 1 || calls[0].seen != came.ID {
 		t.Fatalf("%+v", calls)
-	}
-	// Once the box is gone it is in sight, and marked.
-	if got := h.f.readMarks(); len(got) != 2 || h.f.readTo(talkOffer) <= came.Position-1 {
-		t.Errorf("marks %v, read to %d", got, h.f.readTo(talkOffer))
 	}
 }
 
@@ -188,9 +175,21 @@ func TestAReplyBehindMessagesThePaneLacks(t *testing.T) {
 
 	h := newReadingHarness(t)
 	h.openTalk(orgA, talkOffer)
-	// The list, whose news the pane follows, cannot be read.
+	// The list, whose news the pane follows, cannot be read; the head counts what
+	// came until it is read.
 	h.f.beforeReply(func() {
-		h.f.say(talkOffer, "Meanwhile.")
+		came := h.f.say(talkOffer, "Meanwhile.")
+		h.f.mu.Lock()
+		head := h.f.conversation
+		h.f.conversation = func(id string) transport.Answer {
+			c, ans := api.DecodeConversationREST(head(id))
+			if !ans.OK() || id != talkOffer || c.ReadPosition >= came.Position {
+				return head(id)
+			}
+			c.Unread = 1
+			return headAnswer(c)
+		}
+		h.f.mu.Unlock()
 		h.f.setConversations(func(api.ConversationQuery) transport.Answer {
 			return transport.Answer{Class: transport.Temporary, Status: 503, Sent: true}
 		})
@@ -203,6 +202,11 @@ func TestAReplyBehindMessagesThePaneLacks(t *testing.T) {
 	}
 	if got := h.f.talkReads()[reads:]; h.f.readTo(talkOffer) != 6 || !slices.Contains(h.f.talkReads(), "posts "+talkOffer+" 100 after 4") || heads(h) != before+1 {
 		t.Errorf("read to %d, reads %q", h.f.readTo(talkOffer), got)
+	}
+	// The mark waited for the head, so it went out counting the conversation as
+	// unread, and the counts it changed are asked again.
+	if c := h.m.app.conversationMarks[talkOffer]; c == nil || !c.unread || c.position != 6 || h.m.app.messageCounts[orgA].known {
+		t.Errorf("the mark %+v, counts %+v", c, h.m.app.messageCounts[orgA])
 	}
 
 	// The head is read for the reply when the mark of the open lands, and once
@@ -217,36 +221,17 @@ func TestAReplyBehindMessagesThePaneLacks(t *testing.T) {
 		t.Errorf("read to %d\n%s", h.f.readTo(talkOffer), h.talkText())
 	}
 
-	// The pane has what came behind the box, the head does not: the reply
+	// The pane has what came while the person wrote, the head does not: the reply
 	// follows the last message held, and the head is read again all the same.
-	// The mark waits for it, so it goes out counting the conversation as
-	// unread, and the counts it changed are asked again.
 	h = newReadingHarness(t)
 	h.openTalk(orgA, talkOffer)
 	h.writeReply("Yes.")
-	came := h.f.say(talkOffer, "Behind the box.")
-	h.f.mu.Lock()
-	head := h.f.conversation
-	h.f.conversation = func(id string) transport.Answer {
-		c, ans := api.DecodeConversationREST(head(id))
-		if !ans.OK() || id != talkOffer || c.ReadPosition >= came.Position {
-			return head(id)
-		}
-		c.Unread = 1
-		return headAnswer(c)
-	}
-	h.f.mu.Unlock()
+	h.f.say(talkOffer, "Above the field.")
 	h.drive(h.m.app.readPosts(h.m.app.conversation, queue.User))
-	h.f.setConversations(func(api.ConversationQuery) transport.Answer {
-		return transport.Answer{Class: transport.Temporary, Status: 503, Sent: true}
-	})
 	before = heads(h)
-	h.drive(h.press("ctrl+s"))
-	if !h.endsWith("Behind the box.", "", "Anna Albers (you)", "Yes.") || heads(h) != before+1 || h.f.readTo(talkOffer) != 6 {
+	h.drive(h.press("enter"))
+	if !h.endsWith("Above the field.", "", "Anna Albers (you)", "Yes.") || heads(h) != before+1 || h.f.readTo(talkOffer) != 5 {
 		t.Errorf("%d head reads, was %d, read to %d\n%s", heads(h), before, h.f.readTo(talkOffer), h.talkText())
-	}
-	if c := h.m.app.conversationMarks[talkOffer]; c == nil || !c.unread || c.position != 6 || h.m.app.messageCounts[orgA].known {
-		t.Errorf("the mark %+v, counts %+v", c, h.m.app.messageCounts[orgA])
 	}
 
 	h = newReadingHarness(t)
@@ -254,7 +239,7 @@ func TestAReplyBehindMessagesThePaneLacks(t *testing.T) {
 	h.openTalk(orgA, talkOffer)
 	h.drive(h.press("pgup"))
 	h.f.say(talkOffer, "Below.")
-	h.drive(h.press("R"))
+	h.drive(h.refresh())
 	top := h.sight()[0]
 	h.drive(h.reply("Yes."))
 	if h.sight()[0] != top || h.paneNotice() != "New messages below." || len(h.f.readMarks()) != 1 {
@@ -265,9 +250,9 @@ func TestAReplyBehindMessagesThePaneLacks(t *testing.T) {
 	}
 }
 
-// Nobody knows whether it was sent: the box holds with its text, what came
+// Nobody knows whether it was sent: the text is back in the field, what came
 // after the last message held and the head are read, once, and nothing is sent
-// again by itself. The text stays a draft, and k with it is a new action.
+// again by itself. Enter with the text is a new action.
 func TestAnUnclearReplyIsReadBackNeverSentAgain(t *testing.T) {
 	t.Parallel()
 
@@ -277,12 +262,16 @@ func TestAnUnclearReplyIsReadBackNeverSentAgain(t *testing.T) {
 		h.openTalk(orgA, talkOffer)
 		talks, lists, inboxes := h.f.talkReads(), len(h.f.conversationReads()), len(h.f.inboxCalls())
 		after := h.feed(messages(t, h.reply("Thursday."))...)
-		if h.dialogLine() != "Not clear whether it was sent; reading the conversation…" || h.m.dialog.held == nil {
-			t.Fatalf("line %q", h.dialogLine())
+		if h.fieldLine() != "Not clear whether it was sent; reading the conversation…" || h.written() != "Thursday." {
+			t.Fatalf("line %q, the field %q", h.fieldLine(), h.written())
+		}
+		// Not before the conversation says what became of it.
+		if h.press("enter") != nil || h.written() != "Thursday." {
+			t.Fatalf("enter made a command, the field %q", h.written())
 		}
 		h.drive(after...)
-		if h.dialogLine() != "Not clear whether it was sent; check the conversation behind this box" || dialogValues(h.m)[0] != "Thursday." {
-			t.Fatalf("line %q", h.dialogLine())
+		if h.fieldLine() != "Not clear whether it was sent; check the conversation above" || h.written() != "Thursday." {
+			t.Fatalf("line %q, the field %q", h.fieldLine(), h.written())
 		}
 		if got := h.f.talkReads(); len(got) != len(talks)+2 || !slices.Contains(got, "posts "+talkOffer+" 100 after 4") {
 			t.Errorf("reads %q", got)
@@ -294,26 +283,24 @@ func TestAnUnclearReplyIsReadBackNeverSentAgain(t *testing.T) {
 		if strings.Contains(h.talkText(), "Thursday.") != carried || !strings.Contains(h.talkText(), "2 new") {
 			t.Errorf("carried %v:\n%s", carried, h.talkText())
 		}
-		for _, k := range []string{"ctrl+s", "esc", "R", "esc", "enter", "R"} {
+		for _, k := range []string{"ctrl+r", "esc", "R", "enter", "ctrl+r"} {
 			h.drive(h.press(k))
 		}
-		if n := len(h.f.replies()); n != 1 {
-			t.Fatalf("sent %d times", n)
+		if n := len(h.f.replies()); n != 1 || h.written() != "Thursday." {
+			t.Fatalf("sent %d times, the field %q", n, h.written())
 		}
 		h.f.answerReplies(nil, false)
-		if h.press("k"); h.m.dialog == nil || dialogValues(h.m)[0] != "Thursday." {
-			t.Fatalf("no draft: %+v", h.m.dialog)
-		}
-		h.drive(h.press("ctrl+s"))
-		if calls := h.f.replies(); len(calls) != 2 || calls[0].key == calls[1].key {
-			t.Errorf("calls %+v", calls)
+		h.press("up")
+		h.drive(h.press("enter"))
+		if calls := h.f.replies(); len(calls) != 2 || calls[0].key == calls[1].key || h.fieldLine() != "" {
+			t.Errorf("calls %+v, line %q", calls, h.fieldLine())
 		}
 	}
 }
 
 // The reads that would clear it up fail too, as a lost network makes them: the
-// pane cannot say whether the message is there, so k stays away until R has
-// read it. From then on a failed read is one like any other.
+// pane cannot say whether the message is there, so Enter sends nothing until
+// Ctrl-R has read it. From then on a failed read is one like any other.
 func TestAnUnclearReplyThatCannotBeReadBack(t *testing.T) {
 	t.Parallel()
 
@@ -333,29 +320,24 @@ func TestAnUnclearReplyThatCannotBeReadBack(t *testing.T) {
 			return replyLost
 		}, true)
 		h.drive(h.reply("Thursday."))
-		if h.dialogLine() != "Not clear whether it was sent; the conversation could not be read. Esc, then R." {
-			t.Fatalf("%s: line %q", name, h.dialogLine())
+		if h.fieldLine() != "Not clear whether it was sent; the conversation could not be read. Ctrl+R reads it again." {
+			t.Fatalf("%s: line %q", name, h.fieldLine())
 		}
-		h.drive(h.press("esc"))
-		if h.press("k"); h.offers(AddComment) || h.m.dialog != nil || strings.Contains(h.talkText(), "Thursday.") {
-			t.Fatalf("%s: k beside a conversation nobody read: %s", name, h.helpText())
+		if h.press("enter") != nil || strings.Contains(h.talkText(), "Thursday.") {
+			t.Fatalf("%s: enter beside a conversation nobody read:\n%s", name, h.talkText())
 		}
 		h.f.setTalk(heads, posts)
-		h.drive(h.press("R"))
-		if !h.offers(AddComment) || !strings.Contains(h.talkText(), "Thursday.") {
-			t.Fatalf("%s: after R: %s\n%s", name, h.helpText(), h.talkText())
+		h.drive(h.press("ctrl+r"))
+		if h.fieldLine() != "Not clear whether it was sent; check the conversation above" || !strings.Contains(h.talkText(), "Thursday.") {
+			t.Fatalf("%s: after ctrl+r: %q\n%s", name, h.fieldLine(), h.talkText())
 		}
 		h.f.setTalk(down, down)
-		refresh := h.press("R")
-		if h.press("k"); h.m.dialog == nil || dialogValues(h.m)[0] != "Thursday." {
-			t.Fatalf("%s: no draft: %s", name, h.helpText())
-		}
-		h.drive(refresh)
+		h.drive(h.press("ctrl+r"))
 		h.f.setTalk(heads, posts)
 		h.f.answerReplies(nil, false)
-		h.drive(h.press("ctrl+s"))
-		if h.m.dialog != nil || len(h.f.replies()) != 2 {
-			t.Fatalf("%s: line %q, sent %d times", name, h.dialogLine(), len(h.f.replies()))
+		h.drive(h.press("enter"))
+		if h.fieldLine() != "" || h.written() != "" || len(h.f.replies()) != 2 {
+			t.Fatalf("%s: line %q, sent %d times", name, h.fieldLine(), len(h.f.replies()))
 		}
 	}
 }
@@ -368,11 +350,10 @@ func TestAReadBeforeAnUnclearEndClearsNothingUp(t *testing.T) {
 	h.openTalk(orgA, talkOffer)
 	h.f.answerReplies(func() transport.Answer { return replyLost }, true)
 	out := h.reply("Thursday.")
-	h.press("esc")
-	h.drive(h.press("R"))
+	h.drive(h.refresh())
 	h.feed(messages(t, out)...)
-	if h.press("k"); h.offers(AddComment) || h.m.dialog != nil {
-		t.Fatalf("k before the conversation was read back: %s", h.helpText())
+	if h.press("enter") != nil || h.written() != "Thursday." {
+		t.Fatalf("enter before the conversation was read back, the field %q", h.written())
 	}
 
 	// Nor does the page before the ones held, whatever it says of newer ones.
@@ -389,20 +370,19 @@ func TestAReadBeforeAnUnclearEndClearsNothingUp(t *testing.T) {
 		return replyLost
 	}, false)
 	h.drive(h.reply("Thursday."))
-	h.press("esc")
 	h.f.setTalk(nil, posts)
-	older := messages(t, h.press("u"))
+	older := messages(t, h.press("pgup"))
 	if len(older) != 1 {
 		t.Fatalf("%d reads of the page before", len(older))
 	}
 	page := older[0].(gateway.ConversationPostsResult)
 	page.Posts.Meta.Newer = false
-	if h.feed(page); len(h.m.app.conversation.posts.page.Data) != 60 || h.offers(AddComment) {
-		t.Fatalf("%d posts, %s", len(h.m.app.conversation.posts.page.Data), h.helpText())
+	if h.feed(page); len(h.m.app.conversation.posts.page.Data) != 60 || h.press("enter") != nil {
+		t.Fatalf("%d posts, or enter sent it again", len(h.m.app.conversation.posts.page.Data))
 	}
 }
 
-// More came than one page holds: k waits for the last one, where the message
+// More came than one page holds: Enter waits for the last one, where the message
 // would stand.
 func TestAnUnclearReplyIsReadBackToItsEnd(t *testing.T) {
 	t.Parallel()
@@ -423,21 +403,22 @@ func TestAnUnclearReplyIsReadBackToItsEnd(t *testing.T) {
 			}
 			want := "Not clear whether it was sent; reading the conversation\u2026"
 			if pages == 2 {
-				want = "Not clear whether it was sent; check the conversation behind this box"
+				want = "Not clear whether it was sent; check the conversation above"
 			}
-			if h.dialogLine() != want {
-				t.Errorf("page %d, %T: line %q", pages, msg, h.dialogLine())
+			if h.fieldLine() != want {
+				t.Errorf("page %d, %T: line %q", pages, msg, h.fieldLine())
 			}
 		}
 		cmds = append(cmds[1:], next...)
 	}
-	if h.press("esc"); pages != 2 || !h.offers(AddComment) {
-		t.Errorf("%d pages, then %s", pages, h.helpText())
+	if pages != 2 || h.again() == nil {
+		t.Errorf("%d pages, or enter sends nothing after them", pages)
 	}
 }
 
-// While a reply is out, or its end is being cleared up, k opens no other box:
-// neither here nor through a second Ctrl-S. Another conversation is free.
+// While a reply is out, or its end is being cleared up, no other goes out: what
+// is written then stays in the field, behind the text that comes back. Another
+// conversation is free.
 func TestOneReplyOfAConversationAtATime(t *testing.T) {
 	t.Parallel()
 
@@ -445,30 +426,29 @@ func TestOneReplyOfAConversationAtATime(t *testing.T) {
 	h.f.answerReplies(func() transport.Answer { return replyLost }, false)
 	h.openTalk(orgA, talkOffer)
 	out := h.reply("One.")
-	if h.press("ctrl+s") != nil {
-		t.Fatal("the second ctrl+s made a command")
+	if h.press("enter") != nil || h.fieldLine() != "Sending…" || h.written() != "" {
+		t.Fatalf("an empty field: line %q, %q", h.fieldLine(), h.written())
+	}
+	if h.reply("Two.") != nil || h.fieldLine() != "A reply in this conversation is still on its way" || h.written() != "Two." {
+		t.Fatalf("a second one: line %q, %q", h.fieldLine(), h.written())
 	}
 	h.press("esc")
-	if h.press("k"); h.offers(AddComment) || h.m.dialog != nil {
-		t.Fatal("k while a reply is out")
-	}
 	after := h.feed(messages(t, out)...)
-	if h.offers(AddComment) || h.status() != "Not clear whether it was sent in Angebot Relaunch; check the conversation" {
-		t.Fatalf("k before the reads landed, status %q", h.status())
-	}
 	h.drive(after...)
-	if !h.offers(AddComment) {
-		t.Fatalf("no k after them: %s", h.helpText())
+	h.drive(h.press("right"))
+	if h.written() != "One.\nTwo." || len(h.f.replies()) != 1 {
+		t.Fatalf("the field %q, sent %d times", h.written(), len(h.f.replies()))
 	}
-	out = h.reply("Two.")
-	h.press("esc")
+	h.f.answerReplies(nil, false)
+	out = h.again()
+	h.reply("Three.")
 	h.drive(h.press("esc"))
 	h.m.app.messages.selected = talkRound
 	h.drive(h.press("enter"))
-	if !h.offers(AddComment) {
-		t.Fatalf("no k in another conversation: %s", h.helpText())
+	if h.written() != "" || h.fieldLine() != "" {
+		t.Fatalf("another conversation has %q, line %q", h.written(), h.fieldLine())
 	}
-	h.f.answerReplies(nil, false)
+	other := h.reply("Here.")
 	reads := h.f.talkReads()
 	h.drive(out)
 	if got := h.f.talkReads(); !slices.Equal(got, reads) {
@@ -477,18 +457,22 @@ func TestOneReplyOfAConversationAtATime(t *testing.T) {
 	if strings.Contains(h.talkText(), "Two.") || h.m.app.conversation.id != talkRound || h.status() != "Reply sent in Angebot Relaunch" {
 		t.Errorf("status %q\n%s", h.status(), h.talkText())
 	}
+	h.drive(other)
+	if calls := h.f.replies(); len(calls) != 3 || calls[1].body != "One.\nTwo." || calls[2].id != talkRound || !h.endsWith("Here.") {
+		t.Errorf("calls %+v\n%s", calls, h.talkText())
+	}
 	// Back there it stands, read again.
 	h.drive(h.press("esc"))
 	h.m.app.messages.selected = talkOffer
 	h.drive(h.press("enter"))
-	if !h.endsWith("Two.") {
-		t.Errorf("back in it:\n%s", h.talkText())
+	if !h.endsWith("One.", "Two.") || h.written() != "Three." || h.fieldLine() != "" {
+		t.Errorf("back in it: the field %q, line %q\n%s", h.written(), h.fieldLine(), h.talkText())
 	}
 }
 
-// Refused or not sent: the box stays with the text and says why, cleaned. What
-// the conversation is, is read again after a refusal: where nobody else is left
-// k goes, and the text with it until the conversation takes one again.
+// Refused or not sent: the text is back in the field, which says why, cleaned.
+// What the conversation is, is read again after a refusal: where nobody else is
+// left the field stands as long as a text is in it, and sends nothing.
 func TestARefusedReplyKeepsItsText(t *testing.T) {
 	t.Parallel()
 
@@ -512,9 +496,10 @@ func TestARefusedReplyKeepsItsText(t *testing.T) {
 		h.f.answerReplies(func() transport.Answer { return c.answer }, false)
 		talks, lists := len(h.f.talkReads()), len(h.f.conversationReads())
 		h.drive(h.reply("Yes,\nThursday."))
-		if h.m.dialog == nil || h.m.dialog.locked() || h.dialogLine() != c.line || dialogValues(h.m)[0] != "Yes,\nThursday." {
-			t.Fatalf("%s: line %q", name, h.dialogLine())
+		if h.fieldLine() != c.line || h.written() != "Yes,\nThursday." || h.status() != "" {
+			t.Fatalf("%s: line %q, the field %q, status %q", name, h.fieldLine(), h.written(), h.status())
 		}
+		assertViewSafe(t, h.m.View().Content)
 		calls := h.f.replies()
 		if len(calls) != c.attempts || calls[0] != calls[len(calls)-1] || len(h.f.talkReads())-talks != c.heads || len(h.f.conversationReads()) != lists {
 			t.Errorf("%s: calls %+v, %d reads", name, calls, len(h.f.talkReads())-talks)
@@ -523,9 +508,9 @@ func TestARefusedReplyKeepsItsText(t *testing.T) {
 			t.Errorf("%s: the line of what is new went:\n%s", name, h.talkText())
 		}
 		h.f.answerReplies(nil, false)
-		h.drive(h.press("ctrl+s"))
-		if again := h.f.replies(); again[len(again)-1].key == calls[0].key || h.m.dialog != nil {
-			t.Errorf("%s: calls %+v", name, again)
+		h.drive(h.again())
+		if again := h.f.replies(); again[len(again)-1].key == calls[0].key || h.fieldLine() != "" || h.written() != "" {
+			t.Errorf("%s: calls %+v, line %q", name, again, h.fieldLine())
 		}
 	}
 
@@ -535,22 +520,41 @@ func TestARefusedReplyKeepsItsText(t *testing.T) {
 	h.writeReply("Yes.")
 	head := recordedTalk(t).head("ok")
 	open := headAnswer(head)
-	head.State = "alone"
+	head.State, head.ReadPosition = "alone", 4
 	h.f.setTalk(func(string) transport.Answer { return headAnswer(head) }, nil)
 	h.f.answerReplies(func() transport.Answer { return recordedReply(t, "refused_alone") }, false)
-	out := h.press("ctrl+s")
+	out := h.press("enter")
 	h.press("esc")
 	h.drive(out)
-	if h.offers(AddComment) || h.paneNotice() != "No reply possible; nobody else is here." || h.status() != "Reply not sent in Angebot Relaunch: In dieser Unterhaltung ist sonst niemand mehr." {
-		t.Fatalf("notice %q, status %q: %s", h.paneNotice(), h.status(), h.helpText())
+	// Beside the list the field says it, in sight.
+	if h.status() != "" || !strings.HasPrefix(h.foot()[0], "In dieser Unterhaltung ist sonst niemand mehr.") {
+		t.Fatalf("status %q, the field %q", h.status(), h.foot())
+	}
+	h.drive(h.press("right"))
+	if h.paneNotice() != "No reply possible; nobody else is here." || h.written() != "Yes." || h.again() != nil || h.fieldLine() != "No reply possible; nobody else is here." {
+		t.Fatalf("notice %q, the field %q, line %q", h.paneNotice(), h.written(), h.fieldLine())
 	}
 	h.f.setTalk(func(string) transport.Answer { return open }, nil)
-	h.drive(h.press("R"))
-	if h.press("k"); h.m.dialog == nil || dialogValues(h.m)[0] != "Yes." {
-		t.Fatalf("no draft: %+v", h.m.dialog)
+	h.f.answerReplies(nil, false)
+	h.drive(h.refresh())
+	h.drive(h.again())
+	if n := len(h.f.replies()); n != 2 || h.written() != "" {
+		t.Fatalf("open again: sent %d times, the field %q", n, h.written())
+	}
+	// The text taken out, the field goes too.
+	h.f.setTalk(func(string) transport.Answer { return headAnswer(head) }, nil)
+	h.writeReply("Y")
+	h.drive(h.refresh())
+	if !h.m.composing() {
+		t.Fatal("the field went with a text in it")
+	}
+	h.press("backspace")
+	if h.m.composing() || len(h.foot()) != 0 || !h.offers(Quit) {
+		t.Fatalf("a field %q: %s", h.foot(), h.helpText())
 	}
 
-	// The conversation is gone: its text leaves the pane, the draft stays.
+	// The conversation is gone: its text leaves the pane, what the person wrote
+	// does not.
 	h = newReadingHarness(t)
 	h.openTalk(orgA, talkOffer)
 	h.f.answerReplies(func() transport.Answer {
@@ -558,8 +562,8 @@ func TestARefusedReplyKeepsItsText(t *testing.T) {
 		return transport.Answer{Class: transport.NotFound, Status: 404, Sent: true}
 	}, false)
 	h.drive(h.reply("Yes."))
-	if h.dialogLine() != "Not found or no longer accessible." || h.m.shownConversation() != nil || dialogValues(h.m)[0] != "Yes." {
-		t.Errorf("line %q\n%s", h.dialogLine(), h.talkText())
+	if h.fieldLine() != "Not found or no longer accessible." || h.m.shownConversation() != nil || h.written() != "Yes." || !strings.Contains(strings.Join(h.foot(), "\n"), "Yes.") {
+		t.Errorf("line %q, the field %q\n%s", h.fieldLine(), h.foot(), h.talkText())
 	}
 }
 
@@ -581,13 +585,13 @@ func TestAReplyStartsAReadThatIsOutOver(t *testing.T) {
 		}, longTalk(70))
 		h.openTalk(orgA, talkOffer)
 		h.up()
-		old := h.press("u")
+		old := h.press("pgup")
 		h.writeReply("Yes.")
 		refresh := h.m.app.refreshConversation()
 		if between {
 			h.f.say(talkOffer, "Before it.")
 		}
-		h.drive(h.press("ctrl+s"))
+		h.drive(h.press("enter"))
 		h.drive(old)
 		h.drive(refresh)
 		d := h.m.app.conversation
@@ -642,11 +646,10 @@ func TestAReplyIsAReadMarkToo(t *testing.T) {
 		h.openTalk(orgA, talkOffer)
 		var refresh tea.Cmd
 		if !seen {
-			refresh = h.press("R")
+			refresh = h.refresh()
 		}
 		out := h.reply("Yes.")
 		h.drive(refresh)
-		h.press("esc")
 		h.press("esc")
 		h.m.app.messages.selected = talkAlone
 		h.drive(h.press("enter"))
@@ -659,10 +662,10 @@ func TestAReplyIsAReadMarkToo(t *testing.T) {
 
 	h = newReadingHarness(t)
 	h.openTalk(orgA, talkOffer)
-	refresh := h.press("R")
-	h.writeReply("Yes.")
+	refresh := h.refresh()
+	out := h.reply("Yes.")
 	h.drive(refresh)
-	h.drive(h.press("ctrl+s"))
+	h.drive(out)
 	if calls := h.f.replies(); len(calls) != 1 || calls[0].seen != "" || len(h.f.readMarks()) != 1 {
 		t.Errorf("%+v, marks %v", calls, h.f.readMarks())
 	}
@@ -732,7 +735,7 @@ func TestAReplyLeavesNothingOlderInTheMemory(t *testing.T) {
 	h.drive(h.chooseMessages(orgA))
 	h.m.app.messages.selected = talkOffer
 	h.drive(h.press("enter"))
-	h.drive(h.press("R"))
+	h.drive(h.refresh())
 	a := h.m.app
 	keys := []cache.Key{a.conversationKey(orgA, talkOffer), a.conversationPostsKey(orgA, talkOffer), a.messagesKey(orgA, 1), a.messagesKey("", 1)}
 	for _, k := range keys {
@@ -755,7 +758,6 @@ func TestAReplyLeavesNothingOlderInTheMemory(t *testing.T) {
 	h = newReadingHarness(t)
 	h.openTalk(orgA, talkOffer)
 	out := h.reply("Yes.")
-	h.press("esc")
 	h.drive(h.chooseMessages(orgB))
 	lists := len(h.f.conversationReads())
 	h.drive(out)
@@ -777,19 +779,13 @@ func TestAReplyLeavesNothingOlderInTheMemory(t *testing.T) {
 	}
 }
 
-// Names are foreign: the box's title and the line that tells the end have
-// them cleaned.
+// Names are foreign: the line that tells the end has them cleaned.
 func TestAReplyNamesAHostileConversation(t *testing.T) {
 	t.Parallel()
 
 	h := newReadingHarness(t)
 	h.openTalk(orgB, talkHostile)
-	h.writeReply("Yes.")
-	assertViewSafe(t, h.m.View().Content)
-	if !strings.Contains(boxed(h.m), "Reply · Plan") {
-		t.Fatalf("box:\n%s", boxed(h.m))
-	}
-	h.drive(h.press("ctrl+s"))
+	h.drive(h.reply("Yes."))
 	assertViewSafe(t, h.m.View().Content)
 	if !strings.HasPrefix(h.status(), "Reply sent in Plan") {
 		t.Fatalf("status %q", h.status())
@@ -816,8 +812,8 @@ func TestAReplyAndTheEndOfTheSession(t *testing.T) {
 		return transport.Answer{Class: transport.Unauthenticated, Status: 401, Sent: true}
 	}, false)
 	h.drive(h.reply("Yes."))
-	if a := h.m.app; !a.expired || h.m.dialog != nil || len(a.replies) != 0 || len(a.drafts) != 0 {
-		t.Fatalf("expired %v, dialog %v, drafts %q", a.expired, h.m.dialog != nil, a.drafts)
+	if a := h.m.app; !a.expired || h.m.composing() || len(a.replies) != 0 || len(a.composers) != 0 {
+		t.Fatalf("expired %v, composing %v, fields %v", a.expired, h.m.composing(), a.composers)
 	}
 	h = newReadingHarness(t)
 	h.openTalk(orgA, talkOffer)

@@ -57,7 +57,7 @@ but the daily work on tickets.
 | Everything known of a person: contact details, notes, last contact | yes | yes |
 | Your messages: the list of conversations with what is unread | yes | yes |
 | Reading a conversation, from the list or from its notification, marked as read as you go | yes | yes |
-| Answering in a conversation, in plain text | yes | yes |
+| Answering in a conversation, in plain text, in a field that is always there | yes | yes |
 | Starting a conversation | yes | not yet |
 | Docs, the AI assistant | yes | no |
 | Clients, roles, settings, administration | yes | no |
@@ -155,13 +155,19 @@ The help line at the bottom always names the keys that work right now.
 | `e` | read a long text whole, or fold a group |
 | `R` | refresh what is shown |
 | `r` | mark a notification as read |
-| `k` | write a comment, or a reply in a conversation |
+| `k` | write a comment |
 | `b` | book time |
 | `w` | open the ticket, meeting or conversation in the browser |
 | `x` | start Claude Code on the ticket, or jump back to its agent |
 | `A` | show the agents |
 | `d` | remove an agent |
 | `q` | quit |
+
+A conversation has a field for the next message, and what you type goes into it
+as soon as you are in the conversation. `Enter` sends, `Shift`+`Enter` (or
+`Ctrl`+`J`) starts a new line, `Esc` goes back to the list and keeps your text.
+Every letter is text there, so `Ctrl`+`R` refreshes, `Ctrl`+`O` opens the
+browser, and `Ctrl`+`U` and `Ctrl`+`D` scroll by a page.
 
 ## Agents and your data
 

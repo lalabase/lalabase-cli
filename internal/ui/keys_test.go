@@ -10,15 +10,17 @@ import (
 )
 
 func press(name string) tea.KeyPressMsg {
-	special := map[string]rune{"left": tea.KeyLeft, "right": tea.KeyRight, "up": tea.KeyUp, "down": tea.KeyDown, "enter": tea.KeyEnter, "esc": tea.KeyEscape, "tab": tea.KeyTab, "pgup": tea.KeyPgUp, "pgdown": tea.KeyPgDown}
+	special := map[string]rune{"left": tea.KeyLeft, "right": tea.KeyRight, "up": tea.KeyUp, "down": tea.KeyDown, "enter": tea.KeyEnter, "esc": tea.KeyEscape, "tab": tea.KeyTab, "pgup": tea.KeyPgUp, "pgdown": tea.KeyPgDown, "backspace": tea.KeyBackspace, "home": tea.KeyHome, "end": tea.KeyEnd}
+	mods := map[string]tea.KeyMod{"ctrl": tea.ModCtrl, "shift": tea.ModShift, "alt": tea.ModAlt}
+	var mod tea.KeyMod
+	if held, key, ok := strings.Cut(name, "+"); ok && mods[held] != 0 {
+		name, mod = key, mods[held]
+	}
 	if code, ok := special[name]; ok {
-		return tea.KeyPressMsg{Code: code}
+		return tea.KeyPressMsg{Code: code, Mod: mod}
 	}
-	if name == "ctrl+c" {
-		return tea.KeyPressMsg{Code: 'c', Mod: tea.ModCtrl}
-	}
-	if name == "ctrl+s" {
-		return tea.KeyPressMsg{Code: 's', Mod: tea.ModCtrl}
+	if mod != 0 {
+		return tea.KeyPressMsg{Code: []rune(name)[0], Mod: mod}
 	}
 	return tea.KeyPressMsg{Code: []rune(name)[0], Text: name}
 }

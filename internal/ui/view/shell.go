@@ -184,10 +184,7 @@ func isHint(s present.Screen) bool {
 // lines, each in the notice's tone; what does not fit is marked on the
 // last one.
 func noticeLines(status string, style present.Style, width, height int, method ansi.Method) []string {
-	wrapped := wrapBody(status, width, method)
-	if len(wrapped) > height {
-		wrapped = append(wrapped[:height-1:height-1], strings.Join(wrapped[height-1:], " ")+uitext.Inline(uitext.Ellipsis).String())
-	}
+	wrapped := Fold(status, width, height, method)
 	for i, line := range wrapped {
 		wrapped[i] = screenLine{{text: line, style: style}}.render(width, method)
 	}
@@ -293,12 +290,13 @@ func ChooserCapacity(chooser, agents present.Column, height int) int {
 
 // Capacity is the number of rows (or lines of text) a column of this
 // geometry shows at once: the body less the frame (the title stands in its
-// top border) and the notice, divided by the row height.
+// top border), the notice and the foot, divided by the row height.
 func Capacity(c present.Column, g Geometry) int {
 	body := g.BodyHeight - frameLines
 	if c.Notice.String() != "" {
 		body--
 	}
+	body -= footHeight(c)
 	if body <= 0 {
 		return 0
 	}
@@ -454,7 +452,9 @@ func contentOf(c present.Column, width, height int, focused bool, rowLines int, 
 		lines[0] = inline(c.Notice, width, method)
 		at = 1
 	}
-	body := height - at
+	foot := footLines(c, width, height-at, method)
+	copy(lines[height-len(foot):], foot)
+	body := height - at - len(foot)
 	var drawn []string
 	switch text := textArea(c, width); {
 	case c.Rows != nil:
@@ -467,11 +467,43 @@ func contentOf(c present.Column, width, height int, focused bool, rowLines int, 
 	default:
 		drawn = scrollable(c, width, body, method)
 	}
-	copy(lines[at:], drawn)
+	copy(lines[at:at+body], drawn)
 	for i := range lines {
 		lines[i] += strings.Repeat(" ", max(0, width-method.StringWidth(lines[i])))
 	}
 	return lines
+}
+
+// footHeight is the number of lines a column's foot takes, its rule included.
+func footHeight(c present.Column) int {
+	if len(c.Foot) == 0 {
+		return 0
+	}
+	return 1 + len(c.Foot)
+}
+
+// footLines draws the foot in at most most lines: the rule that parts it from
+// the text above, then its lines. The last ones stay where there is no room for
+// all, since the caret is among them.
+func footLines(c present.Column, width, most int, method ansi.Method) []string {
+	if len(c.Foot) == 0 {
+		return nil
+	}
+	lines := []string{quietLine.Render(strings.Repeat(rule, width))}
+	for _, l := range c.Foot {
+		lines = append(lines, screenLine{{text: l.Lead.String(), style: l.LeadStyle}, {text: l.Text.String(), style: l.TextStyle}}.render(width, method))
+	}
+	return lines[max(0, len(lines)-max(0, most)):]
+}
+
+// Fold is a text wrapped at the width into at most most lines, what does not
+// fit marked on the last one: a refusal in a foot.
+func Fold(text string, width, most int, method ansi.Method) []string {
+	wrapped := wrapBody(text, width, method)
+	if len(wrapped) > most {
+		wrapped = append(wrapped[:most-1:most-1], fit(strings.Join(wrapped[most-1:], " ")+uitext.Inline(uitext.Ellipsis).String(), width, method))
+	}
+	return wrapped
 }
 
 // rows renders the visible rows, the cursor kept in sight: the offset moves

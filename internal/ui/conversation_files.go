@@ -50,9 +50,10 @@ func (d *conversationDetail) markedFile() (launch.File, bool) {
 	return launch.File{}, false
 }
 
-// nextFile is Tab: the file after the marked one, round those held; without a
-// mark, or once the person scrolled it out of sight, the first one from the top
-// of the pane on, or the last one above it. The pane moves only to bring the
+// nextFile is Tab: the file after the marked one, round those held, by way of
+// the field of the next message where one stands (N10); without a mark, or once
+// the person scrolled it out of sight, the first one from the top of the pane
+// on, or the last one above it. The pane moves only to bring the
 // file into sight, with what was written above it.
 func (m Model) nextFile() Model {
 	d := m.shownConversation()
@@ -65,6 +66,10 @@ func (m Model) nextFile() Model {
 		return m
 	}
 	at := slices.IndexFunc(files, func(f talkFilePlace) bool { return f.talkFile == d.file })
+	if at == len(files)-1 && !d.markLeft && m.composing() {
+		d.file = talkFile{}
+		return m
+	}
 	if at >= 0 && !d.markLeft {
 		at = (at + 1) % len(files)
 	} else if at = slices.IndexFunc(files, func(f talkFilePlace) bool { return f.line >= top }); at < 0 {

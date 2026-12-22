@@ -12,8 +12,8 @@ import (
 // (K6) is its first user, the comment (K3a) its second, the title its next.
 // It is one component in two sizes and knows nothing of what it is for: its
 // user names the fields, the target and what a send does (DialogSpec). It
-// sends nothing by itself; b opens one (book.go), k a large one (comment.go,
-// conversation_reply.go), and a test or a fixture may (WithDialog).
+// sends nothing by itself; b opens one (book.go), k a large one (comment.go),
+// and a test or a fixture may (WithDialog).
 //
 // While it is open a key does one thing, inside the box (routeDialog): the
 // screen behind it goes on showing what arrives, and nothing there moves by a
@@ -28,7 +28,8 @@ import (
 // DialogTarget is what a dialog acts on, taken when it opens and never read
 // again from the selection. Title is the ticket's, foreign text, for the
 // box's title alone; Organisation the one the ticket was reached through. A
-// conversation (N4) stands in Ticket by its id, with its name and no Number.
+// conversation (N4) stands in Ticket by its id, with its name and no Number; its
+// field is no dialog (composer.go).
 type DialogTarget struct {
 	Project, Ticket, Organisation string
 	Number                        int
@@ -292,11 +293,14 @@ func (m Model) dialogKey(action keyAction) (Model, tea.Cmd) {
 }
 
 // paste takes a paste as one piece into the active field, on the terms of a
-// key: not while a send is out, and not where no box shows.
+// key: not while a send is out, and not where no box shows; without a dialog into
+// the field of the conversation that has the keys (N10).
 func (m Model) paste(msg tea.PasteMsg) Model {
 	if d := m.dialog; d != nil && m.allowed()[InsertText] {
 		d.cut = present.Inline{}
 		d.insert(d.active, msg.Content)
+	} else if d == nil && m.composing() && m.allowed()[InsertText] {
+		m.write(msg.Content)
 	}
 	return m
 }

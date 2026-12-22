@@ -235,12 +235,13 @@ navigation again.
   Every text of a conversation is foreign and cleaned where it is shown.
   Conversations stay in memory for the session alone: nothing of them
   reaches the disk cache.
-* **A conversation (N2a, N2b, N3, N4, N8).** Where `/me` also lists `conversations.show`
+* **A conversation (N2a, N2b, N3, N4, N8, N10).** Where `/me` also lists `conversations.show`
   and `conversations.posts`, the object pane shows the conversation itself, in
   two requests: what it is and its newest 30
   entries. `Enter` (or `→`) goes into it. The pane carries the
   conversation's name and opens at its end; `up`/`down` and `u`/`space`
-  scroll. Entries stand oldest first: who wrote it ("(you)" beside your
+  scroll, beside the field of the next message (below) `Ctrl-U`/`Ctrl-D`. `R`,
+  `w` and `u` in this section are `Ctrl-R`, `Ctrl-O` and `Ctrl-U` there. Entries stand oldest first: who wrote it ("(you)" beside your
   own, "Unknown user" for an account that is gone), the time in your zone,
   the text, a line per file with its type and size, and a note where files
   were taken back. Somebody joining or leaving is one faint sentence; the
@@ -305,15 +306,35 @@ navigation again.
     came after its newest entry, up to 100 a request and on until the server
     has no more; entries in the pane are not read again. At its end the pane
     follows; scrolled up it keeps its place and says "New messages below."
-  * **A reply (N4).** Where `/me` lists `conversations.post` and the token
-    may write, `k` on the conversation in the focused pane opens the box of a
-    comment (K3a): plain text of up to 10,000 characters, `ctrl+s` sends,
-    `Esc` keeps the text with its conversation, in memory alone. A
-    conversation with nobody else left in it takes no reply: there is no `k`,
-    and the pane says so. With the text goes the newest message you had seen
-    when the box opened, and the server marks the conversation as read up to
-    it; with messages below what is in sight, or after a read that failed, the
-    text goes alone.
+  * **The field of the next message (N10).** Where `/me` lists
+    `conversations.post` and the token may write, a field stands at the foot of
+    the conversation, as in the web app. It has the keys as soon as the pane has the
+    focus, by `Enter` or `→`, before the conversation is read: every letter is
+    text, `q` too (`Ctrl-C` quits).
+    * `Enter` sends, `Ctrl-S` too. `Shift-Enter` starts a new line where the
+      terminal tells it from `Enter`, `Ctrl-J` and `Alt-Enter` everywhere; the
+      help names the one that works. A paste keeps its lines and sends nothing.
+      A held `Enter` that opened the conversation does not send a text left in
+      its field.
+    * `←` `→` `↑` `↓` move in the text. Above its first and below its last line
+      `↑` and `↓` scroll the conversation; `←` in an empty field goes to the
+      list, as `Esc` always does. `PgUp`/`PgDn` or `Ctrl-U`/`Ctrl-D` scroll by a
+      page. `Tab` goes to the files (below) and, after the last one, back to the
+      field; while a file is marked the field has no caret, and any letter goes
+      back to it. The agents (`A`) are one `Esc` away.
+    * It takes plain text of up to 10,000 characters and grows with it, up to
+      6 lines, fewer in a low terminal. Below 12 rows there is no room for it,
+      and the conversation has the keys it has under a read-only token.
+    * Each conversation keeps its own text, in memory alone, until the session
+      ends. Nothing of it is on the disk.
+    * A conversation with nobody else left in it takes no message: the pane says
+      so in place of the field. One that had a text in it keeps the field until
+      the text is gone.
+  * **A reply (N4).** The text leaves the field with `Enter`, and you can write
+    the next one while it is on its way; one message of a conversation is on its
+    way at a time. With the text goes the newest message you had seen then, and
+    the server marks the conversation as read up to it; with messages below what
+    is in sight, or after a read that failed, the text goes alone.
     * **Sent,** when the answer is a message behind the one you had seen: it
       stands at the end of the pane from that answer, or, where somebody else
       wrote in between, once what came since is read. Where it does not follow
@@ -323,24 +344,25 @@ navigation again.
       keeps its place. The list and the counts of messages are read again,
       the notifications when the server moved your read position, or may have while you
       were in another conversation.
-    * **Refused or not sent:** the box says why, in the server's words where it
-      gave some, and keeps the text. After a refusal the client reads again
-      what the conversation is, so `k` goes when nobody is left in it.
-    * **When nobody knows,** nothing is sent again. The box holds, what came
-      after the newest entry in the pane is read, and you see whether your
-      message is there. `k` is back once that read has reached the end
-      (after a failed one `R` reads again), with the text as a draft: sending
-      it is a new message with a new key.
+    * **Refused or not sent:** the text is back in the field, before what you
+      wrote since, and the field says why, in the server's words where it gave
+      some; the status line does where the field is out of sight. After a refusal
+      the client reads again what the conversation is.
+    * **When nobody knows,** nothing is sent again. The text is back in the
+      field, what came after the newest entry in the pane is read, and you see
+      whether your message is there. `Enter` sends again once that read has
+      reached the end (after a failed one `Ctrl-R` reads again): that is a new
+      message with a new key.
   * **A file of a message (N5):** `Tab` puts the mark `>` on a file and
     `Enter` opens the marked one in the browser (see "Opening a file").
     `Tab` begins with the first file from the top of the pane on, or with the
     last one above it, then goes to the next file, round those of the messages
-    in the pane; after you scrolled away from the mark it begins with what is in
+    in the pane by way of the field; after you scrolled away from the mark it begins with what is in
     sight again. `Enter` opens the marked file there too, and its notice names
-    it. Opening the conversation again and a reply at its end take the mark
-    away. Files in older messages come with `u`. `w` opens the page of the
-    conversation (see "Opening the page"). In a wide pane Actions ends the
-    bar as in a ticket, here with `w`, `k` and `R`.
+    it. Opening the conversation again, writing, and a reply at its end take the
+    mark away. Files in older messages come with `u`. `w` opens the page of the
+    conversation (see "Opening the page"). In a wide pane without a field Actions
+    ends the bar as in a ticket, here with `w` and `R`.
   * `Esc` goes back to the list, where the pane keeps the conversation while
     its row is the selected one: `Enter` and `→` show it again without a
     request, unless the list has learned of a newer entry since; `Enter` goes
@@ -544,8 +566,8 @@ navigation again.
   before REST API 1.8.0 sends a comment's count without its files, and a page
   kept from one has no more: the comment says "2 files, not listed by this
   server", with nothing to select.
-* **Opening the page.** `w` opens the ticket, the meeting or the
-  conversation (N5) the pane shows, with the pane in focus, in the default
+* **Opening the page.** `w`, beside the field of a conversation `Ctrl-O`, opens
+  the ticket, the meeting or the conversation (N5) the pane shows, with the pane in focus, in the default
   browser, on its page in the web app
   (`/org/:org/projects/:project/tickets/:id`,
   `/org/:org/projects/:project/meetings/:id` or

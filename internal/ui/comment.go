@@ -73,7 +73,7 @@ func (m Model) commentTarget() (DialogTarget, bool) {
 }
 
 // pressK is k: the dialog on the ticket in the pane, which it holds from here
-// on, with the ticket's draft in it. In the messages k is a reply (N4).
+// on, with the ticket's draft in it.
 func (m Model) pressK() Model {
 	t, ok := m.commentTarget()
 	if !ok {
