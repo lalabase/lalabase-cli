@@ -26,7 +26,9 @@ func TestR1SharedFlightKeepsOriginalSequence(t *testing.T) {
 		share = w.ticket.ShareKey()
 	}
 	first := h.background(counters)
-	h.waitFor("first shared waiter", func() bool { return h.q.Sharers(share) == 1 })
+	// Sent, not only joined: a request counts from the moment it goes out, and
+	// the filtered one must go out behind it.
+	h.waitFor("first shared read at the server", func() bool { return h.q.Sharers(share) == 1 && len(h.f.inboxCalls()) == 1 })
 	h.drive(h.choose(orgA))
 	second := h.background(h.choose(""))
 	h.waitFor("second shared waiter", func() bool { return h.q.Sharers(share) == 2 })
