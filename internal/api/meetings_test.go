@@ -245,7 +245,7 @@ func TestEveryMeetingAndConversationReaderStaysInMemory(t *testing.T) {
 			t.Errorf("%s: memory only %v", s.Name, s.MemoryOnly)
 		}
 	}
-	if got := MemoryOnly(); !slices.Equal(got, []string{MeetingsRESTSpec.Name, MeetingRESTSpec.Name, ConversationsRESTSpec.Name, ConversationRESTSpec.Name, ConversationPostsRESTSpec.Name}) {
+	if got := MemoryOnly(); !slices.Equal(got, []string{MeetingsRESTSpec.Name, MeetingRESTSpec.Name, ConversationsRESTSpec.Name, ConversationRESTSpec.Name, ConversationPostsRESTSpec.Name, MarkConversationSpec.Name}) {
 		t.Fatalf("%q", got)
 	}
 }

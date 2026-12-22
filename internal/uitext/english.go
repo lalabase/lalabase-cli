@@ -447,6 +447,12 @@ const (
 	OlderFailed
 	NewMessages
 	NewBelow
+	// N3: why a conversation was not marked as read.
+	ReadNotSent
+	ReadRateLimited
+	ReadRefused
+	ReadForbidden
+	ReadUnknown
 	FileTakenBack
 	FilesTakenBack
 	EntryAdded
@@ -681,6 +687,10 @@ var english = map[ID]string{
 	NoMessages: "No messages.", OlderMessages: "Older messages: u at the top loads them.",
 	OlderLoading: "Loading older messages…", OlderFailed: "Older messages could not be loaded: u tries again.",
 	NewMessages: "%d new", NewBelow: "New messages below.",
+	ReadNotSent:     "Not marked as read; the server was not reached. R tries again.",
+	ReadRateLimited: "Not marked as read; rate limited. R tries again.",
+	ReadRefused:     "Not marked as read: %s", ReadForbidden: "You may not mark this conversation",
+	ReadUnknown:   "Result of marking as read unknown. R reads again.",
 	FileTakenBack: "1 file taken back", FilesTakenBack: "%d files taken back",
 	EntryAdded: "%s added somebody.", EntryRemoved: "%s removed somebody.",
 	EntryAccepted: "%s accepted an invitation and takes part now.", EntryEnded: "Somebody no longer takes part.",

@@ -3,11 +3,13 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"net/http"
 	"slices"
 	"strconv"
 	"strings"
 	"testing"
 
+	"github.com/gboyke/lalabase-cli/internal/contract"
 	"github.com/gboyke/lalabase-cli/internal/transport"
 )
 
@@ -295,6 +297,37 @@ func TestThePostsAgainstTheirOwnOrder(t *testing.T) {
 		change(&c)
 		if err := CheckConversation(c); err == nil {
 			t.Errorf("%s: accepted", name)
+		}
+	}
+}
+
+// N3: the read mark. Every recorded answer reaches the caller sent: how far
+// the person has read and what is left unread, from a 200 alone.
+func TestEveryRecordedAnswerToAReadMark(t *testing.T) {
+	const group = "POST /api/v1/conversations/:id/read"
+	file, err := contract.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, ex := range file.Contract.REST[group] {
+		api, _ := restWriteCase(t, group, name)
+		mark, ans := api.MarkConversationRead(context.Background(), talk, "post-1", "key-0001")
+		if ans.Status != ex.Response.Status || !ans.Sent || ans.OK() != (ex.Response.Status == http.StatusOK) || (mark.ID != "") != ans.OK() {
+			t.Errorf("%s: %v %d sent %v, %+v", name, ans.Class, ans.Status, ans.Sent, mark)
+		}
+	}
+	api, sent := restWriteCase(t, group, "ok")
+	mark, _ := api.MarkConversationRead(context.Background(), talk, "post-1", "key-0002")
+	if want := (ConversationMark{ID: talk, ReadPosition: 3, Unread: 1, UnreadConversations: 3}); mark != want {
+		t.Errorf("%+v, want %+v", mark, want)
+	}
+	want := recordedWrite{method: http.MethodPost, path: "/api/v1/conversations/" + talk + "/read", key: "key-0002", body: `{"up_to":"post-1"}`}
+	if len(*sent) != 1 || (*sent)[0] != want {
+		t.Errorf("sent %+v, want %+v", *sent, want)
+	}
+	for _, in := range [][2]string{{talk, ""}, {talk, "short"}, {"", "key-0003"}, {"..", "key-0003"}, {"a/b", "key-0003"}} {
+		if _, ans := api.MarkConversationRead(context.Background(), in[0], "post-1", in[1]); ans.Class != transport.InvalidInput || ans.Sent {
+			t.Errorf("%q: %v sent %v", in, ans.Class, ans.Sent)
 		}
 	}
 }

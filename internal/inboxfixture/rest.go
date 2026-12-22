@@ -1,6 +1,7 @@
 package inboxfixture
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -96,10 +97,15 @@ func restObject(w http.ResponseWriter, req Request, f *Fixture, body any) {
 
 // restCreated answers 201 with the row under data.
 func (f *Fixture) restCreated(w http.ResponseWriter, req Request, row map[string]any) {
-	req.Status = http.StatusCreated
+	f.restWritten(w, req, http.StatusCreated, row)
+}
+
+// restWritten answers a write with its status and the row under data.
+func (f *Fixture) restWritten(w http.ResponseWriter, req Request, status int, row map[string]any) {
+	req.Status = status
 	f.record(req)
 	out, _ := json.Marshal(map[string]any{"data": row})
-	w.WriteHeader(http.StatusCreated)
+	w.WriteHeader(status)
 	_, _ = w.Write(out)
 }
 
@@ -144,7 +150,7 @@ func (f *Fixture) restWriteGate(w http.ResponseWriter, req Request, key, place s
 		_, _ = w.Write(out)
 		return true
 	}
-	f.restCreated(w, req, stored.result)
+	f.restWritten(w, req, cmp.Or(stored.status, http.StatusCreated), stored.result)
 	return true
 }
 

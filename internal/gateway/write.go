@@ -17,7 +17,7 @@ import (
 // The writes of the interface run through one path (C1f built it for the
 // one write of C1, a notification marked as read; C2 adds the comment,
 // the status, the assignment and the title of a ticket, K6 the time booked
-// on one, over REST). A write is never shared and never joins a read: it
+// on one, over REST, N3 the read mark of a conversation). A write is never shared and never joins a read: it
 // runs as the person's job of kind
 // Write, so the queue retries it only when the server cannot have acted
 // (a 429, or nothing was sent), with the same idempotency key. The result
@@ -47,6 +47,9 @@ const (
 	// BookTime books the duration in Value, as typed, on the ticket, with
 	// the note in Note when there is one (K6).
 	BookTime
+	// MarkConversation marks the conversation as read up to the post whose id
+	// is in Value, at Position (N3).
+	MarkConversation
 )
 
 func (k WriteKind) String() string {
@@ -63,6 +66,8 @@ func (k WriteKind) String() string {
 		return "title"
 	case BookTime:
 		return "book time"
+	case MarkConversation:
+		return "mark conversation read"
 	}
 	return "write"
 }
@@ -76,16 +81,19 @@ type WriteTicket struct {
 	Op      uint64
 	Kind    WriteKind
 	Key     string
-	// The target: a notification for MarkRead, a ticket in its project for
-	// every other kind.
+	// The target: a notification for MarkRead, a conversation for
+	// MarkConversation, a ticket in its project for every other kind.
 	Notification string
+	Conversation string
 	Project      string
 	Ticket       string
 	// The payload: the body of a comment, the status key, the new title,
-	// the duration of a booking, or the person's own id for Assign (see
-	// WriteKind). Note is a booking's note, empty for none.
-	Value string
-	Note  string
+	// the duration of a booking, the post read up to, or the person's own id
+	// for Assign (see WriteKind). Note is a booking's note, empty for none;
+	// Position confirms a read mark.
+	Value    string
+	Note     string
+	Position int
 	// Way is how a comment reaches the server (Routes.Comment); every other
 	// kind has one way.
 	Way features.Way
@@ -99,6 +107,7 @@ type WriteResult struct {
 	Summary api.TicketRow         // Status, Assign, Title
 	Comment api.Comment           // Comment
 	Booking api.TimeBooking       // BookTime
+	Mark    api.ConversationMark  // MarkConversation
 	Answer  transport.Answer
 }
 
@@ -114,6 +123,10 @@ func CheckWriteTicket(t WriteTicket) error {
 	case MarkRead:
 		if t.Notification == "" {
 			return errors.New("mark read: no notification id")
+		}
+	case MarkConversation:
+		if t.Conversation == "" || t.Value == "" || t.Position <= 0 {
+			return errors.New("mark conversation read: no conversation, or no post of it")
 		}
 	case Comment, Status, Assign, Title, BookTime:
 		if t.Project == "" || t.Ticket == "" {
@@ -139,6 +152,23 @@ func checkMarkedState(t WriteTicket, s api.NotificationState) error {
 	}
 	if s.State != "read" {
 		return fmt.Errorf("mark read: state %q answered for a notification marked as read", s.State)
+	}
+	return nil
+}
+
+// CheckConversationMark says whether an answer confirms a read mark: it names
+// the conversation asked for, and the mark, which moves forward alone, stands
+// at the post sent or behind it.
+func CheckConversationMark(t WriteTicket, m api.ConversationMark) error {
+	switch {
+	case t.Kind != MarkConversation:
+		return fmt.Errorf("%s: a read mark confirms no such write", t.Kind)
+	case m.ID != t.Conversation:
+		return errors.New("mark conversation read: another conversation answered")
+	case m.ReadPosition < t.Position:
+		return fmt.Errorf("mark conversation read: read up to %d answered for %d", m.ReadPosition, t.Position)
+	case m.Unread < 0 || m.UnreadConversations < 0:
+		return errors.New("mark conversation read: a number below zero")
 	}
 	return nil
 }
@@ -216,6 +246,8 @@ func confirm(t WriteTicket, r WriteResult) error {
 		return CheckPostedComment(t, r.Comment)
 	case BookTime:
 		return CheckBooking(t, r.Booking)
+	case MarkConversation:
+		return CheckConversationMark(t, r.Mark)
 	}
 	return CheckUpdatedTicket(t, r.Summary)
 }
@@ -251,6 +283,8 @@ func (g *Gateway) Write(ctx context.Context, t WriteTicket) tea.Cmd {
 			r.Summary, ans = g.src.UpdateTicket(ctx, t.Project, t.Ticket, api.TicketChange{Title: t.Value}, t.Key)
 		case BookTime:
 			r.Booking, ans = g.src.BookTime(ctx, t.Ticket, t.Value, t.Note, t.Key)
+		case MarkConversation:
+			r.Mark, ans = g.src.MarkConversationRead(ctx, t.Conversation, t.Value, t.Key)
 		}
 		return ans
 	}

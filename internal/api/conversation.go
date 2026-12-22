@@ -4,8 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 	"net/url"
 	"strconv"
+	"strings"
 
 	"github.com/gboyke/lalabase-cli/internal/transport"
 )
@@ -169,4 +171,44 @@ func CheckConversationPosts(p ConversationPosts) error {
 			}
 		}
 	})
+}
+
+// MarkConversationSpec is the read mark over REST (N3, API 1.18): a write that
+// moves forward alone. It says how far the person has read, what is left unread
+// in the conversation and how many conversations still hold something unread, in
+// every organisation. A server before API 1.30.1 does not keep the key and
+// marks once more, which changes nothing.
+var MarkConversationSpec = Spec{
+	Name: "POST /api/v1/conversations/:id/read", Path: "/api/v1/conversations/:id/read",
+	Method:     http.MethodPost,
+	Required:   []string{"data.id", "data.read_position", "data.unread", "data.unread_conversations"},
+	MemoryOnly: true,
+}
+
+// ConversationMark is where the read mark stands after a mark.
+type ConversationMark struct {
+	ID                  string `json:"id"`
+	ReadPosition        int    `json:"read_position"`
+	Unread              int    `json:"unread"`
+	UnreadConversations int    `json:"unread_conversations"`
+}
+
+// MarkConversationRead marks a conversation as read up to the post upTo, the
+// newest one shown. key is the idempotency key of the person's action.
+func (a *API) MarkConversationRead(ctx context.Context, id, upTo, key string) (ConversationMark, transport.Answer) {
+	conversation, ok := segment(id)
+	if !ok {
+		return ConversationMark{}, noSegment(MarkConversationSpec, "conversation")
+	}
+	var out struct {
+		Data ConversationMark `json:"data"`
+	}
+	body := struct {
+		UpTo string `json:"up_to"`
+	}{upTo}
+	ans := a.write(ctx, MarkConversationSpec, strings.Replace(MarkConversationSpec.Path, ":id", conversation, 1), body, key, &out)
+	if !ans.OK() {
+		return ConversationMark{}, ans
+	}
+	return out.Data, ans
 }

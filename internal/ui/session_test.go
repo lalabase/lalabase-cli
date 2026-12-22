@@ -261,6 +261,8 @@ type fakes struct {
 	posts        func(id string) transport.Answer
 	talkLog      []string
 	gateTalk     bool
+	// N3: the read mark (conversation_read_harness_test.go).
+	reading readFakes
 }
 
 func (f *fakes) Me(context.Context) (api.Me, transport.Answer) {

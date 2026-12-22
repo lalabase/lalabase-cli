@@ -48,9 +48,13 @@ func recordedAnswer(file contractFile, route, name string) (map[string]any, erro
 
 // ticketWrite is the ticket id of a path /api/v1/tickets/:id/<route>, "" for
 // any other.
-func ticketWrite(path, route string) string {
+func ticketWrite(path, route string) string { return recordWrite(path, "tickets", route) }
+
+// recordWrite is the id of a path /api/v1/<records>/:id/<route>, "" for any
+// other.
+func recordWrite(path, records, route string) string {
 	parts := strings.Split(strings.TrimPrefix(path, "/api/v1/"), "/")
-	if len(parts) == 3 && parts[0] == "tickets" && parts[2] == route {
+	if len(parts) == 3 && parts[0] == records && parts[2] == route {
 		return parts[1]
 	}
 	return ""

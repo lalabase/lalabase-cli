@@ -2,6 +2,7 @@ package inboxfixture
 
 import (
 	"context"
+	"net/http"
 	"strconv"
 	"testing"
 
@@ -144,5 +145,60 @@ func TestSomebodyWritesInAConversation(t *testing.T) {
 	page, _ := api.DecodeConversationPostsREST(a.ConversationPostsRESTAnswer(ctx, ConversationID(LongConversation), api.PostsQuery{After: LongConversationPosts}))
 	if len(page.Data) != 1 || *page.Data[0].Text != "One more." || page.Data[0].Author.Name != "Ben Berger" || page.Data[0].CreatedAt != head.LastPostAt || api.CheckConversationPosts(page) != nil {
 		t.Errorf("the post: %+v", page)
+	}
+}
+
+// The read mark (N3) as the core carries it out: forward alone, up to a post of
+// the conversation, and what others wrote behind it stays unread in the head,
+// the row and the counts. A key seen before answers the same again.
+func TestTheReadMarkMovesForwardAlone(t *testing.T) {
+	f, a, _ := serve(t, Normal)
+	ctx := context.Background()
+	id := ConversationID(1)
+	page, _ := api.DecodeConversationPostsREST(a.ConversationPostsRESTAnswer(ctx, id, api.PostsQuery{}))
+	post := func(position int) string { return page.Data[position-1].ID }
+	for i, c := range []struct {
+		upTo, key               string
+		read, unread, all, left int
+	}{
+		{post(3), "key-00000001", 3, 1, UnreadConversations, 1},
+		{post(1), "key-00000002", 3, 1, UnreadConversations, 1},
+		{post(4), "key-00000003", 4, 0, UnreadConversations - 1, 0},
+		{post(3), "key-00000001", 3, 1, UnreadConversations, 0}, // the first answer again
+	} {
+		mark, ans := a.MarkConversationRead(ctx, id, c.upTo, c.key)
+		if want := (api.ConversationMark{ID: id, ReadPosition: c.read, Unread: c.unread, UnreadConversations: c.all}); mark != want || ans.Status != http.StatusOK {
+			t.Errorf("%d: %d %+v, want %+v", i, ans.Status, mark, want)
+		}
+		head, _ := api.DecodeConversationREST(a.ConversationRESTAnswer(ctx, id))
+		list, _ := api.DecodeConversationsREST(a.ConversationsRESTAnswer(ctx, api.ConversationQuery{}))
+		if head.Unread != c.left || list.Data[0].Unread != c.left {
+			t.Errorf("%d: %d unread in the head, %d in the row, want %d", i, head.Unread, list.Data[0].Unread, c.left)
+		}
+	}
+	if n := len(f.Mutations()); n != 3 {
+		t.Errorf("%d marks carried out", n)
+	}
+	if _, ans := a.MarkConversationRead(ctx, id, post(4), "key-00000001"); ans.Class != transport.InvalidInput {
+		t.Errorf("a key with another post: %v", ans.Class)
+	}
+	if _, ans := a.MarkConversationRead(ctx, id, TicketID(ProjectWebsite, 1), "key-00000004"); ans.Class != transport.Refused || ans.Reason != "invalid_post" || ans.RefusalText() == "" {
+		t.Errorf("a post of nothing: %v %q %q", ans.Class, ans.Reason, ans.RefusalText())
+	}
+	if _, ans := a.MarkConversationRead(ctx, ConversationID(ConversationCount+1), post(4), "key-00000005"); ans.Class != transport.NotFound {
+		t.Errorf("no conversation: %v", ans.Class)
+	}
+	// A system entry behind the mark is not unread.
+	system, _ := api.DecodeConversationPostsREST(a.ConversationPostsRESTAnswer(ctx, ConversationID(5), api.PostsQuery{}))
+	if mark, ans := a.MarkConversationRead(ctx, ConversationID(5), system.Data[0].ID, "key-00000008"); !ans.OK() || mark.ReadPosition != 1 || mark.Unread != 0 {
+		t.Errorf("before a system entry: %v %+v", ans.Class, mark)
+	}
+	readOnly, b, _ := serve(t, ReadOnly)
+	if _, ans := b.MarkConversationRead(ctx, id, post(4), "key-00000006"); ans.Class != transport.ReadOnly || len(readOnly.Mutations()) != 0 {
+		t.Errorf("a read-only token: %v", ans.Class)
+	}
+	lost, l, _ := serve(t, Lost)
+	if _, ans := l.MarkConversationRead(ctx, id, post(4), "key-00000007"); ans.Class != transport.Temporary || !ans.Sent || len(lost.Mutations()) != 1 {
+		t.Errorf("an answer lost: %v sent %v, %d marks", ans.Class, ans.Sent, len(lost.Mutations()))
 	}
 }

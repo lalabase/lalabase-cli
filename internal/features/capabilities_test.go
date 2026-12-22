@@ -117,8 +117,9 @@ var ticketView = []string{"tickets", "tickets_search", "ticket", "ticket_posts_p
 
 // ownWay are the other features that name capabilities, each with a test of
 // its own: the booking (K6), the comment (K3a), the meetings and the meeting
-// (K7a, K7b), the conversations and the conversation (N1, N2).
-var ownWay = []string{bookFeature, commentFeature, meetingsFeature, meetingFeature, conversationsFeature, conversationFeature}
+// (K7a, K7b), the conversations, the conversation and its read mark (N1 to
+// N3).
+var ownWay = []string{bookFeature, commentFeature, meetingsFeature, meetingFeature, conversationsFeature, conversationFeature, conversationReadFeature}
 
 // K1: a server that lists the capabilities of the core's R1 gets the
 // ticket view over REST, feature by feature; one before R1 (its /me of
@@ -288,6 +289,22 @@ func TestAConversationNeedsBothItsReads(t *testing.T) {
 		if report.Enabled[conversationFeature] || !report.Enabled[conversationsFeature] || !slices.Equal(report.Missing[conversationFeature], []string{"capability " + capability}) {
 			t.Errorf("without %s: on %v, missing %v", capability, report.Enabled[conversationFeature], report.Missing[conversationFeature])
 		}
+	}
+}
+
+// conversationReadFeature is the feature of the read mark (N3).
+const conversationReadFeature = "conversation_read"
+
+// N3: without the read mark a conversation is read as before.
+func TestTheReadMarkIsAFeatureOfItsOwn(t *testing.T) {
+	tools, _ := contractTools(t)
+	caps := contractCapabilities(t)
+	if on := Detect(contractServer, tools, caps); !on.Enabled[conversationReadFeature] || on.Via[conversationReadFeature] != REST {
+		t.Fatalf("on %v via %v", on.Enabled[conversationReadFeature], on.Via[conversationReadFeature])
+	}
+	report := Detect(contractServer, tools, slices.DeleteFunc(slices.Clone(caps), func(c string) bool { return c == "conversations.read" }))
+	if report.Enabled[conversationReadFeature] || !report.Enabled[conversationFeature] {
+		t.Fatalf("without it: on %v, the conversation %v", report.Enabled[conversationReadFeature], report.Enabled[conversationFeature])
 	}
 }
 
