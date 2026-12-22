@@ -158,6 +158,20 @@ func TestThePostsBesideOneHeld(t *testing.T) {
 		if got := srv.requests(); len(got) != 1 || got[0] != "GET /api/v1/conversations/"+talk+"/posts"+c.sent {
 			t.Errorf("%s: sent %q", name, got)
 		}
+		// Accepted, it is not filed: a full memory loses no entry to it.
+		store := cache.NewStore()
+		for page := range cache.MaxEntries {
+			store.Apply(conversationsKey(ns, orgA, page+1), cache.Replace, []byte(`{}`), time.Now())
+		}
+		if d, ok := scope.Receive(store, r, time.Now()); c.ok && (!ok || d != cache.Replace) {
+			t.Errorf("%s: %v %v", name, d, ok)
+		}
+		if _, ok := store.Get(key); ok {
+			t.Errorf("%s: filed", name)
+		}
+		if _, ok := store.Get(conversationsKey(ns, orgA, 1)); !ok {
+			t.Errorf("%s: the oldest entry went", name)
+		}
 	}
 }
 
@@ -186,6 +200,7 @@ func TestAConversationTicketOutsideItsShapeSendsNothing(t *testing.T) {
 		"another size":    {Conversation, func(k *cache.Key) { k.PostsPerPage++ }},
 		"a page of posts": {Conversation, func(k *cache.Key) { k.PostsPage = 1 }},
 		"both sides":      {Conversation, func(k *cache.Key) { k.PostsBefore, k.PostsAfter = 3, 1 }},
+		"both, as after":  {Conversation, func(k *cache.Key) { k.PostsBefore, k.PostsAfter, k.PostsPerPage = 3, 1, ConversationNewerSize }},
 		"before nothing":  {Conversation, func(k *cache.Key) { k.PostsBefore = -1 }},
 		"after nothing":   {Conversation, func(k *cache.Key) { k.PostsAfter, k.PostsPerPage = -1, ConversationNewerSize }},
 		"a small after":   {Conversation, func(k *cache.Key) { k.PostsAfter = 3 }},
@@ -245,5 +260,19 @@ func TestAConversationOutOfReachIsRemovedAndTheListStays(t *testing.T) {
 		if _, ok := store.Get(k); !ok {
 			t.Fatalf("%s went with the conversation", k)
 		}
+	}
+	// Not found for a page beside a post is filed, though the page itself
+	// would not be: the newest page goes with it.
+	srv = serveRecorded(t, postsGroup, "not_found", nil)
+	gw, scope, ns = meetingsGateway(t, srv)
+	newest, older = postsKey(ns, orgA, talk), postsKey(ns, orgA, talk)
+	older.PostsBefore = 41
+	store.Apply(newest, cache.Replace, []byte(`{}`), time.Now())
+	pr := result(t, run(gw.Read(context.Background(), scope.Begin(Conversation, older, queue.User)))).(ConversationPostsResult)
+	if d, ok := scope.Receive(store, pr, time.Now()); !ok || d != cache.Remove {
+		t.Fatalf("the older page: %v %v", d, ok)
+	}
+	if _, ok := store.Get(newest); ok {
+		t.Fatal("the newest page stayed")
 	}
 }
