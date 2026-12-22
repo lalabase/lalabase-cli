@@ -151,6 +151,14 @@ func TestPTYConversationFlow(t *testing.T) {
 			if err := c.until("the mark of the new message", readyLimit, func() bool { return conversationReads(f)["conversations.read"] == 4 }); err != nil {
 				t.Fatal(err)
 			}
+			// The mark takes the inbox out of the memory and reads its counts
+			// again; until they land they are "?". q before that would leave
+			// no inbox on the disk.
+			if err := c.until("the inbox read after the mark", readyLimit, func() bool { return inboxReadAfterMarks(f, 4) }); err != nil {
+				t.Fatal(err)
+			}
+			c.act(t, keyEsc, width, "> Conversation 7", "enter open")
+			c.act(t, keyEsc, width, "enter open messages", "33", "30")
 			if err := c.send("q"); err != nil {
 				t.Fatal(err)
 			}
@@ -205,6 +213,21 @@ func unreadCount(width uint16, n int) string {
 		return fmt.Sprintf("Messages         %d", n)
 	}
 	return fmt.Sprintf("Messages               %d", n)
+}
+
+// inboxReadAfterMarks: the fixture was asked for the inbox after the n-th read
+// mark.
+func inboxReadAfterMarks(f *inboxfixture.Fixture, n int) bool {
+	marks := 0
+	for _, r := range f.Requests() {
+		if r.Route == "conversations.read" {
+			marks++
+		}
+		if marks == n && r.Tool == "list_notifications" {
+			return true
+		}
+	}
+	return false
 }
 
 // conversationReads counts the fixture's reads of conversations by route.
