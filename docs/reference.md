@@ -239,10 +239,15 @@ navigation again.
   more. The organisation, the project if there is one and the people stand
   in the bar on the right, or under the name in a narrow pane. With more than
   30 entries a line at the top says that older messages are not loaded
-  here. `R` reads both parts again, `Esc` goes back to the list. While the
-  pane has the focus it keeps its conversation, whatever a refreshed list
-  brings. Reading marks nothing as read for now. A conversation the server
-  answers as not found leaves the pane and the memory.
+  here. `Esc` goes back to the list, where the pane keeps the conversation
+  while its row is the selected one: `Enter` and `→` show it again without a
+  request, unless the list has learned of a newer entry since; `R` reads
+  both parts again in any case. While the pane has the focus it keeps its
+  conversation wherever a refreshed list moves the row, or without one; only
+  a list the server answers as not found takes it away. Reading marks nothing
+  as read for now. A conversation the server answers as not found leaves the
+  pane and the memory; what the list says of it stands until `R` reads the
+  list.
 * **Meetings (K7a).** On a server whose `/me` lists `meetings.list` (the
   core's R8, REST API 1.10.0) every organisation has a Meetings entry under
   its tickets; without it there is none, and nothing else changes. It opens
@@ -1133,8 +1138,8 @@ a count), 3 in Handbuch, 5 in Archiv; the first organisation's rows name
 Website-Relaunch's tickets (row 6 names ticket #6), the second's name
 tickets the fixture does not have. It
 binds to 127.0.0.1 only, accepts one synthetic token (`inboxfixture.Token`)
-and refuses everything but the reads of C1, K7a, K7b and N1 and the writes of
-C1f, C2, K6 and K3a.
+and refuses everything but the reads of C1, K7a, K7b, N1 and N2a and the
+writes of C1f, C2, K6 and K3a.
 Meetings (K7a) are listed over REST (`/api/v1/projects/:id/meetings`)
 when R1's capabilities are on: 30 in Website-Relaunch (two pages of 25,
 newest first; #2 has no duration, #3 a creator who is gone, #4 a title

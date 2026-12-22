@@ -152,6 +152,42 @@ No text`
 	}
 }
 
+// A message is told from another by what the server says of it alone: who
+// wrote it by the account and not by the name, a system entry by its kind.
+// Words stand indented, so none of them passes for the line of an author, and
+// characters nobody sees are no words.
+func TestAMessageIsWhatTheServerSays(t *testing.T) {
+	t.Parallel()
+
+	h := newMessagesHarness(t)
+	namesake := &api.Ref{ID: idOf(66), Name: "Anna Albers"}
+	h.f.setTalk(nil, func(string) transport.Answer {
+		return objectAnswer(postsOf(
+			api.ConversationPost{Author: namesake, Text: strPtr("Not me.")},
+			api.ConversationPost{Author: namesake, Kind: "poll", Text: strPtr("Which day?\nBen Berger  3 Jan 09:00")},
+			api.ConversationPost{Author: namesake, Text: strPtr(" \u200b" + override)},
+		))
+	})
+	h.openTalk(orgA, talkRound)
+	want := `Anna Albers  3 Jan 09:00
+  Not me.
+
+Anna Albers  3 Jan 09:00
+  Which day?
+  Ben Berger  3 Jan 09:00
+
+Anna Albers  3 Jan 09:00
+  No text`
+	c := h.m.objectColumn()
+	var lines []string
+	for i, line := range c.Wrapped {
+		lines = append(lines, strings.Repeat(" ", c.Styles[i].Indent)+line)
+	}
+	if _, got, _ := strings.Cut(strings.Join(lines, "\n"), "\n\n"); got != want {
+		t.Fatalf("%s", got)
+	}
+}
+
 // The title, the names, the words, a file's name and its type, the project:
 // all of them foreign, all cleaned.
 func TestAHostileConversationReachesNoTerminal(t *testing.T) {
@@ -221,6 +257,89 @@ func TestOnlyTheFocusReadsAConversation(t *testing.T) {
 	h.drive(again)
 	if n := len(h.f.talkReads()); n != 4 || h.paneNotice() != "" {
 		t.Fatalf("%d reads, %q", n, h.paneNotice())
+	}
+	h.drive(h.press("esc"))
+	h.drive(h.press("pgdown"))
+	if h.m.app.conversation != nil {
+		t.Fatal("a page further the pane shows the conversation before it")
+	}
+}
+
+// What the pane holds is as old as the row was when it was read: a row that
+// tells of a newer entry makes it read again, by Enter, by the arrow, and
+// when the list comes with the focus on the pane. Once, not at every look.
+func TestARowWithANewEntryReadsItsConversationAgain(t *testing.T) {
+	t.Parallel()
+
+	for name, look := range map[string]func(h *harness, list tea.Cmd){
+		"Enter":     func(h *harness, list tea.Cmd) { h.drive(list); h.drive(h.press("enter")) },
+		"the arrow": func(h *harness, list tea.Cmd) { h.drive(list); h.drive(h.press("right")) },
+		"the list":  func(h *harness, list tea.Cmd) { h.drive(h.press("right")); h.drive(list) },
+	} {
+		h := newMessagesHarness(t)
+		h.openTalk(orgA, talkOffer)
+		h.drive(h.press("esc"))
+		rows := conversationRows(t, orgA)
+		rows[0].LastPostAt = "2026-01-04T08:00:00Z"
+		h.serveConversations(map[string][]api.ConversationRow{orgA: rows})
+		h.f.setTalk(nil, func(string) transport.Answer {
+			return objectAnswer(postsOf(api.ConversationPost{Text: strPtr("Brand new.")}))
+		})
+		look(h, h.press("R"))
+		if got := h.talkText(); h.m.focus != view.Object || !strings.Contains(got, "Brand new.") || strings.Contains(got, "Hier ist es.") {
+			t.Fatalf("%s: the pane shows\n%s", name, got)
+		}
+		h.drive(h.press("esc"))
+		h.drive(h.press("enter"))
+		h.drive(h.press("left"))
+		h.drive(h.press("right"))
+		if n := len(h.f.talkReads()); n != 4 {
+			t.Errorf("%s: %d reads for two looks at an entry", name, n)
+		}
+	}
+}
+
+// The news of a row is not lost to a read that was out before it came: that
+// answer may be older than the row.
+func TestARowsNewEntryDuringAReadIsReadAtTheNextLook(t *testing.T) {
+	t.Parallel()
+
+	// Which parts are still out when the list comes: both, or the one.
+	for name, in := range map[string][]int{"both": nil, "the posts": {0}, "the head": {1}} {
+		h := newMessagesHarness(t)
+		h.openMessages(orgA)
+		list := h.press("R")
+		open, _ := h.press("enter")().(tea.BatchMsg)
+		rows := conversationRows(t, orgA)
+		rows[0].LastPostAt = "2026-01-04T08:00:00Z"
+		h.serveConversations(map[string][]api.ConversationRow{orgA: rows})
+		for _, i := range in {
+			h.drive(open[i])
+		}
+		h.drive(list)
+		for i := range open {
+			if !slices.Contains(in, i) {
+				h.drive(open[i])
+			}
+		}
+		out := opened(talkOffer)
+		if len(in) == 1 {
+			out = out[1-in[0] : 2-in[0]]
+		}
+		reads := func() (n int) {
+			for _, r := range h.f.talkReads() {
+				if slices.Contains(out, r) {
+					n++
+				}
+			}
+			return n
+		}
+		before := reads()
+		h.drive(h.press("esc"))
+		h.drive(h.press("enter"))
+		if n := reads() - before; before != len(out) || n != len(out) {
+			t.Fatalf("%s out: %d reads of %q, then %d", name, before, out, n)
+		}
 	}
 }
 
@@ -307,6 +426,13 @@ func TestTheConversationOpensAtTheNewestPost(t *testing.T) {
 	if got := sight(); !strings.HasSuffix(got, "message Z") {
 		t.Fatalf("opened again at\n%s", got)
 	}
+	// The arrow opens another one at its end too.
+	h.drive(h.press("esc"))
+	h.drive(h.press("down"))
+	h.drive(h.press("right"))
+	if got := sight(); h.m.app.conversation.id != talkAlone || !strings.HasSuffix(got, "message Z") {
+		t.Fatalf("the arrow opened at\n%s", got)
+	}
 }
 
 // Its text is wrapped once per width and page of posts, not on every frame.
@@ -331,10 +457,18 @@ func TestTheConversationIsWrappedOncePerWidth(t *testing.T) {
 	if h.rendered(); d.wraps != n+2 {
 		t.Fatalf("new posts wrapped it %d times", d.wraps-n-1)
 	}
+	// Narrower with the same head: the lines are cut anew all the same.
+	for _, width := range []int{200, 160} {
+		h.feed(tea.WindowSizeMsg{Width: width, Height: 40})
+		h.rendered()
+	}
+	if d.wraps != n+4 {
+		t.Fatalf("two widths with the bar wrapped it %d times", d.wraps-n-2)
+	}
 }
 
-// R in the pane reads both parts, and the list no more; one read of each is
-// out at a time.
+// R in the pane reads both parts, and the list no more; in the list it reads
+// the list alone.
 func TestRReadsTheConversationInThePane(t *testing.T) {
 	t.Parallel()
 
@@ -345,34 +479,46 @@ func TestRReadsTheConversationInThePane(t *testing.T) {
 	if n := len(h.f.talkReads()); n != 4 || len(h.f.conversationReads()) != lists {
 		t.Fatalf("%d reads of the conversation, %d of the list", n, len(h.f.conversationReads())-lists)
 	}
-	gate := make(chan struct{})
-	h.f.mu.Lock()
-	h.f.gate, h.f.gateTalk = gate, true
-	h.f.mu.Unlock()
-	batch, _ := h.press("R")().(tea.BatchMsg)
-	if len(batch) != 2 {
-		t.Fatalf("%d commands", len(batch))
-	}
-	first, second := h.background(batch[0]), h.background(batch[1])
-	h.waitFor("both reads on the wire", func() bool { return len(h.f.talkReads()) == 6 })
-	if h.offers(Refresh) || h.press("R") != nil || h.paneNotice() != "Refreshing…" {
-		t.Fatalf("R while it is read: %q", h.paneNotice())
-	}
-	close(gate)
-	// One part in, the other's answer not taken yet: R reads the one alone.
-	h.feed(h.receive(second))
-	if !h.offers(Refresh) {
-		t.Error("R is not offered with the posts in")
-	}
-	h.drive(h.press("R"))
-	h.feed(h.receive(first))
-	if got := h.f.talkReads(); len(got) != 7 || !slices.Equal(got[3:], slices.Repeat([]string{"posts " + talkOffer + " 30"}, 4)) {
-		t.Fatalf("R with the head out read %q", got)
-	}
 	h.drive(h.press("esc"))
 	h.drive(h.press("R"))
-	if n := len(h.f.talkReads()); n != 7 || len(h.f.conversationReads()) != lists+1 {
+	if n := len(h.f.talkReads()); n != 4 || len(h.f.conversationReads()) != lists+1 {
 		t.Fatalf("R in the list: %d reads of the conversation, %d of the list", n, len(h.f.conversationReads())-lists)
+	}
+}
+
+// One read of each part is out at a time: with one part in and the other's
+// answer not taken yet, R reads the one alone.
+func TestRReadsNoPartThatIsOut(t *testing.T) {
+	t.Parallel()
+
+	for early, read := range []string{"head " + talkOffer, "posts " + talkOffer + " 30"} {
+		h := newMessagesHarness(t)
+		h.openTalk(orgA, talkOffer)
+		gate := make(chan struct{})
+		h.f.mu.Lock()
+		h.f.gate, h.f.gateTalk = gate, true
+		h.f.mu.Unlock()
+		batch, _ := h.press("R")().(tea.BatchMsg)
+		if len(batch) != 2 {
+			t.Fatalf("%d commands", len(batch))
+		}
+		parts := []<-chan tea.Msg{h.background(batch[0]), h.background(batch[1])}
+		h.waitFor("both reads on the wire", func() bool { return len(h.f.talkReads()) == 4 })
+		if h.offers(Refresh) || h.press("R") != nil || h.paneNotice() != "Refreshing…" {
+			t.Fatalf("R while it is read: %q", h.paneNotice())
+		}
+		close(gate)
+		h.feed(h.receive(parts[early]))
+		d := h.m.app.conversation
+		if !h.offers(Refresh) || d.head.loading != (early == 1) || d.posts.loading != (early == 0) {
+			t.Errorf("with %q in: head loading %v, posts loading %v", read, d.head.loading, d.posts.loading)
+		}
+		h.drive(h.press("R"))
+		h.feed(h.receive(parts[1-early]))
+		want := slices.Sorted(slices.Values(append(slices.Repeat(opened(talkOffer), 2), read)))
+		if got := h.f.talkReads(); !slices.Equal(got, want) {
+			t.Fatalf("R with %q in read %q", read, got)
+		}
 	}
 }
 
@@ -426,6 +572,46 @@ func TestAPartOfAConversationThatFails(t *testing.T) {
 	}
 }
 
+// Both parts failing, the posts' error stands: it is the one that leaves the
+// pane empty.
+func TestTheErrorOfThePostsStandsBeforeTheHeads(t *testing.T) {
+	t.Parallel()
+
+	refused := func(what string) func(string) transport.Answer {
+		return func(string) transport.Answer {
+			return transport.Answer{Class: transport.Refused, Status: 400, Message: what, Sent: true}
+		}
+	}
+	h := newMessagesHarness(t)
+	h.f.setTalk(refused("the head"), refused("the posts"))
+	h.openTalk(orgA, talkOffer)
+	if got := h.paneNotice(); !strings.Contains(got, "the posts") || strings.Contains(got, "the head") {
+		t.Fatalf("notice %q", got)
+	}
+}
+
+// The row's facts are the head until it was read, and they are kept: a list
+// without the row takes no name away, and no other row lends its own.
+func TestTheRowsNameStaysWithoutTheHead(t *testing.T) {
+	t.Parallel()
+
+	h := newMessagesHarness(t)
+	h.f.setTalk(func(string) transport.Answer { return failing(transport.Temporary, 503) }, nil)
+	h.openMessages(orgA)
+	h.press("down")
+	list := h.press("R")
+	open := h.press("enter")
+	h.serveConversations(map[string][]api.ConversationRow{orgA: conversationRows(t, orgA)[2:5]})
+	h.drive(list)
+	if got := h.m.objectColumn().Text.String(); strings.Contains(got, "Title:") {
+		t.Fatalf("another row's facts while it is read:\n%s", got)
+	}
+	h.drive(open)
+	if c := h.m.objectColumn(); c.Title.String() != "Übergabe" || !strings.HasPrefix(h.talkText(), "Übergabe\n") {
+		t.Fatalf("title %q\n%s", c.Title.String(), h.talkText())
+	}
+}
+
 // Not found is the server's one answer for a conversation the person reads no
 // more: whichever part says so, nothing of it stays in the pane or in memory,
 // and the list stays as it is.
@@ -442,6 +628,9 @@ func TestAConversationNoLongerReadLeavesThePane(t *testing.T) {
 		set(h.f)
 		h.drive(h.press("R"))
 		a, c := h.m.app, h.m.objectColumn()
+		if d := a.conversation; d.head.known || d.posts.known {
+			t.Errorf("%s: a part still counts as read: %+v", name, d)
+		}
 		if c.Notice.String() != "Not found or no longer accessible." || h.m.focus != view.Object || h.m.shownConversation() != nil || strings.Contains(h.meetingText(), "Hier ist es.") {
 			t.Errorf("%s: %q\n%s", name, c.Notice.String(), h.meetingText())
 		}

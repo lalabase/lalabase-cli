@@ -28,7 +28,11 @@ import (
 // conversationDetail is the conversation in the pane. Its two parts are read
 // and fail apart.
 type conversationDetail struct {
-	id   string
+	id string
+	// asOf is the time of the last entry the list's row named when both parts
+	// were read: a row that names another one has news the pane lacks.
+	asOf string
+	// head.record is the row's facts until the head was read, with no project.
 	head struct {
 		status
 		key    cache.Key
@@ -99,7 +103,8 @@ func (m Model) openConversation() (Model, tea.Cmd) {
 // conversationSelectionChanged follows what may have changed the selection or
 // the focus: the conversation goes when the focus is elsewhere and its row is
 // not the selected one; a pane that has the focus and holds none reads the
-// selected row's. One it holds is not read again: that is Enter's and R's.
+// selected row's. One it holds is read again when its row has news, else that
+// is Enter's and R's.
 func (m Model) conversationSelectionChanged() tea.Cmd {
 	a := m.app
 	d := a.conversation
@@ -109,13 +114,16 @@ func (m Model) conversationSelectionChanged() tea.Cmd {
 		}
 		return nil
 	}
-	if d != nil {
+	if d != nil && a.lastEntry(d) == d.asOf {
 		return nil
 	}
-	if d = a.selectedConversation(); d != nil {
-		return a.readConversation(d, false)
+	if d == nil {
+		d = a.selectedConversation()
 	}
-	return nil
+	if d == nil {
+		return nil
+	}
+	return a.readConversation(d, false)
 }
 
 // selectedConversation makes the pane hold the selected row's conversation:
@@ -133,6 +141,7 @@ func (a *app) selectedConversation() *conversationDetail {
 	a.dropConversation()
 	org := v.rows[i].Organisation.ID
 	d := &conversationDetail{id: v.selected, atEnd: true}
+	d.head.record.ConversationHead = v.rows[i].ConversationHead
 	d.head.key, d.posts.key = a.conversationKey(org, d.id), a.conversationPostsKey(org, d.id)
 	if e, ok := a.store.Get(d.head.key); ok {
 		if record, ans := api.DecodeConversationREST(transport.Answer{Class: transport.Object, Payload: e.Payload, Status: 200, Sent: true}); ans.OK() && gateway.CheckConversation(d.head.key, record) == nil {
@@ -154,9 +163,25 @@ func (a *app) selectedConversation() *conversationDetail {
 	return d
 }
 
+// lastEntry is the time of the conversation's last entry as the list's row
+// names it; what it was as of without a row.
+func (a *app) lastEntry(d *conversationDetail) string {
+	if i := a.messages.index(d.id); i >= 0 {
+		return a.messages.rows[i].LastPostAt
+	}
+	return d.asOf
+}
+
 // readConversation reads both parts of the conversation as the person's, each
-// unless a read of it is out or, without again, the pane holds it fresh.
+// unless a read of it is out or, without again and without news in its row,
+// the pane holds it fresh. A read that is out may be older than the news, which
+// then stay for the next look.
 func (a *app) readConversation(d *conversationDetail, again bool) tea.Cmd {
+	last := a.lastEntry(d)
+	again = again || last != d.asOf
+	if !a.pending(d.head.key) && !a.pending(d.posts.key) {
+		d.asOf = last
+	}
 	var cmds []tea.Cmd
 	read := func(s *status, k cache.Key) {
 		if a.pending(k) || !again && s.holds() {
@@ -269,7 +294,7 @@ func (m Model) conversationColumn() present.Column {
 		c.Notice = d.notice()
 		return c
 	}
-	head := a.headOf(d)
+	head := d.head.record
 	c := present.Column{Title: present.NewInline(a.conversationName(head.ConversationHead)), Cursor: -1, Notice: d.notice()}
 	g := layoutWith(m.width, m.height, 1, m.focus)
 	meta := view.MetaFits(view.InnerWidth(g, view.Object))
@@ -292,20 +317,6 @@ func (d *conversationDetail) notice() present.Inline {
 		return head
 	}
 	return posts
-}
-
-// headOf is what the conversation is: as it was read, before that and when
-// that read failed the list's row of it, with no project then.
-func (a *app) headOf(d *conversationDetail) api.Conversation {
-	if d.head.known {
-		return d.head.record
-	}
-	if v := a.messages; v != nil {
-		if i := v.index(d.id); i >= 0 {
-			return api.Conversation{ConversationHead: v.rows[i].ConversationHead}
-		}
-	}
-	return api.Conversation{}
 }
 
 // conversationBar is the conversation's facts for the bar on the pane's

@@ -177,6 +177,42 @@ func TestAPostIsReadLenientlyWhereItMayBeNullAndNowhereElse(t *testing.T) {
 	}
 }
 
+// Every field the specs name is there, or the answer is none: a page without
+// its older must not read as one that begins the conversation.
+func TestAConversationWithoutAFieldIsRefused(t *testing.T) {
+	for _, c := range []struct {
+		group string
+		spec  Spec
+		read  func(transport.Answer) transport.Answer
+	}{
+		{conversationGroup, ConversationRESTSpec, func(ans transport.Answer) transport.Answer { _, ans = DecodeConversationREST(ans); return ans }},
+		{postsGroup, ConversationPostsRESTSpec, func(ans transport.Answer) transport.Answer { _, ans = DecodeConversationPostsREST(ans); return ans }},
+	} {
+		for _, path := range []string{
+			"data.id", "data.title", "data.organisation", "data.organisation.id", "data.organisation.name", "data.people", "data.last_post_at", "data.unread",
+			"data.project", "data.project.id", "data.project.name", "data.read_position", "data.last_post_position", "data.state",
+			"meta.older", "meta.newer",
+		} {
+			var body map[string]any
+			if err := json.Unmarshal(recordedREST(t, c.group, "ok"), &body); err != nil {
+				t.Fatal(err)
+			}
+			if _, meta := body["meta"]; meta != strings.HasPrefix(path, "meta.") {
+				continue
+			}
+			at, keys := body, strings.Split(path, ".")
+			for _, k := range keys[:len(keys)-1] {
+				at = at[k].(map[string]any)
+			}
+			delete(at, keys[len(keys)-1])
+			payload, _ := json.Marshal(body)
+			if ans := c.read(transport.Answer{Class: transport.Object, Payload: payload, Status: 200, Sent: true}); ans.OK() {
+				t.Errorf("%s without %s was taken", c.spec.Name, path)
+			}
+		}
+	}
+}
+
 // What the spec cannot say: the posts in their order, each once, no number
 // below zero.
 func TestThePostsAgainstTheirOwnOrder(t *testing.T) {
