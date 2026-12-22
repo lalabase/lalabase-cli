@@ -8,6 +8,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/gboyke/lalabase-cli/internal/api"
 	"github.com/gboyke/lalabase-cli/internal/cache"
+	"github.com/gboyke/lalabase-cli/internal/gateway"
 	"github.com/gboyke/lalabase-cli/internal/transport"
 )
 
@@ -196,11 +197,23 @@ func TestAReplyBehindMessagesThePaneLacks(t *testing.T) {
 	heads := func(h *harness) int { return strings.Count(strings.Join(h.f.talkReads(), "\n"), "head "+talkOffer) }
 	reads, before := len(h.f.talkReads()), heads(h)
 	h.drive(h.reply("Yes."))
-	if !h.endsWith("Ben Berger", "Meanwhile.", "", "Anna Albers (you)", "Yes.") || strings.Count(h.talkText(), "Yes.") != 1 {
+	if !h.endsWith("Ben Berger", "Meanwhile.", "", "Anna Albers (you)", "Yes.") || strings.Count(h.talkText(), "Yes.") != 1 || !strings.Contains(h.talkText(), "2 new") {
 		t.Errorf("the pane:\n%s", h.talkText())
 	}
 	if got := h.f.talkReads()[reads:]; h.f.readTo(talkOffer) != 6 || !slices.Contains(h.f.talkReads(), "posts "+talkOffer+" 100 after 4") || heads(h) != before+1 {
 		t.Errorf("read to %d, reads %q", h.f.readTo(talkOffer), got)
+	}
+
+	// The head is read for the reply when the mark of the open lands, and once
+	// more for it: still not the person's, so what was new stays marked.
+	h = newReadingHarness(t)
+	landed, open := h.openWithMarkHeld(talkOffer)
+	h.f.beforeReply(func() { h.f.say(talkOffer, "Meanwhile.") })
+	after := h.feed(messages(t, h.reply("Yes."))...)
+	open()
+	h.drive(append(after, h.feed(h.receive(landed))...)...)
+	if !strings.Contains(h.talkText(), "2 new") || h.f.readTo(talkOffer) != 6 {
+		t.Errorf("read to %d\n%s", h.f.readTo(talkOffer), h.talkText())
 	}
 
 	// The pane has what came behind the box, the head does not: the reply
@@ -299,32 +312,100 @@ func TestAnUnclearReplyIsReadBackNeverSentAgain(t *testing.T) {
 
 // The reads that would clear it up fail too, as a lost network makes them: the
 // pane cannot say whether the message is there, so k stays away until R has
-// read it.
+// read it. From then on a failed read is one like any other.
 func TestAnUnclearReplyThatCannotBeReadBack(t *testing.T) {
+	t.Parallel()
+
+	for name, answer := range map[string]transport.Answer{
+		"not sent":         {Class: transport.Temporary, Message: "refused"},
+		"refused":          {Class: transport.Refused, Status: 400, Sent: true},
+		"not to be placed": {Class: transport.Protocol, Status: 200, Sent: true},
+	} {
+		h := newReadingHarness(t)
+		h.withoutWaiting()
+		h.openTalk(orgA, talkOffer)
+		down := func(string) transport.Answer { return answer }
+		var heads, posts func(string) transport.Answer
+		h.f.answerReplies(func() transport.Answer {
+			heads, posts = h.f.conversation, h.f.posts
+			h.f.setTalk(down, down)
+			return replyLost
+		}, true)
+		h.drive(h.reply("Thursday."))
+		if h.dialogLine() != "Not clear whether it was sent; the conversation could not be read. Esc, then R." {
+			t.Fatalf("%s: line %q", name, h.dialogLine())
+		}
+		h.drive(h.press("esc"))
+		if h.press("k"); h.offers(AddComment) || h.m.dialog != nil || strings.Contains(h.talkText(), "Thursday.") {
+			t.Fatalf("%s: k beside a conversation nobody read: %s", name, h.helpText())
+		}
+		h.f.setTalk(heads, posts)
+		h.drive(h.press("R"))
+		if !h.offers(AddComment) || !strings.Contains(h.talkText(), "Thursday.") {
+			t.Fatalf("%s: after R: %s\n%s", name, h.helpText(), h.talkText())
+		}
+		h.f.setTalk(down, down)
+		refresh := h.press("R")
+		if h.press("k"); h.m.dialog == nil || dialogValues(h.m)[0] != "Thursday." {
+			t.Fatalf("%s: no draft: %s", name, h.helpText())
+		}
+		h.drive(refresh)
+		h.f.setTalk(heads, posts)
+		h.f.answerReplies(nil, false)
+		h.drive(h.press("ctrl+s"))
+		if h.m.dialog != nil || len(h.f.replies()) != 2 {
+			t.Fatalf("%s: line %q, sent %d times", name, h.dialogLine(), len(h.f.replies()))
+		}
+	}
+}
+
+// What was read before the end of a reply was lost says nothing about it.
+func TestAReadBeforeAnUnclearEndClearsNothingUp(t *testing.T) {
 	t.Parallel()
 
 	h := newReadingHarness(t)
 	h.openTalk(orgA, talkOffer)
-	down := func(string) transport.Answer { return transport.Answer{Class: transport.Temporary, Message: "refused"} }
-	heads, posts := h.f.conversation, h.f.posts
-	h.f.answerReplies(func() transport.Answer {
-		heads, posts = h.f.conversation, h.f.posts
-		h.f.setTalk(down, down)
-		return replyLost
-	}, true)
-	h.withoutWaiting()
-	h.drive(h.reply("Thursday."))
-	if h.dialogLine() != "Not clear whether it was sent; the conversation could not be read. Esc, then R." {
-		t.Fatalf("line %q", h.dialogLine())
-	}
-	h.drive(h.press("esc"))
-	if h.press("k"); h.offers(AddComment) || h.m.dialog != nil || strings.Contains(h.talkText(), "Thursday.") {
-		t.Fatalf("k beside a conversation nobody read: %s", h.helpText())
-	}
-	h.f.setTalk(heads, posts)
+	h.f.answerReplies(func() transport.Answer { return replyLost }, true)
+	out := h.reply("Thursday.")
+	h.press("esc")
 	h.drive(h.press("R"))
-	if h.press("k"); h.m.dialog == nil || dialogValues(h.m)[0] != "Thursday." || !strings.Contains(h.talkText(), "Thursday.") || len(h.f.replies()) != 1 {
-		t.Fatalf("after R: %s\n%s", h.helpText(), h.talkText())
+	h.feed(messages(t, out)...)
+	if h.press("k"); h.offers(AddComment) || h.m.dialog != nil {
+		t.Fatalf("k before the conversation was read back: %s", h.helpText())
+	}
+}
+
+// More came than one page holds: k waits for the last one, where the message
+// would stand.
+func TestAnUnclearReplyIsReadBackToItsEnd(t *testing.T) {
+	t.Parallel()
+
+	h := newReadingHarness(t)
+	h.openTalk(orgA, talkOffer)
+	h.f.answerReplies(func() transport.Answer {
+		h.f.setTalk(nil, longTalk(134))
+		return replyLost
+	}, false)
+	pages, cmds := 0, []tea.Cmd{h.reply("Thursday.")}
+	for len(cmds) > 0 {
+		var next []tea.Cmd
+		for _, msg := range messages(t, cmds[0]) {
+			next = append(next, h.feed(msg)...)
+			if _, ok := msg.(gateway.ConversationPostsResult); ok {
+				pages++
+			}
+			want := "Not clear whether it was sent; reading the conversation\u2026"
+			if pages == 2 {
+				want = "Not clear whether it was sent; check the conversation behind this box"
+			}
+			if h.dialogLine() != want {
+				t.Errorf("page %d, %T: line %q", pages, msg, h.dialogLine())
+			}
+		}
+		cmds = append(cmds[1:], next...)
+	}
+	if h.press("esc"); pages != 2 || !h.offers(AddComment) {
+		t.Errorf("%d pages, then %s", pages, h.helpText())
 	}
 }
 

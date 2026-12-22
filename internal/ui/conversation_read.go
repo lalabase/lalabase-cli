@@ -241,14 +241,14 @@ func (a *app) afterConversationMark(c *conversationMark, mark *api.ConversationM
 }
 
 // readHeadAgain reads what the conversation id is, if the pane still has it.
-// The read is a write's, unless it starts over one that was out (over): that
-// is the person's, since no mark goes out while its own read of the head is.
+// The read is a write's; one that starts over a read that was out (over) stays
+// whose that was.
 func (a *app) readHeadAgain(id string, over bool) tea.Cmd {
 	d := a.conversation
 	if d == nil || d.id != id || a.pending(d.head.key) {
 		return nil
 	}
-	d.head.loading, d.head.ownRead = true, !over
+	d.head.loading, d.head.ownRead = true, !over || d.head.ownRead
 	return a.issue(gateway.Conversation, d.head.key, forConversation, queue.User)
 }
 

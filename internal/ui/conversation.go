@@ -63,7 +63,7 @@ type (
 		record api.Conversation
 		// readTo and unread are the record's as the person's last look read
 		// it: what the line "n new" stands on. A read mark moves the
-		// record's, not these, nor does ownRead, the read a mark asked for.
+		// record's, not these, nor does ownRead, the read a write asked for.
 		readTo, unread int
 		ownRead        bool
 	}
@@ -385,6 +385,9 @@ func (m Model) receiveConversationPosts(r gateway.ConversationPostsResult) (Mode
 		return m, nil
 	}
 	s.fresh(a.now())
+	if !r.Posts.Meta.Newer { // never so for the page before
+		a.readBack(d.id)
+	}
 	held := d.posts.page
 	d.atEnd = d.atEnd || m.endInSight() // a larger terminal shows it unasked
 	switch r.Key {

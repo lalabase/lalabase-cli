@@ -19,7 +19,7 @@ import (
 // (write.go, comment.go), with the conversation in the ticket's place. A message
 // sent twice cannot be taken back: one whose end nobody knows is never sent
 // again. What came after the last message held is read instead, the lock holds
-// until that read went through, and the text stays a draft.
+// until a read has reached the end of it, and the text stays a draft.
 
 // replyAllowed: the token may write, and the server takes a reply.
 func (a *app) replyAllowed() bool {
@@ -30,7 +30,7 @@ func (a *app) replyAllowed() bool {
 func (a *app) replyWrites() ticketWrites {
 	return ticketWrites{
 		kind: gateway.Reply, name: "reply", ops: a.replies, busy: uitext.ReplyBusy,
-		clearing: func(op *ticketOp) bool { return a.clarifying(op.clarifiers) || a.notReadBack(op) },
+		clearing: func(op *ticketOp) bool { return !op.readBack },
 		done: func(op *ticketOp, r gateway.WriteResult) (present.Inline, tea.Cmd) {
 			delete(a.drafts, op.ticket)
 			return uitext.Fill(uitext.ReplyDone, op.called()), a.afterReply(op, &r)
@@ -40,13 +40,14 @@ func (a *app) replyWrites() ticketWrites {
 		// the person's, is what it says itself.
 		refused: func(op *ticketOp) tea.Cmd { return a.readHeadAgain(op.ticket, false) },
 		held: func(op *ticketOp) (present.Inline, present.Style) {
-			if a.clarifying(op.clarifiers) {
+			d := a.conversation
+			switch {
+			case op.readBack:
+				return uitext.Inline(uitext.ReplyUnclear), present.NoticeProblem
+			case d != nil && d.id == op.ticket && a.postsOut(d):
 				return uitext.Inline(uitext.ReplyUnclearReading), present.NoticeWaiting
 			}
-			if a.notReadBack(op) {
-				return uitext.Inline(uitext.ReplyUnclearNotRead), present.NoticeProblem
-			}
-			return uitext.Inline(uitext.ReplyUnclear), present.NoticeProblem
+			return uitext.Inline(uitext.ReplyUnclearNotRead), present.NoticeProblem
 		},
 		why: func(end writeEnd, r gateway.WriteResult) present.Inline {
 			return notDone(notDoneWords{uitext.ReplyNotSent, uitext.ReplyRateLimited, uitext.ReplyForbidden, uitext.NotFoundRemoved}, end, r.Answer)
@@ -55,10 +56,12 @@ func (a *app) replyWrites() ticketWrites {
 	}
 }
 
-// notReadBack: the pane has the conversation of op, but not as the server has it
-// now. It cannot say whether a reply with an unknown end is there.
-func (a *app) notReadBack(op *ticketOp) bool {
-	return a.conversation != nil && a.conversation.id == op.ticket && !a.conversation.posts.holds()
+// readBack: the conversation was read to its end, so it says whether a reply
+// with an unknown end is there.
+func (a *app) readBack(conversation string) {
+	if op := a.replies[conversation]; op != nil && op.unclear {
+		op.readBack = true
+	}
 }
 
 // replyTarget is the conversation k would write in right now: the one in the
@@ -111,7 +114,7 @@ func (m Model) pressReply() Model {
 // and of the lists it is in is older than the reply and goes; a read of them on
 // its way starts over. The lists and the counts are read again, the inbox where
 // the server read the conversation's row in it with the message the person had
-// seen.
+// seen, or where nobody can say so, the pane being elsewhere.
 func (a *app) afterReply(op *ticketOp, r *gateway.WriteResult) tea.Cmd {
 	key := a.conversationKey(op.org, op.ticket)
 	d := a.conversation
@@ -134,18 +137,12 @@ func (a *app) afterReply(op *ticketOp, r *gateway.WriteResult) tea.Cmd {
 	}
 	var cmds []tea.Cmd
 	if d != nil {
-		read, issued := a.issuedBy(func() tea.Cmd {
-			var reads []tea.Cmd
-			if newer {
-				reads = append(reads, a.readPosts(d))
-			}
-			if unclear || over || between {
-				reads = append(reads, a.readHeadAgain(op.ticket, over))
-			}
-			return tea.Batch(reads...)
-		})
-		op.clarifiers = issued
-		cmds = append(cmds, read)
+		if newer {
+			cmds = append(cmds, a.readPosts(d))
+		}
+		if unclear || over || between {
+			cmds = append(cmds, a.readHeadAgain(op.ticket, over))
+		}
 		if older {
 			cmds = append(cmds, a.readOlder(d))
 		}

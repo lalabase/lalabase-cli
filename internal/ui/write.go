@@ -110,6 +110,8 @@ type ticketOp struct {
 	// clarifiers are the reads issued for an end nobody knows, where the
 	// kind goes by them.
 	clarifiers []gateway.Waiter
+	// readBack: the conversation of a reply was read to its end since then.
+	readBack bool
 }
 
 // called is what an end calls the target: a ticket's number, a conversation's
