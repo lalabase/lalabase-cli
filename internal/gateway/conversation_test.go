@@ -115,6 +115,50 @@ func TestAConversationThatIsNotTheOneAskedForIsRefused(t *testing.T) {
 	}
 }
 
+// A page beside a post held: older ones up to it, newer ones from it on, as
+// many as were asked for. What stands on the wrong side is a contradiction,
+// and so is a page without posts that names newer ones: reading on would ask
+// the same again.
+func TestThePostsBesideOneHeld(t *testing.T) {
+	meta := func(b map[string]any) map[string]any { return b["meta"].(map[string]any) }
+	beside := func(before, after int) func(k *cache.Key) {
+		return func(k *cache.Key) {
+			k.PostsBefore, k.PostsAfter = before, after
+			if after > 0 {
+				k.PostsPerPage = ConversationNewerSize
+			}
+		}
+	}
+	for name, c := range map[string]struct {
+		recorded string
+		key      func(k *cache.Key)
+		edit     func(b map[string]any)
+		sent     string
+		rows     int
+		ok       bool
+	}{
+		"before":                      {"ok_before", beside(3, 0), nil, "?before=3&per_page=30", 1, true},
+		"before, up to it":            {"ok_before", beside(2, 0), nil, "?before=2&per_page=30", 0, false},
+		"after":                       {"ok_after", beside(0, 2), nil, "?after=2&per_page=100", 2, true},
+		"after, from it":              {"ok_after", beside(0, 3), nil, "?after=3&per_page=100", 0, false},
+		"nothing after":               {"ok_after_nothing", beside(0, 4), nil, "?after=4&per_page=100", 0, true},
+		"after, and more behind them": {"ok_after", beside(0, 2), func(b map[string]any) { meta(b)["newer"] = true }, "?after=2&per_page=100", 2, true},
+		"nothing after, and more":     {"ok_after_nothing", beside(0, 4), func(b map[string]any) { meta(b)["newer"] = true }, "?after=4&per_page=100", 0, false},
+	} {
+		srv := serveRecorded(t, postsGroup, c.recorded, c.edit)
+		gw, scope, ns := meetingsGateway(t, srv)
+		key := postsKey(ns, orgA, talk)
+		c.key(&key)
+		r := result(t, run(gw.Read(context.Background(), scope.Begin(Conversation, key, queue.User)))).(ConversationPostsResult)
+		if r.Answer.OK() != c.ok || len(r.Posts.Data) != c.rows || !c.ok && r.Answer.Class != transport.Protocol {
+			t.Errorf("%s: %v %q, %d posts", name, r.Answer.Class, r.Answer.Message, len(r.Posts.Data))
+		}
+		if got := srv.requests(); len(got) != 1 || got[0] != "GET /api/v1/conversations/"+talk+"/posts"+c.sent {
+			t.Errorf("%s: sent %q", name, got)
+		}
+	}
+}
+
 // manyPosts are n posts made from one, in their order.
 func manyPosts(post map[string]any, n int) []any {
 	out := make([]any, n)
@@ -139,6 +183,11 @@ func TestAConversationTicketOutsideItsShapeSendsNothing(t *testing.T) {
 		"of a project":    {Conversation, func(k *cache.Key) { k.Project = website }},
 		"another size":    {Conversation, func(k *cache.Key) { k.PostsPerPage++ }},
 		"a page of posts": {Conversation, func(k *cache.Key) { k.PostsPage = 1 }},
+		"both sides":      {Conversation, func(k *cache.Key) { k.PostsBefore, k.PostsAfter = 3, 1 }},
+		"before nothing":  {Conversation, func(k *cache.Key) { k.PostsBefore = -1 }},
+		"after nothing":   {Conversation, func(k *cache.Key) { k.PostsAfter, k.PostsPerPage = -1, ConversationNewerSize }},
+		"a small after":   {Conversation, func(k *cache.Key) { k.PostsAfter = 3 }},
+		"a large before":  {Conversation, func(k *cache.Key) { k.PostsBefore, k.PostsPerPage = 3, ConversationNewerSize }},
 		"another area":    {Conversations, func(*cache.Key) {}},
 	} {
 		for _, k := range []cache.Key{conversationKey(ns, orgA, talk), postsKey(ns, orgA, talk)} {
@@ -174,6 +223,12 @@ func TestAConversationOutOfReachIsRemovedAndTheListStays(t *testing.T) {
 	gw, scope, ns := meetingsGateway(t, srv)
 	store := cache.NewStore()
 	list, other, key := conversationsKey(ns, orgA, 1), conversationKey(ns, orgA, login), conversationKey(ns, orgA, talk)
+	// Every page of its posts is of one resource, so a removal takes them all.
+	newest, older := postsKey(ns, orgA, talk), postsKey(ns, orgA, talk)
+	older.PostsBefore = 41
+	if newest.Resource() != older.Resource() {
+		t.Error("an older page of posts is another resource")
+	}
 	for _, k := range []cache.Key{list, other, key} {
 		store.Apply(k, cache.Replace, []byte(`{}`), time.Now())
 	}

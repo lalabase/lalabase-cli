@@ -53,7 +53,7 @@ type Source interface {
 	MeetingRESTAnswer(ctx context.Context, id string) transport.Answer
 	ConversationsRESTAnswer(ctx context.Context, q api.ConversationQuery) transport.Answer
 	ConversationRESTAnswer(ctx context.Context, id string) transport.Answer
-	ConversationPostsRESTAnswer(ctx context.Context, id string, perPage int) transport.Answer
+	ConversationPostsRESTAnswer(ctx context.Context, id string, q api.PostsQuery) transport.Answer
 }
 
 // Gateway turns tickets into commands.
@@ -450,6 +450,9 @@ const (
 	ConversationPageSize = 25
 	// ConversationPostsSize is N2's, the server's own.
 	ConversationPostsSize = 30
+	// ConversationNewerSize is N2b's for the posts after the newest one held:
+	// the most the server sends, so catching up takes few reads.
+	ConversationNewerSize = 100
 )
 
 // CheckReadTicket says whether a ticket is one of the reads C1 sends, by

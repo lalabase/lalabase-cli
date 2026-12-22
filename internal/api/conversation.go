@@ -107,17 +107,23 @@ func DecodeConversationREST(ans transport.Answer) (Conversation, transport.Answe
 	return out.Data, ans
 }
 
-// ConversationPostsRESTAnswer sends the read of a conversation's newest posts,
-// perPage of them or the server's number, and returns the answer undecoded
-// (DecodeConversationPostsREST).
-func (a *API) ConversationPostsRESTAnswer(ctx context.Context, id string, perPage int) transport.Answer {
+// PostsQuery picks a page of a conversation's posts: the newest ones, or those
+// right Before or After the post of that position. The server refuses both
+// together. PerPage is the server's own number when it is 0.
+type PostsQuery struct{ PerPage, Before, After int }
+
+// ConversationPostsRESTAnswer sends the read of a page of a conversation's
+// posts and returns the answer undecoded (DecodeConversationPostsREST).
+func (a *API) ConversationPostsRESTAnswer(ctx context.Context, id string, q PostsQuery) transport.Answer {
 	conversation, ok := segment(id)
 	if !ok {
 		return noSegment(ConversationPostsRESTSpec, "conversation")
 	}
 	query := url.Values{}
-	if perPage > 0 {
-		query.Set("per_page", strconv.Itoa(perPage))
+	for name, n := range map[string]int{"per_page": q.PerPage, "before": q.Before, "after": q.After} {
+		if n > 0 {
+			query.Set(name, strconv.Itoa(n))
+		}
 	}
 	return a.c.Get(ctx, withQuery("/api/v1/conversations/"+conversation+"/posts", query))
 }

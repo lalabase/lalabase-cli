@@ -77,8 +77,9 @@ func TestPTYMessagesFlow(t *testing.T) {
 // Reading a conversation (N2a) through a real terminal, at 80 and 120
 // columns: Enter opens it and shows its messages from their end, with a
 // file, a system entry, a name and a file name that try to reach the
-// terminal, and a conversation longer than its newest page. R reads it
-// again, Esc goes back to the list. No word of a message is on the disk.
+// terminal, and a conversation longer than its newest page, whose older posts
+// page up brings (N2b). R reads what is new, Esc goes back to the list. No word
+// of a message is on the disk.
 func TestPTYConversationFlow(t *testing.T) {
 	t.Parallel()
 
@@ -113,7 +114,23 @@ func TestPTYConversationFlow(t *testing.T) {
 			if c.screenShows(width, "Message 41 of a long") {
 				t.Fatal("the long conversation opened at the start of its page")
 			}
-			c.act(t, strings.Repeat("u", 8), width, "Older messages are not loaded here.", "Message 41 of a long")
+			// Page up to its top, and once more reads the page before (N2b).
+			for !c.screenShows(width, "Older messages: u at the top loads them.") {
+				from := c.screen(24, int(width))
+				if err := c.send("u"); err != nil {
+					t.Fatal(err)
+				}
+				if err := c.until("the page above", readyLimit, func() bool { return !slices.Equal(c.screen(24, int(width)), from) }); err != nil {
+					t.Fatalf("%v\n%s", err, strings.Join(from, "\n"))
+				}
+			}
+			c.expect(t, "the top of the page", width, "Older messages: u at the top loads them.", "Message 41 of a long")
+			c.act(t, "u", width, "Message 40 of a long", "Message 41 of a long")
+			// Somebody writes: R says that it is below, Enter goes there.
+			f.Say(inboxfixture.LongConversation, "Written just now.")
+			c.act(t, "R", width, "New messages below.", "Message 41 of a long")
+			c.act(t, keyEsc, width, "> Conversation 7", "enter open")
+			c.act(t, keyEnter, width, "1 new", "Written just now.")
 			if err := c.send("q"); err != nil {
 				t.Fatal(err)
 			}
@@ -127,12 +144,21 @@ func TestPTYConversationFlow(t *testing.T) {
 					t.Fatalf("%q from a conversation reached the terminal", bad)
 				}
 			}
-			// Two reads for each open and for the refresh, none for a row the
-			// cursor rested on.
-			if reads := conversationReads(f); reads["conversations.show"] != 5 || reads["conversations.posts"] != 5 {
-				t.Fatalf("five looks at a conversation read %v", reads)
+			// Two reads for each open and for each refresh, none for a row the
+			// cursor rested on, one for the older page.
+			if reads := conversationReads(f); reads["conversations.show"] != 6 || reads["conversations.posts"] != 7 {
+				t.Fatalf("the looks at the conversations read %v", reads)
 			}
-			noConversationOnDisk(t, home, "Hier ist es", "test_document", "Montag", "long conversation", "voice")
+			var beside []string
+			for _, r := range f.Requests() {
+				if r.Args["before"] != nil || r.Args["after"] != nil {
+					beside = append(beside, fmt.Sprintf("before %v after %v", r.Args["before"], r.Args["after"]))
+				}
+			}
+			if want := []string{"before <nil> after 4", "before 41 after <nil>", "before <nil> after 70"}; !slices.Equal(beside, want) {
+				t.Fatalf("the pages beside: %q, want %q", beside, want)
+			}
+			noConversationOnDisk(t, home, "Hier ist es", "test_document", "Montag", "long conversation", "voice", "just now")
 		})
 	}
 }

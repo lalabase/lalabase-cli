@@ -1,11 +1,13 @@
 package inboxfixture
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
 	"net/http"
+	"slices"
 	"strconv"
 	"time"
 )
@@ -120,9 +122,57 @@ func conversationPostID(n, p int) string {
 	return fmt.Sprintf("00000000-0000-4000-8000-%012d", 500_000+n*1000+p)
 }
 
+// Say is somebody else writing in conversation n (from 1) while a client runs:
+// the newest post of all, one unread message more. What was served before is
+// not changed under its reader: the maps are copies.
+func (f *Fixture) Say(n int, text string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	id := ConversationID(n)
+	newest, err := time.Parse(time.RFC3339, f.conversations[0]["last_post_at"].(string))
+	if err != nil {
+		panic(err) // the fixture's own time
+	}
+	at := newest.Add(time.Minute).Format(time.RFC3339)
+	old := f.talks[id]
+	t := &talk{head: maps.Clone(old.head), posts: slices.Clone(old.posts)}
+	last := t.posts[len(t.posts)-1]
+	position := intOf(last["position"]) + 1
+	post := maps.Clone(f.talks[ConversationID(1)].posts[0]) // Ben's
+	post["id"], post["position"], post["text"], post["created_at"] = conversationPostID(n, position), position, text, at
+	t.posts = append(t.posts, post)
+	t.head["last_post_position"], t.head["last_post_at"], t.head["unread"] = position, at, intOf(t.head["unread"])+1
+	f.talks[id] = t
+
+	i := slices.IndexFunc(f.conversations, func(row map[string]any) bool { return row["id"] == id })
+	row := maps.Clone(f.conversations[i])
+	message := maps.Clone(row["last_message"].(map[string]any))
+	message["text"], message["author"], message["own"], message["files_count"] = text, post["author"], false, 0
+	row["last_post_at"], row["unread"], row["last_message"] = at, t.head["unread"], message
+	f.conversations = append([]map[string]any{row}, slices.Delete(slices.Clone(f.conversations), i, i+1)...)
+}
+
+// intOf is a number of the fixture's or of the decoded contract.
+func intOf(v any) int {
+	switch n := v.(type) {
+	case int:
+		return n
+	case float64:
+		return int(n)
+	}
+	panic(fmt.Sprintf("inbox fixture: %v is no number", v))
+}
+
+// talkOf is the conversation opened, nil for none.
+func (f *Fixture) talkOf(id string) *talk {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.talks[id]
+}
+
 // restConversation is GET /api/v1/conversations/:id.
 func (f *Fixture) restConversation(w http.ResponseWriter, req Request, id string) {
-	t := f.talks[id]
+	t := f.talkOf(id)
 	if t == nil {
 		restError(w, req, f, http.StatusNotFound, "not_found", "")
 		return
@@ -130,26 +180,48 @@ func (f *Fixture) restConversation(w http.ResponseWriter, req Request, id string
 	restObject(w, req, f, map[string]any{"data": t.head})
 }
 
-// restConversationPosts is GET /api/v1/conversations/:id/posts: the newest
-// posts, oldest first.
+// restConversationPosts is GET /api/v1/conversations/:id/posts, oldest first:
+// the newest posts, or with a cursor those right before or right after the
+// post of that position.
 func (f *Fixture) restConversationPosts(w http.ResponseWriter, r *http.Request, req Request, id string) {
-	t := f.talks[id]
+	t := f.talkOf(id)
 	if t == nil {
 		restError(w, req, f, http.StatusNotFound, "not_found", "")
 		return
 	}
-	perPage := 30
-	if raw := r.URL.Query().Get("per_page"); raw != "" {
-		n, err := strconv.Atoi(raw)
-		if err != nil || n < 1 || n > 100 {
-			restError(w, req, f, http.StatusBadRequest, "invalid_input", "invalid per_page")
-			return
+	perPage, before, after := 30, -1, -1
+	for name, v := range map[string]*int{"per_page": &perPage, "before": &before, "after": &after} {
+		if raw := r.URL.Query().Get(name); raw != "" {
+			n, err := strconv.Atoi(raw)
+			if err != nil || n < 0 || name == "per_page" && (n < 1 || n > 100) {
+				restError(w, req, f, http.StatusBadRequest, "invalid_input", "invalid "+name)
+				return
+			}
+			*v = n
 		}
-		perPage = n
 	}
-	from := max(0, len(t.posts)-perPage)
-	restObject(w, req, f, map[string]any{
-		"data": t.posts[from:],
-		"meta": map[string]any{"older": from > 0, "newer": false},
-	})
+	if before >= 0 && after >= 0 {
+		restError(w, req, f, http.StatusBadRequest, "invalid_input", "before and after exclude each other")
+		return
+	}
+	// index is the place of the first post at position p or behind it.
+	index := func(p int) int {
+		i, _ := slices.BinarySearchFunc(t.posts, p, func(post map[string]any, p int) int { return cmp.Compare(intOf(post["position"]), p) })
+		return i
+	}
+	from, to := 0, len(t.posts)
+	if before >= 0 {
+		to = index(before)
+	}
+	if after >= 0 {
+		from = index(after + 1)
+		to = min(to, from+perPage)
+	} else {
+		from = max(0, to-perPage)
+	}
+	meta := map[string]any{"older": from > 0, "newer": to < len(t.posts)}
+	if after >= 0 {
+		meta["older"] = nil
+	}
+	restObject(w, req, f, map[string]any{"data": append([]map[string]any{}, t.posts[from:to]...), "meta": meta})
 }

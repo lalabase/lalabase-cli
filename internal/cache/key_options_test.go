@@ -37,6 +37,8 @@ func TestEveryRequestOptionIsolates(t *testing.T) {
 	set("attachments page", func(k *Key) { k.AttachmentsPage = 2 })
 	set("full text", func(k *Key) { k.FullText = true })
 	set("one comment", func(k *Key) { k.Post = "c-1" })
+	set("posts before one", func(k *Key) { k.PostsBefore = 7 })
+	set("posts after one", func(k *Key) { k.PostsAfter = 7 })
 	set("plain", func(k *Key) { k.PostsPage, k.PostsPerPage, k.Newest, k.AttachmentsPage = 0, 0, false, 0 })
 	s := NewStore()
 	s.Apply(base, Replace, []byte(`base`), t0)
@@ -48,7 +50,7 @@ func TestEveryRequestOptionIsolates(t *testing.T) {
 			t.Errorf("%s: sees the base entry", name)
 		}
 	}
-	if len(variants) != 10 {
+	if len(variants) != 12 {
 		t.Fatalf("%d dimensions", len(variants))
 	}
 	// Two searches of one project are two entries; so are two pages of one
@@ -111,6 +113,8 @@ func TestResourceStripsTheOptionsOfOneRecord(t *testing.T) {
 		"attachments page": func(k *Key) { k.AttachmentsPage = 2 },
 		"full text":        func(k *Key) { k.FullText = true },
 		"one comment":      func(k *Key) { k.Post = "c-9" },
+		"posts before one": func(k *Key) { k.PostsBefore = 7 },
+		"posts after one":  func(k *Key) { k.PostsAfter = 7 },
 		"plain":            func(k *Key) { *k = Key{ns: ns, Operation: "get_ticket", Project: "p-1", Ticket: "t-1"} },
 	} {
 		k := base

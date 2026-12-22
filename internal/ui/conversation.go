@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"slices"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
@@ -21,6 +22,10 @@ import (
 // stand oldest first and the pane opens at its end, at the newest. Read only.
 // Like the list it stays in memory alone, and the disk is never asked.
 //
+// From there the posts add up (N2b): page up at the top reads the page before
+// the first one held, R what came after the last one. The pane never holds a
+// gap: a page that does not join is not joined.
+//
 // It stays in the pane while the focus is there, whatever a new list brings:
 // somebody writes elsewhere, the rows move, and the text a person reads must
 // not change into another conversation's.
@@ -28,46 +33,63 @@ import (
 // conversationDetail is the conversation in the pane. Its two parts are read
 // and fail apart.
 type conversationDetail struct {
-	id string
-	// asOf is the time of the last entry the list's row named when both parts
-	// were read: a row that names another one has news the pane lacks.
-	asOf string
-	// head.record is the row's facts until the head was read, with no project.
-	head struct {
-		status
-		key    cache.Key
-		record api.Conversation
-	}
-	posts struct {
-		status
-		key  cache.Key
-		page api.ConversationPosts
-	}
-	// gen counts the pages of posts shown: a new one is wrapped again.
+	id   string
+	head conversationHead
+	// posts are every post held, the oldest first; key reads the newest page.
+	posts conversationPosts
+	// older is the read of the posts before the first one held.
+	older status
+	// gen counts the changes of the posts shown: they are wrapped again.
 	gen uint64
 	// atEnd: the pane keeps its last line in sight, until the person scrolls
-	// away from it to offset.
-	atEnd  bool
-	offset int
-	wrap   conversationWrap
+	// away from it to offset. below: posts came under what is in sight then.
+	atEnd, below bool
+	offset       int
+	wrap         conversationWrap
 	// wraps counts the wraps of the text, for the tests of the cache.
 	wraps int
 }
 
+// asOf, of either part, is the time of the last entry the list's row named
+// when that part was asked for: a row that names another one has news the pane
+// lacks.
+type (
+	conversationHead struct {
+		status
+		key  cache.Key
+		asOf string
+		// record is the row's facts until the head was read, with no project.
+		record api.Conversation
+	}
+	conversationPosts struct {
+		status
+		key  cache.Key
+		asOf string
+		page api.ConversationPosts
+	}
+)
+
 // conversationWrap is the pane's text wrapped once, and what it was wrapped
-// from and at.
+// from and at. posts are the positions of the posts and the line each starts
+// at.
 type conversationWrap struct {
 	key    conversationWrapKey
 	lines  []string
 	styles []present.LineStyle
+	posts  []postLine
 }
 
 type conversationWrapKey struct {
 	width  int
 	method ansi.Method
 	gen    uint64
-	head   string
+	// head is the text above the posts; the line "n new" stands above the
+	// post newAt, -1 for none.
+	head          string
+	newAt, unread int
 }
+
+type postLine struct{ position, line int }
 
 func (a *app) conversationOn() bool { return a.on("conversation") }
 
@@ -85,6 +107,29 @@ func (a *app) conversationPostsKey(org, id string) cache.Key {
 	return k
 }
 
+// olderKey is the read of the posts before the first one held, newerKey that
+// of the posts after the last one; without a post both are the newest page's.
+func (d *conversationDetail) olderKey() cache.Key {
+	k := d.posts.key
+	if posts := d.posts.page.Data; len(posts) > 0 {
+		k.PostsBefore = posts[0].Position
+	}
+	return k
+}
+
+func (d *conversationDetail) newerKey() cache.Key {
+	k := d.posts.key
+	if posts := d.posts.page.Data; len(posts) > 0 {
+		k.PostsAfter, k.PostsPerPage = posts[len(posts)-1].Position, gateway.ConversationNewerSize
+	}
+	return k
+}
+
+// olderPosts: the server has posts before the first one held.
+func (d *conversationDetail) olderPosts() bool {
+	return d.posts.page.Meta.Older != nil && *d.posts.page.Meta.Older
+}
+
 // --- opening and leaving -----------------------------------------------------
 
 // openConversation is Enter on a row: the focus moves to the pane, which
@@ -96,8 +141,8 @@ func (m Model) openConversation() (Model, tea.Cmd) {
 	if d == nil {
 		return m, nil
 	}
-	m.focus, d.atEnd = view.Object, true
-	return m, a.readConversation(d, false)
+	m.focus, d.atEnd, d.below = view.Object, true, false
+	return m, a.readConversation(d, func(s status) bool { return !s.holds() })
 }
 
 // conversationSelectionChanged follows what may have changed the selection or
@@ -114,16 +159,13 @@ func (m Model) conversationSelectionChanged() tea.Cmd {
 		}
 		return nil
 	}
-	if d != nil && a.lastEntry(d) == d.asOf {
-		return nil
-	}
 	if d == nil {
 		d = a.selectedConversation()
 	}
 	if d == nil {
 		return nil
 	}
-	return a.readConversation(d, false)
+	return a.readConversation(d, func(status) bool { return false })
 }
 
 // selectedConversation makes the pane hold the selected row's conversation:
@@ -163,45 +205,69 @@ func (a *app) selectedConversation() *conversationDetail {
 	return d
 }
 
-// lastEntry is the time of the conversation's last entry as the list's row
-// names it; what it was as of without a row.
-func (a *app) lastEntry(d *conversationDetail) string {
-	if i := a.messages.index(d.id); i >= 0 {
-		return a.messages.rows[i].LastPostAt
-	}
-	return d.asOf
-}
-
 // readConversation reads both parts of the conversation as the person's, each
-// unless a read of it is out or, without again and without news in its row,
-// the pane holds it fresh. A read that is out may be older than the news, which
-// then stay for the next look.
-func (a *app) readConversation(d *conversationDetail, again bool) tea.Cmd {
-	last := a.lastEntry(d)
-	again = again || last != d.asOf
-	if !a.pending(d.head.key) && !a.pending(d.posts.key) {
-		d.asOf = last
+// when its row has news or again says so, unless a read of it is out. That one
+// may be older than the news, which then stay for the next look.
+func (a *app) readConversation(d *conversationDetail, again func(status) bool) tea.Cmd {
+	i := a.messages.index(d.id)
+	wanted := func(s status, asOf *string, out bool) bool {
+		news := i >= 0 && a.messages.rows[i].LastPostAt != *asOf
+		if out || !news && !again(s) {
+			return false
+		}
+		if i >= 0 {
+			*asOf = a.messages.rows[i].LastPostAt
+		}
+		return true
 	}
 	var cmds []tea.Cmd
-	read := func(s *status, k cache.Key) {
-		if a.pending(k) || !again && s.holds() {
-			return
+	if wanted(d.head.status, &d.head.asOf, a.pending(d.head.key)) {
+		d.head.loading = true
+		cmds = append(cmds, a.issue(gateway.Conversation, d.head.key, forConversation, queue.User))
+	}
+	if wanted(d.posts.status, &d.posts.asOf, a.postsOut(d)) {
+		// What the server gave in this look is added to; a page the memory
+		// kept, or none, is read whole.
+		k := d.posts.key
+		if d.posts.holdsServerData() {
+			k = d.newerKey()
 		}
-		s.loading = true
+		d.posts.loading = true
 		cmds = append(cmds, a.issue(gateway.Conversation, k, forConversation, queue.User))
 	}
-	read(&d.head.status, d.head.key)
-	read(&d.posts.status, d.posts.key)
 	return tea.Batch(cmds...)
 }
 
+// postsOut: the newest page or what came after it is being read.
+func (a *app) postsOut(d *conversationDetail) bool {
+	return a.pending(d.posts.key) || a.pending(d.newerKey())
+}
+
+// settleConversation makes the loading states follow the waiters.
+func (a *app) settleConversation(d *conversationDetail) {
+	d.head.loading, d.posts.loading = a.pending(d.head.key), a.postsOut(d)
+	d.older.loading = a.pending(d.olderKey())
+}
+
+// readOlder is page up at the top of the text.
+func (a *app) readOlder(d *conversationDetail) tea.Cmd {
+	k := d.olderKey()
+	if !d.olderPosts() || a.pending(k) {
+		return nil
+	}
+	d.older = status{loading: true}
+	return a.issue(gateway.Conversation, k, forConversation, queue.User)
+}
+
 // refreshConversation is R on the conversation.
-func (a *app) refreshConversation() tea.Cmd { return a.readConversation(a.conversation, true) }
+func (a *app) refreshConversation() tea.Cmd {
+	return a.readConversation(a.conversation, func(status) bool { return true })
+}
 
 // canRefreshConversation: R would read one of its parts now.
 func (a *app) canRefreshConversation() bool {
 	d := a.conversation
-	return !a.pending(d.head.key) || !a.pending(d.posts.key)
+	return !a.pending(d.head.key) || !a.postsOut(d)
 }
 
 // dropConversation empties the pane, canceling its reads.
@@ -215,8 +281,8 @@ func (a *app) dropConversation() {
 // --- results -----------------------------------------------------------------
 
 // receiveConversation applies what a conversation is, receiveConversationPosts
-// its newest posts, each through the one way any result takes. The list stays
-// as it is: only the pane says what was refused.
+// a page of its posts, each through the one way any result takes. The list
+// stays as it is: only the pane says what was refused.
 func (m Model) receiveConversation(r gateway.ConversationResult) (Model, tea.Cmd) {
 	a := m.app
 	dec, ok := m.receive(r)
@@ -237,19 +303,73 @@ func (m Model) receiveConversation(r gateway.ConversationResult) (Model, tea.Cmd
 func (m Model) receiveConversationPosts(r gateway.ConversationPostsResult) (Model, tea.Cmd) {
 	a := m.app
 	dec, ok := m.receive(r)
-	if d := a.conversation; ok && d != nil && d.posts.key == r.Key {
-		switch dec {
-		case cache.Replace:
-			d.posts.page = r.Posts
-			d.posts.fresh(a.now())
-			d.gen++
-		case cache.Remove:
-			a.conversationGone()
-		default:
-			d.posts.failed(dec, r.Answer)
-		}
+	d := a.conversation
+	if !ok || d == nil || r.Key.Resource() != d.posts.key.Resource() {
+		return m, nil
 	}
+	if dec == cache.Remove {
+		a.conversationGone()
+		return m, nil
+	}
+	held := d.posts.page
+	switch r.Key {
+	case d.posts.key:
+		if dec != cache.Replace {
+			d.posts.failed(dec, r.Answer)
+			return m, nil
+		}
+		d.posts.fresh(a.now())
+		d.show(overHeld(held, r.Posts))
+	case d.newerKey():
+		if dec != cache.Replace {
+			d.posts.failed(dec, r.Answer)
+			return m, nil
+		}
+		d.posts.fresh(a.now())
+		if len(r.Posts.Data) == 0 {
+			return m, nil
+		}
+		held.Data = append(slices.Clone(held.Data), r.Posts.Data...)
+		d.show(held)
+		if r.Posts.Meta.Newer {
+			d.posts.loading = true
+			return m, a.issue(gateway.Conversation, d.newerKey(), forConversation, queue.User)
+		}
+	case d.olderKey():
+		if dec != cache.Replace {
+			d.older.failed(dec, r.Answer)
+			return m, nil
+		}
+		held.Data, held.Meta.Older = append(slices.Clone(r.Posts.Data), held.Data...), r.Posts.Meta.Older
+		d.show(held)
+	}
+	// Anything else answers for a pane that begins or ends elsewhere by now.
 	return m, nil
+}
+
+// show puts the posts into the pane. Who is not at its end is told of posts
+// that came below.
+func (d *conversationDetail) show(page api.ConversationPosts) {
+	last := func(posts []api.ConversationPost) int {
+		if len(posts) == 0 {
+			return 0
+		}
+		return posts[len(posts)-1].Position
+	}
+	d.below = !d.atEnd && (d.below || last(page.Data) > last(d.posts.page.Data))
+	d.posts.page = page
+	d.gen++
+}
+
+// overHeld is the newest page over the posts held: the older ones stay where
+// the page takes them up again, and go where posts may lie between.
+func overHeld(held, page api.ConversationPosts) api.ConversationPosts {
+	if len(held.Data) == 0 || len(page.Data) == 0 || page.Data[0].Position > held.Data[len(held.Data)-1].Position {
+		return page
+	}
+	n := slices.IndexFunc(held.Data, func(p api.ConversationPost) bool { return p.Position >= page.Data[0].Position })
+	page.Data, page.Meta.Older = append(slices.Clone(held.Data[:n]), page.Data...), held.Meta.Older
+	return page
 }
 
 // conversationGone: the server answered one part as not found, which is its
@@ -260,8 +380,9 @@ func (m Model) receiveConversationPosts(r gateway.ConversationPostsResult) (Mode
 func (a *app) conversationGone() {
 	d := a.conversation
 	a.cancelArea(gateway.Conversation)
-	a.forget(d.head.key)
-	a.forget(d.posts.key)
+	// Every page of the posts goes, not the newest alone.
+	a.store.Apply(d.head.key, cache.Remove, nil, a.now())
+	a.store.Apply(d.posts.key, cache.Remove, nil, a.now())
 	head := d.head.record.ConversationHead
 	if v := a.messages; v != nil {
 		if i := v.index(d.id); i >= 0 {
@@ -271,7 +392,7 @@ func (a *app) conversationGone() {
 	d.head.record, d.posts.page = api.Conversation{ConversationHead: head}, api.ConversationPosts{}
 	d.head.removed()
 	d.posts.removed()
-	d.head.loading, d.posts.loading = false, false
+	d.head.loading, d.posts.loading, d.older = false, false, status{}
 	d.gen++
 }
 
@@ -318,13 +439,36 @@ func (m Model) conversationColumn() present.Column {
 }
 
 // notice says what the reads of the two parts brought: an error first, the
-// posts' before the head's, then what the posts are, then the head.
+// posts' before the head's, then what the posts are, then the head, then that
+// there is more below.
 func (d *conversationDetail) notice() present.Inline {
 	posts, head := d.posts.notice(uitext.NoMessages, len(d.posts.page.Data) == 0), d.head.notice(uitext.NoItem, false)
-	if d.posts.err.String() == "" && (d.head.err.String() != "" || posts.String() == "") {
+	switch {
+	case d.posts.err.String() != "":
+		return posts
+	case d.head.err.String() != "" || posts.String() == "" && head.String() != "":
 		return head
+	case posts.String() == "" && d.below:
+		return uitext.Inline(uitext.NewBelow)
 	}
 	return posts
+}
+
+// firstNew is the post the line "n new" stands above: the first one held
+// behind the read position that somebody else wrote, -1 for none. The number
+// is the server's, and it says whether there is one: the person's own messages
+// and the system's entries behind the position are not new.
+func (a *app) firstNew(d *conversationDetail) int {
+	if !d.head.known || d.head.record.Unread == 0 {
+		return -1
+	}
+	return slices.IndexFunc(d.posts.page.Data, func(p api.ConversationPost) bool {
+		return p.Position > d.head.record.ReadPosition && p.Kind != api.PostSystem && !a.ownPost(p)
+	})
+}
+
+func (a *app) ownPost(p api.ConversationPost) bool {
+	return p.Author != nil && p.Author.ID == a.ownID()
 }
 
 // conversationBar is the conversation's facts for the bar on the pane's
@@ -346,10 +490,11 @@ func (a *app) conversationBar(r api.Conversation) []present.MetaLine {
 }
 
 // conversationLines is the pane's text wrapped at width: from the wrap before
-// when the width, the posts and the head are the same, else wrapped once more.
-// The head is small and built for every frame.
+// when what it was wrapped from is the same, else wrapped once more, and then
+// the post at the top of the pane stays there. The text above the posts is
+// small and built for every frame.
 func (a *app) conversationLines(d *conversationDetail, r api.Conversation, c present.Column, width int, meta bool, method ansi.Method) ([]string, []present.LineStyle) {
-	t := ticketLines{}
+	t := ticketLines{file: -1}
 	t.addLead(a.conversationName(r.ConversationHead), present.Strong, "", present.Strong)
 	if !meta {
 		facts := textOr(r.Organisation.Name, uitext.UnnamedOrganisation)
@@ -359,55 +504,117 @@ func (a *app) conversationLines(d *conversationDetail, r api.Conversation, c pre
 		t.add(present.LineStyle{RestStyle: present.Faint}, facts, strings.Join(a.peopleOf(r.ConversationHead), ", "))
 	}
 	t.add(plainLine, "")
-	key := conversationWrapKey{width: width, method: method, gen: d.gen, head: strings.Join(t.lines, "\n")}
+	d.addOlder(&t)
+	key := conversationWrapKey{width: width, method: method, gen: d.gen, head: strings.Join(t.lines, "\n"), newAt: a.firstNew(d), unread: r.Unread}
 	if d.wrap.lines == nil || d.wrap.key != key {
-		a.addTalk(&t, d.posts.page)
+		posts := a.addTalk(&t, d.posts.page.Data, key.newAt, r.Unread)
 		c.Text, c.Styles = present.NewBody(strings.Join(t.lines, "\n")), t.styles
-		lines, styles, _ := view.Wrap(c, width, method)
-		d.wrap = conversationWrap{key: key, lines: lines, styles: styles}
+		lines, styles, origins := view.Wrap(c, width, method)
+		w := conversationWrap{key: key, lines: lines, styles: styles}
+		for line, o := range origins {
+			if n := len(w.posts); n < len(posts) && o.Line == posts[n].line {
+				w.posts = append(w.posts, postLine{posts[n].position, line})
+			}
+		}
+		d.offset = w.place(d.wrap, d.offset)
+		d.wrap = w
 		d.wraps++
 	}
 	return d.wrap.lines, d.wrap.styles
 }
 
+// place is the line of w that shows what line offset of the wrap before
+// showed: as far into the same post, or as far above the first one when the
+// line stood in the text over them. That text itself stays in sight while the
+// first post is the same.
+func (w conversationWrap) place(before conversationWrap, offset int) int {
+	if len(before.posts) == 0 || len(w.posts) == 0 {
+		return offset
+	}
+	i := len(before.posts) - 1
+	for i >= 0 && before.posts[i].line > offset {
+		i--
+	}
+	if i < 0 {
+		if w.posts[0].position == before.posts[0].position {
+			return offset
+		}
+		i = 0
+	}
+	j := slices.IndexFunc(w.posts, func(p postLine) bool { return p.position == before.posts[i].position })
+	if j < 0 {
+		return offset
+	}
+	end := len(w.lines)
+	if j+1 < len(w.posts) {
+		end = w.posts[j+1].line
+	}
+	return min(end-1, w.posts[j].line+offset-before.posts[i].line)
+}
+
+// addOlder says that there are posts before the first one held, and how the
+// read of them stands.
+func (d *conversationDetail) addOlder(t *ticketLines) {
+	if !d.olderPosts() {
+		return
+	}
+	line := uitext.OlderMessages
+	switch {
+	case d.older.loading:
+		line = uitext.OlderLoading
+	case d.older.stale:
+		line = uitext.OlderFailed
+	case d.older.err.String() != "":
+		t.add(present.LineStyle{RestStyle: present.Faint}, d.older.err.String())
+	}
+	t.add(present.LineStyle{RestStyle: present.Faint}, uitext.Inline(line).String(), "")
+}
+
 // addTalk appends the posts, oldest first: a message as a ticket's comment
 // (who wrote it, the time, its text and its files), a system entry as one
-// faint line. Every text is foreign and cleaned here.
-func (a *app) addTalk(t *ticketLines, page api.ConversationPosts) {
-	t.file = -1
-	if older := page.Meta.Older; older != nil && *older {
-		t.add(present.LineStyle{RestStyle: present.Faint}, uitext.Inline(uitext.OlderMessages).String(), "")
-	}
-	me := a.ownID()
-	for i, p := range page.Data {
+// faint line, and above the post newAt how many are new. It returns the line
+// each post starts at. Every text is foreign and cleaned here.
+func (a *app) addTalk(t *ticketLines, posts []api.ConversationPost, newAt, unread int) []postLine {
+	var starts []postLine
+	for i, p := range posts {
 		if i > 0 {
 			t.add(plainLine, "")
 		}
-		if p.Kind == api.PostSystem {
-			t.addLead("", present.Faint, systemEntry(p)+" · "+a.when(p.CreatedAt), present.Faint)
-			continue
+		if i == newAt {
+			t.addLead(uitext.Fill(uitext.NewMessages, unread).String(), present.Strong, "", present.Strong)
+			t.add(plainLine, "")
 		}
-		author, tone := personOf(p.Author), present.Author
-		if p.Author != nil && p.Author.ID == me {
-			author, tone = author+" "+uitext.Inline(uitext.You).String(), present.Own
-		}
-		t.addLead(author, tone, "  "+a.when(p.CreatedAt), present.Faint)
-		words := p.Text != nil && strings.TrimSpace(present.NewBody(*p.Text).String()) != ""
-		if words {
-			t.add(bodyLine, *p.Text)
-		}
-		for _, f := range p.Files {
-			name, rest := fileLine(f)
-			t.addFile(f, name, rest, "")
-		}
-		switch n := p.WithdrawnFiles; {
-		case n == 1:
-			t.add(noteLine, uitext.Inline(uitext.FileTakenBack).String())
-		case n > 1:
-			t.add(noteLine, uitext.Fill(uitext.FilesTakenBack, n).String())
-		case !words && len(p.Files) == 0:
-			t.add(noteLine, uitext.Inline(uitext.NoText).String())
-		}
+		starts = append(starts, postLine{p.Position, len(t.lines)})
+		a.addPost(t, p)
+	}
+	return starts
+}
+
+func (a *app) addPost(t *ticketLines, p api.ConversationPost) {
+	if p.Kind == api.PostSystem {
+		t.addLead("", present.Faint, systemEntry(p)+" · "+a.when(p.CreatedAt), present.Faint)
+		return
+	}
+	author, tone := personOf(p.Author), present.Author
+	if a.ownPost(p) {
+		author, tone = author+" "+uitext.Inline(uitext.You).String(), present.Own
+	}
+	t.addLead(author, tone, "  "+a.when(p.CreatedAt), present.Faint)
+	words := p.Text != nil && strings.TrimSpace(present.NewBody(*p.Text).String()) != ""
+	if words {
+		t.add(bodyLine, *p.Text)
+	}
+	for _, f := range p.Files {
+		name, rest := fileLine(f)
+		t.addFile(f, name, rest, "")
+	}
+	switch n := p.WithdrawnFiles; {
+	case n == 1:
+		t.add(noteLine, uitext.Inline(uitext.FileTakenBack).String())
+	case n > 1:
+		t.add(noteLine, uitext.Fill(uitext.FilesTakenBack, n).String())
+	case !words && len(p.Files) == 0:
+		t.add(noteLine, uitext.Inline(uitext.NoText).String())
 	}
 }
 

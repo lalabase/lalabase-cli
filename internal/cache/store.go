@@ -68,6 +68,9 @@ type Key struct {
 	AttachmentsPage int
 	FullText        bool
 	Post            string
+	// N2b: the page of posts beside a post held, by its position.
+	PostsBefore int
+	PostsAfter  int
 }
 
 // Key starts a key of this namespace for an operation.
@@ -86,13 +89,14 @@ func (k Key) Resource() Key {
 		k.Status = ""
 	}
 	k.PostsPage, k.PostsPerPage, k.Newest, k.AttachmentsPage, k.FullText, k.Post = 0, 0, false, 0, false, ""
+	k.PostsBefore, k.PostsAfter = 0, 0
 	return k
 }
 
 // String encodes every field, for sharing a read in the queue.
 func (k Key) String() string {
 	out, _ := json.Marshal([]any{k.ns.profile, k.ns.server, k.ns.tokenID, k.Operation, k.Organisation, k.Global, k.Status, k.Page, k.PerPage, k.Project,
-		k.Query, k.Ticket, k.PostsPage, k.PostsPerPage, k.Newest, k.AttachmentsPage, k.FullText, k.Post})
+		k.Query, k.Ticket, k.PostsPage, k.PostsPerPage, k.Newest, k.AttachmentsPage, k.FullText, k.Post, k.PostsBefore, k.PostsAfter})
 	return string(out)
 }
 

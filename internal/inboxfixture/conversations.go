@@ -77,6 +77,9 @@ func conversationRows(recorded []map[string]any) []map[string]any {
 // the organisation, as the core does; a page past the end is the last one.
 func (f *Fixture) restConversations(w http.ResponseWriter, r *http.Request, req Request) {
 	q := r.URL.Query()
+	f.mu.Lock()
+	conversations := slices.Clone(f.conversations)
+	f.mu.Unlock()
 	page, perPage := 1, 25
 	for name, v := range map[string]*int{"page": &page, "per_page": &perPage} {
 		if raw := q.Get(name); raw != "" {
@@ -97,7 +100,7 @@ func (f *Fixture) restConversations(w http.ResponseWriter, r *http.Request, req 
 			continue
 		}
 		n := 0
-		for _, row := range f.conversations {
+		for _, row := range conversations {
 			if row["organisation"].(map[string]any)["id"] == org["id"] {
 				rows = append(rows, row)
 				if fmt.Sprint(row["unread"]) != "0" {

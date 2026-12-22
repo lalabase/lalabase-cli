@@ -436,9 +436,18 @@ func (m Model) movePage(delta int) (Model, tea.Cmd) {
 			a.projects.moveSelection(rows)
 		}
 	case view.Object:
+		if d := m.shownConversation(); d != nil && delta < 0 && m.objectTop(g) == 0 {
+			return m, a.readOlder(d)
+		}
 		m.scrollObject(g, delta*max(1, view.Capacity(m.objectColumn(), g)))
 	}
 	return m, nil
+}
+
+// objectTop is the first line of its text the object pane shows.
+func (m Model) objectTop(g view.Geometry) int {
+	c := m.objectColumn()
+	return max(0, min(c.Offset, view.Extent(c, g, view.Object, m.widthMethod)-max(1, view.Capacity(c, g))))
 }
 
 // wheelLines is how far one turn of the mouse wheel scrolls the object
@@ -505,6 +514,7 @@ func (m Model) scrollObject(g view.Geometry, lines int) {
 		d := a.conversation
 		d.offset = max(0, min(top, min(top, c.Offset)+lines))
 		d.atEnd = d.offset == top
+		d.below = d.below && !d.atEnd
 	case a.messages != nil:
 		a.messages.offset = max(0, min(top, a.messages.offset+lines))
 	}
