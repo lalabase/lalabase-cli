@@ -50,7 +50,8 @@ func (g *Gateway) Conversations(ctx context.Context, t Ticket) tea.Cmd {
 
 // CheckConversationsTicket: the conversations of one organisation or of
 // all, a page above zero of ConversationPageSize rows, no other option, in
-// their own area.
+// their own area; those of all also in the chooser's (Organisations), whose
+// counts they carry.
 func CheckConversationsTicket(t Ticket) error {
 	k := t.Key
 	switch {
@@ -65,7 +66,7 @@ func CheckConversationsTicket(t Ticket) error {
 	case k.Project != "" || k.Status != "" || k.Query != "" || k.Ticket != "" ||
 		k.PostsPage != 0 || k.PostsPerPage != 0 || k.Newest || k.AttachmentsPage != 0 || k.FullText || k.Post != "":
 		return errors.New("conversations: an option the read does not have")
-	case t.Area != Conversations:
+	case t.Area != Conversations && (t.Area != Organisations || !k.Global):
 		return errors.New("conversations: another area")
 	}
 	return nil

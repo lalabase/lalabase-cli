@@ -212,8 +212,13 @@ type app struct {
 	// selected row.
 	meeting *meetingDetail
 	// messages is the open list of conversations (N1), never beside an open
-	// inbox or projects.
-	messages *messagesView
+	// inbox or projects; rememberedMessages the page and row per
+	// organisation ("" for all); messageCounts how many conversations hold
+	// something unread, per organisation and for all, known once a list
+	// named it.
+	messages           *messagesView
+	rememberedMessages map[string]position
+	messageCounts      map[string]count
 	// previewToken names the timer of the row the cursor rests on: only the
 	// wake-up with the current token reads a preview.
 	previewToken uint64
@@ -279,7 +284,7 @@ func (a *app) reset() {
 	a.projects, a.tickets, a.detail, a.meetings, a.meeting = nil, nil, nil, nil, nil
 	a.rememberedProject, a.rememberedTickets, a.previewToken = map[string]string{}, map[string]ticketPosition{}, 0
 	a.rememberedMeetings = map[string]meetingPosition{}
-	a.messages = nil
+	a.messages, a.rememberedMessages, a.messageCounts = nil, map[string]position{}, map[string]count{}
 	a.titles = map[string]*title{}
 	a.marks, a.origin = map[string]*markOp{}, nil
 	a.bookings, a.bookNotices, a.groupNotice = map[string]*ticketOp{}, nil, bookNotice{}

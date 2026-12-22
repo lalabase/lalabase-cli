@@ -181,14 +181,19 @@ func TestMeReadsTheCapabilitiesWhenTheServerHasThem(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Whether it reaches an organisation with every project (N1).
+	if len(me.ScopedOrganisations) != 1 || me.ScopedOrganisations[0].Name != "Nordlicht GmbH" || me.ScopedOrganisations[0].AllProjects == nil || !*me.ScopedOrganisations[0].AllProjects {
+		t.Fatalf("reach %+v", me.ScopedOrganisations)
+	}
 	older := withoutFields(t, file.Contract.REST["GET /api/v1/me"]["ok"].Response.Body, "api_version", "capabilities")
+	older = withFields(t, older, map[string]any{"scoped_organisations": []any{map[string]any{"id": "o-1", "name": "Nordlicht GmbH"}}})
 	me, ans = serveBody(t, http.StatusOK, older).Me(context.Background())
-	if !ans.OK() || me.APIVersion != "" || me.Capabilities != nil || me.Token.ID == "" {
+	if !ans.OK() || me.APIVersion != "" || me.Capabilities != nil || me.Token.ID == "" || me.ScopedOrganisations[0].AllProjects != nil {
 		t.Fatalf("an older server: %v %q %+v", ans.Class, ans.Message, me)
 	}
 }
 
-// Present, the two fields follow the rules of a required field: a null or
+// Present, the newer fields follow the rules of a required field: a null or
 // a list of the wrong shape is a protocol error, never an empty list read
 // as "no capabilities".
 func TestNewerFieldsThatArePresentAreChecked(t *testing.T) {
@@ -204,6 +209,7 @@ func TestNewerFieldsThatArePresentAreChecked(t *testing.T) {
 		{"capabilities": []any{1}},
 		{"api_version": nil},
 		{"api_version": 1},
+		{"scoped_organisations": []any{map[string]any{"id": "o-1", "name": "Nordlicht GmbH", "all_projects": nil}}},
 	} {
 		body := withFields(t, recorded, edit)
 		if _, ans := serveBody(t, http.StatusOK, body).Me(context.Background()); ans.Class != transport.Protocol {

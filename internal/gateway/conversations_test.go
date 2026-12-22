@@ -176,6 +176,13 @@ func TestAConversationsTicketOutsideItsShapeSendsNothing(t *testing.T) {
 	if err := CheckReadTicket(scope.Begin(Conversations, good, queue.User)); err != nil {
 		t.Fatal(err)
 	}
+	// The counts of the chooser, in its own area, come from a list of all.
+	if err := CheckReadTicket(scope.Begin(Organisations, conversationsKey(ns, "", 1), queue.User)); err != nil {
+		t.Fatal(err)
+	}
+	if err := CheckReadTicket(scope.Begin(Organisations, good, queue.User)); err == nil {
+		t.Fatal("the chooser's area read one organisation")
+	}
 	// Called on its own, the read refuses a ticket of another operation.
 	other := good
 	other.Operation = api.MeetingsRESTSpec.Name

@@ -1277,7 +1277,14 @@ var MeSpec = Spec{
 	Required: []string{"data.user.id", "data.user.display_name", "data.token.id", "data.token.prefix",
 		"data.scoped_organisations[].id", "data.scoped_organisations[].name"},
 	// Since the core's R0: the REST API's version and what it offers.
-	Newer: []string{"data.api_version", "data.capabilities[]"},
+	Newer: []string{"data.api_version", "data.capabilities[]", "data.scoped_organisations[].all_projects"},
+}
+
+// Reach is an organisation the token reaches: with every project, or with
+// some alone (AllProjects false). Nil: the server does not say.
+type Reach struct {
+	Ref
+	AllProjects *bool `json:"all_projects"`
 }
 
 // Me is who the token belongs to. Token.ReadOnly is nil on a server before
@@ -1295,7 +1302,7 @@ type Me struct {
 		Prefix   string `json:"prefix"`
 		ReadOnly *bool  `json:"read_only"`
 	} `json:"token"`
-	ScopedOrganisations []Ref `json:"scoped_organisations"`
+	ScopedOrganisations []Reach `json:"scoped_organisations"`
 	// APIVersion and Capabilities are empty and nil on a server before
 	// R0, which does not say: the features then take the MCP way
 	// (internal/features).

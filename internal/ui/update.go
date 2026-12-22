@@ -305,6 +305,8 @@ func (m Model) sessionKey(kind Action) (Model, tea.Cmd) {
 			return m.turnTicketPage(delta)
 		case a.meetings != nil:
 			return m.turnMeetingPage(delta)
+		case a.messages != nil:
+			return m.turnMessagesPage(delta)
 		}
 		return m.turnPage(delta)
 	case Refresh:

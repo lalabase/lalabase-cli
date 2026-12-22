@@ -431,6 +431,8 @@ const (
 	OpenMessagesHelp
 	MessagesHelp
 	NoConversations
+	NoneOnConversationPage
+	NoConversationsReach
 	UntitledConversation
 	OwnMessage
 	OneFile
@@ -657,7 +659,8 @@ var english = map[ID]string{
 	FindPageFailed: "page %d did not load", FindPagesFailed: "%d pages did not load",
 	FindSearched: "%d of %d comments searched",
 	Messages:     "Messages", Conversation: "Conversation", OpenMessagesHelp: "open messages", MessagesHelp: "messages",
-	NoConversations:      "No conversations.",
+	NoConversations: "No conversations.", NoneOnConversationPage: "No conversations on this page.",
+	NoConversationsReach: "No conversations. Where the token reaches only some projects, it reads none.",
 	UntitledConversation: "Untitled conversation", OwnMessage: "You", OneFile: "1 file", FileCount: "%d files",
 	LabelPeople: "People", LabelUnreadMessages: "Unread messages", LabelLastActivity: "Last activity",
 }
