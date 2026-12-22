@@ -44,7 +44,7 @@ func textOr(raw string, fallback uitext.ID) string {
 func labelLine(id uitext.ID, value string) string { return uitext.Inline(id).String() + ": " + value }
 
 // entry is one selectable row of the chooser: a section of all
-// organisations (the inbox alone) or of one.
+// organisations (the inbox or the messages) or of one.
 type entry struct {
 	org     string
 	section section

@@ -53,7 +53,7 @@ but the daily work on tickets.
 | Boards, time reports, exports | yes | no |
 | Meetings of a project: list and search | yes | yes |
 | Reading a meeting's summary, notes and transcript | yes | yes |
-| Your messages: the list of conversations with what is unread | yes | yes |
+| Your messages: the list of conversations with what is unread | yes | yes, the newest 25 |
 | Reading a conversation, answering, starting one | yes | not yet |
 | Docs, the AI assistant | yes | no |
 | Clients, roles, settings, administration | yes | no |

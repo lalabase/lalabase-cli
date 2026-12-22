@@ -103,13 +103,14 @@ func TestAConversationPageThatAnswersAnotherQuestionIsRefused(t *testing.T) {
 		edit func(b map[string]any)
 		ok   bool
 	}{
-		"as asked":               {1, func(map[string]any) {}, true},
-		"past the end, the last": {3, func(map[string]any) {}, true},
-		"past the end, not last": {4, func(b map[string]any) { meta(b)["total"] = 60 }, false},
-		"another page":           {1, func(b map[string]any) { meta(b)["page"], meta(b)["total"] = 2, 60 }, false},
-		"an earlier page":        {2, func(b map[string]any) { meta(b)["total"] = 60 }, false},
-		"another size":           {1, func(b map[string]any) { meta(b)["per_page"] = 26 }, false},
-		"a short total":          {1, func(b map[string]any) { meta(b)["total"] = 1 }, false},
+		"as asked":                        {1, func(map[string]any) {}, true},
+		"past the end, the last":          {3, func(map[string]any) {}, true},
+		"past the end, not last":          {4, func(b map[string]any) { meta(b)["total"] = 60 }, false},
+		"another page":                    {1, func(b map[string]any) { meta(b)["page"], meta(b)["total"] = 2, 60 }, false},
+		"the last page, not past the end": {1, func(b map[string]any) { meta(b)["page"], meta(b)["total"] = 2, 26 }, false},
+		"an earlier page":                 {2, func(b map[string]any) { meta(b)["total"] = 60 }, false},
+		"another size":                    {1, func(b map[string]any) { meta(b)["per_page"] = 26 }, false},
+		"a short total":                   {1, func(b map[string]any) { meta(b)["total"] = 1 }, false},
 		"another's row": {1, func(b map[string]any) {
 			b["data"].([]any)[1].(map[string]any)["organisation"].(map[string]any)["id"] = "other"
 		}, false},

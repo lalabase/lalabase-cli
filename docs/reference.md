@@ -200,14 +200,16 @@ navigation again.
 * **Messages (N1).** On a server whose `/me` lists `conversations.list`
   (REST API 1.18.0) a Messages entry stands under the inbox of all
   organisations and of each one; without it there is none. `Enter` shows
-  your conversations over REST, the one with the newest message first, 25
+  your conversations over REST, the one with the newest entry first, 25
   of them: the title, or for one without a title the names of the other
   people in it, with the number of its unread messages at the end; below,
-  the time of the last message in your zone, who wrote it ("You" for your
-  own, "Unknown user" for an account that is gone) and its first line, or
-  how many files it has when it has no words. `R` reads the list again,
+  the time of the last entry in your zone, then who wrote the last message
+  ("You" for your own, "Unknown user" for an account that is gone) and its
+  first line, or how many files it has when it has no words. The last entry
+  is the message, or that somebody joined or left after it: the server names
+  no time of the message itself. `R` reads the list again,
   `Esc` goes back. The object pane shows the selected row's facts (title,
-  people, organisation, unread messages, time and text of the last message,
+  people, organisation, unread messages, last activity, the last message,
   which the server cuts at 120 characters) from the row alone; reading a
   conversation, answering and starting one stay in the web app for now, and
   looking at the list marks nothing as read. Archived conversations stand in

@@ -156,6 +156,9 @@ func (m Model) receiveMessages(r gateway.ConversationsResult) (Model, tea.Cmd) {
 		v.rows = r.Page.Data
 		v.fresh(a.now())
 		v.reselect()
+		if len(v.rows) == 0 && m.focus == view.Object {
+			m.focus = view.List
+		}
 	case cache.Remove:
 		v.rows, v.selected = nil, ""
 		v.removed()
@@ -171,8 +174,10 @@ func (m Model) receiveMessages(r gateway.ConversationsResult) (Model, tea.Cmd) {
 // --- the view ----------------------------------------------------------------
 
 // messagesColumn is the list of conversations: the title, or the people's
-// names, and how many messages are unread; below, the time and the first line
-// of the last message. Every text is foreign and cleaned here (present).
+// names, and how many messages are unread; below, the time of the last entry
+// and the first line of the last message. The entry may be a later one than the
+// message: somebody joined or left. The list is ordered by that time, and
+// names none of the message. Every text is foreign and cleaned here (present).
 func (m Model) messagesColumn() present.Column {
 	a := m.app
 	v := a.messages
@@ -217,7 +222,7 @@ func (m Model) conversationColumn() present.Column {
 		labelLine(uitext.LabelPeople, a.peopleOf(r)),
 		labelLine(uitext.LabelOrganisation, textOr(r.Organisation.Name, uitext.UnnamedOrganisation)),
 		labelLine(uitext.LabelUnreadMessages, uitext.Fill(uitext.CountValue, r.Unread).String()),
-		labelLine(uitext.LabelLastMessage, a.when(r.LastPostAt)),
+		labelLine(uitext.LabelLastActivity, a.when(r.LastPostAt)),
 	}
 	if l := r.LastMessage; l != nil {
 		var words string
@@ -292,7 +297,7 @@ func writerOf(l *api.LastMessage) string {
 func firstWords(l *api.LastMessage) string {
 	if l.Text != nil {
 		for line := range strings.Lines(*l.Text) {
-			if text := present.NewInline(line).String(); strings.TrimSpace(text) != "" {
+			if text := strings.TrimSpace(present.NewInline(line).String()); text != "" {
 				return text
 			}
 		}

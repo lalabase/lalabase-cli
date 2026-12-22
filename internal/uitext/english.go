@@ -437,7 +437,7 @@ const (
 	FileCount
 	LabelPeople
 	LabelUnreadMessages
-	LabelLastMessage
+	LabelLastActivity
 	count
 )
 
@@ -659,5 +659,5 @@ var english = map[ID]string{
 	Messages:     "Messages", Conversation: "Conversation", OpenMessagesHelp: "open messages", MessagesHelp: "messages",
 	NoConversations:      "No conversations.",
 	UntitledConversation: "Untitled conversation", OwnMessage: "You", OneFile: "1 file", FileCount: "%d files",
-	LabelPeople: "People", LabelUnreadMessages: "Unread messages", LabelLastMessage: "Last message",
+	LabelPeople: "People", LabelUnreadMessages: "Unread messages", LabelLastActivity: "Last activity",
 }

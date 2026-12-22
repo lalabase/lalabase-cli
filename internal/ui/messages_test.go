@@ -101,9 +101,9 @@ func TestThePaneShowsTheFactsOfTheSelectedConversation(t *testing.T) {
 	h.openMessages(orgA)
 	for id, want := range map[string]string{
 		talkOffer: "Title: Angebot Relaunch\nPeople: Ben Berger, Anna Albers (you)\nOrganisation: Nordlicht GmbH\n" +
-			"Unread messages: 2\nLast message: 2 Jan 09:03\n\nBen Berger: Passt dir Donnerstag für die Durchsicht?",
+			"Unread messages: 2\nLast activity: 2 Jan 09:03\n\nBen Berger: Passt dir Donnerstag für die Durchsicht?",
 		talkUntitled: "Title: Untitled conversation\nPeople: Anna Albers (you), Ben Berger\nOrganisation: Nordlicht GmbH\n" +
-			"Unread messages: 0\nLast message: 31 Dec 2025 09:00\n\nYou: Wann passt dir der Termin?",
+			"Unread messages: 0\nLast activity: 31 Dec 2025 09:00\n\nYou: Wann passt dir der Termin?",
 	} {
 		h.m.app.messages.selected = id
 		if c := h.m.objectColumn(); c.Title.String() != "Conversation" || c.Text.String() != want {
@@ -169,7 +169,24 @@ func TestTheMessagesShareTheListPaneWithTheOtherSections(t *testing.T) {
 	t.Parallel()
 
 	h := newMessagesHarness(t)
-	h.openMessages(orgA)
+	// The inbox is left as it always is: its page and row are remembered. R in the
+	// chooser stays the directory's.
+	h.start()
+	h.drive(h.choose(orgA))
+	h.drive(h.press("]"))
+	h.press("down")
+	row := h.m.app.active.selected
+	h.drive(h.chooseMessages(orgA))
+	h.m.focus = view.Navigation
+	h.drive(h.press("R"))
+	if len(h.f.conversationReads()) != 1 {
+		t.Fatal("R in the chooser read the messages")
+	}
+	h.drive(h.choose(orgA))
+	if v := h.m.app.active; v == nil || v.page != 2 || v.selected != row {
+		t.Fatalf("the inbox forgot its place: %+v", v)
+	}
+	h.drive(h.chooseMessages(orgA))
 	if !h.offers(Refresh) || h.offers(NextPage) || h.offers(OpenList) || h.offers(Search) {
 		t.Fatalf("the list offers %q", h.actionsOf())
 	}
@@ -225,6 +242,90 @@ func TestTheMessagesShareTheListPaneWithTheOtherSections(t *testing.T) {
 	}
 }
 
+// The line under the title says what the list is: loading, refreshing,
+// possibly stale, or why it is not there; a list taken away or empty leaves
+// no conversation behind and the focus on itself.
+func TestTheListOfConversationsSaysWhatItIs(t *testing.T) {
+	t.Parallel()
+
+	h := newMessagesHarness(t)
+	h.start()
+	notice := func() string { return h.m.listColumn().Notice.String() }
+	all := h.f.conversations
+	h.f.setConversations(func(api.ConversationQuery) transport.Answer { return failing(transport.Temporary, 503) })
+	open := h.chooseMessages(orgA)
+	if notice() != "Loading…" {
+		t.Fatalf("while loading: %q", notice())
+	}
+	h.drive(open)
+	if notice() != "Could not reach the server. R retry." {
+		t.Fatalf("out of reach: %q", notice())
+	}
+	h.f.setConversations(all)
+	h.drive(h.press("R"))
+	if notice() != "" || len(h.m.app.messages.rows) != 25 {
+		t.Fatalf("after R: %q", notice())
+	}
+	h.f.setConversations(func(api.ConversationQuery) transport.Answer { return failing(transport.Temporary, 503) })
+	again := h.press("R")
+	if notice() != "Refreshing…" {
+		t.Fatalf("while refreshing: %q", notice())
+	}
+	h.drive(again)
+	if notice() != "Possibly stale" || len(h.m.app.messages.rows) != 25 {
+		t.Fatalf("stale: %q", notice())
+	}
+	h.f.setConversations(func(api.ConversationQuery) transport.Answer {
+		return transport.Answer{Class: transport.Refused, Status: 400, Message: "no \x1b[31mpage", Sent: true}
+	})
+	h.drive(h.press("R"))
+	if got := notice(); !strings.Contains(got, "page") || strings.Contains(got, "\x1b") || len(h.m.app.messages.rows) != 25 {
+		t.Fatalf("refused: %q", got)
+	}
+	for name, served := range map[string]map[string][]api.ConversationRow{
+		"Not found or no longer accessible.": {},
+		"No conversations.":                  {orgA: {}},
+	} {
+		h.f.setConversations(all)
+		h.m.focus = view.List
+		h.drive(h.press("R"))
+		h.press("right")
+		if h.m.focus != view.Object || len(h.m.app.messages.rows) != 25 {
+			t.Fatalf("focus %d", h.m.focus)
+		}
+		h.serveConversations(served)
+		h.drive(h.press("R"))
+		if c := h.m.listColumn(); c.Notice.String() != name || len(c.Rows) != 0 || h.m.objectColumn().Text.String() != "No item opened" || h.m.focus != view.List {
+			t.Fatalf("notice %q, %d rows, focus %d", c.Notice.String(), len(c.Rows), h.m.focus)
+		}
+	}
+}
+
+// What the server leaves out has words of its own: no last message, one of a
+// single file, one of blank lines, a person without a name.
+func TestAConversationWithoutWordsOrNames(t *testing.T) {
+	t.Parallel()
+
+	h := newMessagesHarness(t)
+	rows, blank, late := conversationRows(t, orgA)[:4], " \n\u200b\n", "\n \nlate word\nmore"
+	anna := rows[2].People[0]
+	for i, l := range []*api.LastMessage{nil, {FilesCount: 1}, {Text: &blank}, {Text: &late}} {
+		rows[i].Title, rows[i].LastMessage = nil, l
+		rows[i].People = []api.Ref{{ID: idOf(66)}, anna}
+	}
+	h.serveConversations(map[string][]api.ConversationRow{orgA: rows})
+	h.openMessages(orgA)
+	c := h.m.listColumn()
+	for i, want := range []string{"2 Jan 09:03", "1 Jan 09:02 · Unknown user: 1 file", "31 Dec 2025 09:00 · Unknown user: No message", "30 Dec 2025 09:02 · Unknown user: late word"} {
+		if got := c.Rows[i]; got.Primary.String() != "Unknown user" || got.Secondary.String() != want {
+			t.Errorf("row %d: %q | %q, want %q", i, got.Primary.String(), got.Secondary.String(), want)
+		}
+	}
+	if pane := h.m.objectColumn().Text.String(); !strings.HasSuffix(pane, "Last activity: 2 Jan 09:03") || !strings.Contains(pane, "People: Unknown user, Anna Albers (you)") {
+		t.Errorf("the pane:\n%s", pane)
+	}
+}
+
 // One read of the list is out at a time: R and opening the same list again
 // add none, and another list in its place takes it back.
 func TestAListOfConversationsIsReadOnceAndTakenBack(t *testing.T) {
@@ -274,7 +375,16 @@ func TestTheKeysOfTheMessagesReachTheirPane(t *testing.T) {
 	if got := h.m.objectColumn().Offset; got != 1 {
 		t.Fatalf("the facts stand at line %d", got)
 	}
+	// The facts of another conversation start at their first line.
+	h.serveConversations(map[string][]api.ConversationRow{orgB: conversationRows(t, orgB)[1:]})
+	h.drive(h.press("R"))
+	if got := h.m.objectColumn(); got.Offset != 0 || h.m.app.messages.selected != talkFiles {
+		t.Fatalf("scrolled to line %d of %s", got.Offset, h.m.app.messages.selected)
+	}
+	h.serveConversations(map[string][]api.ConversationRow{orgB: conversationRows(t, orgB)})
+	h.drive(h.press("R"))
 	h.press("left")
+	h.press("up")
 	h.press("pgdown")
 	if got := h.m.app.messages.selected; got != talkFiles || h.m.objectColumn().Offset != 0 {
 		t.Fatalf("PgDn chose %s", got)
