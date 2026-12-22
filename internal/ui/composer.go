@@ -2,6 +2,7 @@ package ui
 
 import (
 	"time"
+	"unicode/utf8"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/gboyke/lalabase-cli/internal/api"
@@ -44,6 +45,9 @@ type composer struct {
 }
 
 const (
+	// messageLimit is what a message takes, in runes (owner, 2026-12-22): it is a
+	// message, not a document. The server has no limit of its own.
+	messageLimit = 1000
 	// composerFrom is the height of a terminal that has room for the field
 	// beside the conversation; a lower one shows the conversation alone, with
 	// the keys it has elsewhere.
@@ -59,7 +63,7 @@ const (
 	samePress = 700 * time.Millisecond
 )
 
-func newComposer() *composer { return &composer{entry: textentry.New(commentLimit, true)} }
+func newComposer() *composer { return &composer{entry: textentry.New(messageLimit, true)} }
 
 // composerOf is the field of a conversation, made when there is none yet.
 func (a *app) composerOf(id string) *composer {
@@ -210,12 +214,8 @@ func (m Model) write(text string) {
 	c := m.app.composerOf(d.id)
 	d.file, m.app.entered = talkFile{}, time.Time{}
 	c.cut = present.Inline{}
-	c.insert(text)
-}
-
-func (c *composer) insert(text string) {
 	if c.entry.Insert(text) {
-		c.cut = uitext.Fill(uitext.DialogCut, uitext.Inline(uitext.CommentText).String(), commentLimit)
+		c.cut = uitext.Fill(uitext.DialogCut, uitext.Inline(uitext.CommentText).String(), messageLimit)
 	}
 }
 
@@ -242,6 +242,11 @@ func (m Model) sendReply(d *conversationDetail, c *composer) tea.Cmd {
 		c.refusal = a.noReply(d)
 		return nil
 	}
+	// Only a text that came back before another one is longer (giveBack).
+	if n := utf8.RuneCountInString(text); n > messageLimit {
+		c.refusal = uitext.Fill(uitext.ReplyTooLong, n, messageLimit)
+		return nil
+	}
 	c.sent, c.refusal, c.entry = c.entry.Value(), present.Inline{}, newComposer().entry
 	seen, _ := a.newestSeen(d)
 	target := DialogTarget{Ticket: d.id, Organisation: d.head.key.Organisation, Title: a.conversationName(d.head.record.ConversationHead)}
@@ -256,11 +261,11 @@ func (m Model) giveBack(op *ticketOp, why present.Inline) bool {
 	c := a.composerOf(op.ticket)
 	c.refusal = why
 	if text := c.sent; text != "" {
-		if since := c.entry.Value(); since != "" {
-			text += "\n" + since
+		if c.entry.Value() != "" {
+			text += "\n"
 		}
-		c.sent, c.entry = "", newComposer().entry
-		c.insert(text)
+		c.sent = ""
+		c.entry.PutBack(text)
 		a.entered = a.now()
 	}
 	d := m.composed()

@@ -4,10 +4,10 @@
 // atotto/clipboard, which starts a child process (the C2 design).
 //
 // Threat model: what a person pastes is text from anywhere. Everything that
-// enters the buffer passes clean.Draft, typed or pasted, so the buffer never
+// enters the buffer passes clean.Draft, typed, pasted or put back, so the buffer never
 // holds what the screen would not show, and what is shown is what is sent.
 // A paste of any size costs its length once and takes no more than the
-// limit. The caret stands between two graphemes, never inside one: it steps
+// limit; only what was in an entry before may exceed it (PutBack). The caret stands between two graphemes, never inside one: it steps
 // and deletes what a person sees as one character, and an edit that joins two
 // graphemes around it moves it to the end of the new one. A mark with nothing
 // to stand on does not stay: the screen would not show it.
@@ -84,6 +84,17 @@ func (e *Entry) Insert(text string) (cut bool) {
 	e.caret += len(add)
 	e.edited()
 	return cut
+}
+
+// PutBack puts a text that an entry held once before what is there, through
+// clean.Draft, and leaves the caret where the person is writing. It cuts
+// nothing: what a person wrote goes back whole. While the text is over the limit
+// Insert takes nothing.
+func (e *Entry) PutBack(text string) {
+	back := []rune(clean.Draft(text, e.multiline))
+	e.text = slices.Concat(back, e.text)
+	e.caret += len(back)
+	e.edited()
 }
 
 // fitted is what of text goes into room runes, read grapheme by grapheme up

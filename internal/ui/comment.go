@@ -24,7 +24,7 @@ import (
 // The draft is what esc leaves, in memory alone, per ticket; a confirmed comment
 // takes it.
 
-// commentLimit is the field's limit, in runes (C2's decision), a reply's too.
+// commentLimit is the field's limit, in runes (C2's decision).
 const commentLimit = 10000
 
 // commentAllowed: the token may write and the server takes plain text, on

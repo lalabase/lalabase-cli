@@ -336,6 +336,31 @@ func TestAPasteIntoTheMiddleKeepsWhatFollows(t *testing.T) {
 	assertEntry(t, e, "awxyb", 4)
 }
 
+// What was in an entry once is put back before what is there, whatever the
+// limit, and the caret stays where the person is writing.
+func TestPutBackCutsNothing(t *testing.T) {
+	e := New(5, true)
+	e.Insert("defgh")
+	e.Left()
+	e.PutBack("abc\n")
+	assertEntry(t, e, "abc\ndefgh", 8)
+	if !e.Insert("x") || e.Value() != "abc\ndefgh" {
+		t.Errorf("over its limit it took more: %q", e.Value())
+	}
+	for range 5 {
+		e.Backspace()
+	}
+	assertEntry(t, e, "abch", 3)
+	if e.Insert("x") || e.Value() != "abcxh" {
+		t.Errorf("under it again: %q", e.Value())
+	}
+	e = New(5, false)
+	e.PutBack("a\nb\x1b")
+	if strings.ContainsAny(e.Value(), "\n\x1b") {
+		t.Errorf("not through the filter: %q", e.Value())
+	}
+}
+
 func TestAPrefilledValueIsAnEntryLikeAnyOther(t *testing.T) {
 	e := New(100, false)
 	e.Insert("Login\x1b[2J bricht ab")

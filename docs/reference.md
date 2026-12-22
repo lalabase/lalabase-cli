@@ -322,7 +322,7 @@ navigation again.
       page. `Tab` goes to the files (below) and, after the last one, back to the
       field; while a file is marked the field has no caret, and any letter goes
       back to it. The agents (`A`) are one `Esc` away.
-    * It takes plain text of up to 10,000 characters and grows with it, up to
+    * It takes plain text of up to 1,000 characters and grows with it, up to
       6 lines, fewer in a low terminal. Below 12 rows there is no room for it,
       and the conversation has the keys it has under a read-only token.
     * Each conversation keeps its own text, in memory alone, until the session
@@ -344,10 +344,12 @@ navigation again.
       keeps its place. The list and the counts of messages are read again,
       the notifications when the server moved your read position, or may have while you
       were in another conversation.
-    * **Refused or not sent:** the text is back in the field, before what you
-      wrote since, and the field says why, in the server's words where it gave
-      some; the status line does where the field is out of sight. After a refusal
-      the client reads again what the conversation is.
+    * **Refused or not sent:** the text is back in the field, whole, before what
+      you wrote since, and the field says why, in the server's words where it gave
+      some; the status line does where the field is out of sight. The two
+      together may be longer than a message: then the field takes nothing more
+      and sends once it is short enough. After a refusal the client reads again
+      what the conversation is.
     * **When nobody knows,** nothing is sent again. The text is back in the
       field, what came after the newest entry in the pane is read, and you see
       whether your message is there. `Enter` sends again once that read has

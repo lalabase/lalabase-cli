@@ -1,10 +1,10 @@
 package ui
 
 import (
-	"fmt"
 	"slices"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/gboyke/lalabase-cli/internal/present"
@@ -140,8 +140,7 @@ func TestTheKeysThatSendAndBreakTheLine(t *testing.T) {
 	}
 }
 
-// A paste is text with its lines, and sends nothing. What does not fit is cut,
-// and the field says so until the next key.
+// A paste is text with its lines, and sends nothing.
 func TestAPasteIntoTheField(t *testing.T) {
 	t.Parallel()
 
@@ -150,14 +149,54 @@ func TestAPasteIntoTheField(t *testing.T) {
 		t.Fatalf("%d commands, the field %q", len(cmds), h.written())
 	}
 	assertViewSafe(t, h.m.View().Content)
-	h = newField(t, 3)
-	h.feed(tea.PasteMsg{Content: strings.Repeat("a", commentLimit+1)})
-	if len(h.written()) != commentLimit || !strings.Contains(h.fieldLine(), fmt.Sprint(commentLimit)) {
-		t.Fatalf("%d characters, line %q", len(h.written()), h.fieldLine())
+}
+
+// A message takes 1000 characters, typed or pasted, and goes out whole. What
+// comes back from one that was not sent is never cut, however much was written
+// since: the field holds both, takes nothing more, and sends once it is short
+// enough again.
+func TestAMessageTakesAThousandCharacters(t *testing.T) {
+	t.Parallel()
+
+	h := newField(t, 3)
+	h.feed(tea.PasteMsg{Content: strings.Repeat("\u00e4", 999)})
+	h.typeText("b")
+	if utf8.RuneCountInString(h.written()) != 1000 || h.fieldLine() != "" {
+		t.Fatalf("%d characters, line %q", utf8.RuneCountInString(h.written()), h.fieldLine())
 	}
+	for name, more := range map[string]func(){"typed": func() { h.typeText("c") }, "pasted": func() { h.feed(tea.PasteMsg{Content: "cc"}) }} {
+		if more(); utf8.RuneCountInString(h.written()) != 1000 || h.fieldLine() != "Text cut at 1000 characters" {
+			t.Fatalf("%s: %d characters, line %q", name, utf8.RuneCountInString(h.written()), h.fieldLine())
+		}
+		if h.press("left"); h.fieldLine() != "" {
+			t.Fatalf("%s: after a key: line %q", name, h.fieldLine())
+		}
+		h.press("end")
+	}
+	h.f.answerReplies(func() transport.Answer { return transport.Answer{Class: transport.NoAccess, Status: 403, Sent: true} }, false)
+	first := h.written()
+	out := h.press("enter")
+	h.typeText("since")
 	h.press("left")
-	if h.fieldLine() != "" {
-		t.Errorf("after a key: line %q", h.fieldLine())
+	h.drive(out)
+	if h.written() != first+"\nsince" || !strings.Contains(strings.Join(h.foot(), "\n"), "sinc"+caret()+"e") {
+		t.Fatalf("%d characters came back: %q", utf8.RuneCountInString(h.written()), h.foot())
+	}
+	h.typeText("x")
+	if h.written() != first+"\nsince" {
+		t.Fatal("it took more")
+	}
+	h.f.answerReplies(nil, false)
+	if h.again() != nil || h.fieldLine() != "Not sent; 1006 characters, at most 1000" || h.written() != first+"\nsince" {
+		t.Fatalf("too long: line %q", h.fieldLine())
+	}
+	h.press("end")
+	for range 6 {
+		h.press("backspace")
+	}
+	h.drive(h.press("enter"))
+	if calls := h.f.replies(); len(calls) != 2 || calls[0].body != first || calls[1].body != first || h.written() != "" {
+		t.Errorf("sent %d times, the field has %d characters", len(calls), utf8.RuneCountInString(h.written()))
 	}
 }
 
