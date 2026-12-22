@@ -679,7 +679,7 @@ func TestWhatIsNewsToThePane(t *testing.T) {
 		want bool
 	}{
 		{at, at, false}, {"2026-01-02T10:03:00+01:00", at, false}, {"2026-01-02T09:02:59Z", at, false}, {"2026-01-02T09:03:01Z", at, true},
-		{at, "", true}, {"", "", false}, {"", at, false}, {"soon", "soon", false}, {"soon", at, false}, {at, "soon", true}, {"b", "a", true}, {"a", "b", false},
+		{at, "", true}, {"", "", false}, {"", at, false}, {"soon", "soon", false}, {"soon", at, false}, {at, "soon", true}, {"b", "a", true}, {"a", "b", false}, {"soon", "", true}, {"", "soon", false},
 	} {
 		if got := later(c.a, c.b); got != c.want {
 			t.Errorf("%q after %q: %v", c.a, c.b, got)
