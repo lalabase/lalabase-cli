@@ -305,6 +305,9 @@ func (m Model) chooserColumn() present.Column {
 			}
 			row.Active = a.messages != nil && a.messages.org == e.org
 		default:
+			if e.section == sectionMeetings && a.withoutMeetings(e.org) {
+				countRow(&row, count{known: true})
+			}
 			row.Active = a.projects != nil && a.projects.org == e.org && a.projects.section == e.section
 		}
 		c.Rows = append(c.Rows, row)

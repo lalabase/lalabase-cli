@@ -116,10 +116,10 @@ func meCapabilities(t *testing.T, path string) []string {
 var ticketView = []string{"tickets", "tickets_search", "ticket", "ticket_posts_paged", "ticket_full_text"}
 
 // ownWay are the other features that name capabilities, each with a test of
-// its own: the booking (K6), the comment (K3a), the meetings and the meeting
-// (K7a, K7b), the conversations, the conversation, its read mark and a reply
+// its own: the booking (K6), the comment (K3a), the meetings, the meeting and
+// how many an organisation has (K7a, K7b, K7e), the conversations, the conversation, its read mark and a reply
 // (N1 to N4).
-var ownWay = []string{bookFeature, commentFeature, meetingsFeature, meetingFeature, conversationsFeature, conversationFeature, conversationReadFeature, conversationReplyFeature}
+var ownWay = []string{bookFeature, commentFeature, meetingsFeature, meetingFeature, organisationMeetingsFeature, conversationsFeature, conversationFeature, conversationReadFeature, conversationReplyFeature}
 
 // K1: a server that lists the capabilities of the core's R1 gets the
 // ticket view over REST, feature by feature; one before R1 (its /me of
@@ -425,5 +425,23 @@ func TestACommentTakesRESTOrTheToolWithItsFormat(t *testing.T) {
 		if report.Enabled[commentFeature] != tc.on || report.Via[commentFeature] != tc.via {
 			t.Errorf("%s: on %v via %v (missing %v)", tc.name, report.Enabled[commentFeature], report.Via[commentFeature], report.Missing[commentFeature])
 		}
+	}
+}
+
+// organisationMeetingsFeature is how many meetings an organisation has (K7e).
+const organisationMeetingsFeature = "organisation_meetings"
+
+// K7e: how many meetings an organisation has is a feature of its own: a server
+// before API 1.28 keeps the meetings of a project.
+func TestTheMeetingsOfAnOrganisationTakeTheRESTWayAlone(t *testing.T) {
+	const feature, capability = organisationMeetingsFeature, "organisation_meetings.list"
+	tools, _ := contractTools(t)
+	caps := contractCapabilities(t)
+	if on := Detect(contractServer, tools, caps); !on.Enabled[feature] || on.Via[feature] != REST {
+		t.Fatalf("on %v via %v, missing %v", on.Enabled[feature], on.Via[feature], on.Missing[feature])
+	}
+	report := Detect(contractServer, tools, slices.DeleteFunc(slices.Clone(caps), func(c string) bool { return c == capability }))
+	if report.Enabled[feature] || !report.Enabled[meetingsFeature] || !slices.Equal(report.Missing[feature], []string{"capability " + capability}) {
+		t.Fatalf("on %v, meetings %v, missing %v", report.Enabled[feature], report.Enabled[meetingsFeature], report.Missing[feature])
 	}
 }

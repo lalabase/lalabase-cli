@@ -29,7 +29,7 @@ type Option func(*Fixture) error
 // r1Capabilities are what the core's R1 and the slices after it added to
 // /me: without them, /me is that of API 1.2.0.
 var r1Capabilities = []string{"tickets.paging", "tickets.by_number", "posts.show", "time_sessions.book", "posts.plain", "knowledge.search", "tickets.changes",
-	"meetings.create", "meetings.list", "meetings.show",
+	"meetings.create", "meetings.list", "meetings.show", "organisation_meetings.list",
 	"conversations.list", "conversations.show", "conversations.posts", "conversations.read", "conversations.post", "conversations.file",
 	"conversations.file_preview", "conversations.upload", "conversations.recipients", "conversations.create"}
 
@@ -177,7 +177,8 @@ func restArgs(r *http.Request, ids map[string]string) map[string]any {
 }
 
 // rest serves the REST routes of the ticket view, the meetings and the
-// conversations; anything else under /api/v1/projects/, /api/v1/tickets/,
+// conversations; anything else under /api/v1/organisations/,
+// /api/v1/projects/, /api/v1/tickets/,
 // /api/v1/meetings/ and /api/v1/conversations is not here.
 func (f *Fixture) rest(w http.ResponseWriter, r *http.Request, req Request) {
 	parts := strings.Split(strings.TrimPrefix(r.URL.Path, "/api/v1/"), "/")
@@ -191,6 +192,9 @@ func (f *Fixture) rest(w http.ResponseWriter, r *http.Request, req Request) {
 	case len(parts) == 2 && parts[0] == "meetings" && f.r1:
 		req.Route, req.Args = "meetings.show", restArgs(r, map[string]string{"id": parts[1]})
 		f.restMeeting(w, req, parts[1])
+	case len(parts) == 3 && parts[0] == "organisations" && parts[2] == "meetings" && f.r1:
+		req.Route, req.Args = "organisation_meetings.list", restArgs(r, map[string]string{"organisation_id": parts[1]})
+		f.restOrganisationMeetings(w, r, req, parts[1])
 	case len(parts) == 1 && parts[0] == "conversations" && f.r1:
 		req.Route, req.Args = "conversations.list", restArgs(r, nil)
 		f.restConversations(w, r, req)

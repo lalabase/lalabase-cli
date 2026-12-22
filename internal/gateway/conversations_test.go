@@ -33,20 +33,26 @@ func serveRecorded(t *testing.T, group, name string, edit func(body map[string]a
 	if !ok {
 		t.Fatalf("the contract has no %s/%s", group, name)
 	}
+	out := []byte(ex.Response.Body)
+	if edit != nil {
+		var body map[string]any
+		_ = json.Unmarshal(out, &body)
+		edit(body)
+		out, _ = json.Marshal(body)
+	}
+	return serveAnswer(t, ex.Response.Status, out)
+}
+
+// serveAnswer serves one answer to every request, and records them.
+func serveAnswer(t *testing.T, status int, body []byte) *meetingsServer {
+	t.Helper()
 	s := &meetingsServer{}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		s.mu.Lock()
 		s.sent = append(s.sent, r.Method+" "+r.URL.RequestURI())
 		s.mu.Unlock()
-		out := []byte(ex.Response.Body)
-		if edit != nil {
-			var body map[string]any
-			_ = json.Unmarshal(out, &body)
-			edit(body)
-			out, _ = json.Marshal(body)
-		}
-		w.WriteHeader(ex.Response.Status)
-		_, _ = w.Write(out)
+		w.WriteHeader(status)
+		_, _ = w.Write(body)
 	}))
 	t.Cleanup(srv.Close)
 	c, err := transport.New(srv.URL, "lalab_pat_synthetic")

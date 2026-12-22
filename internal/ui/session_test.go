@@ -246,6 +246,9 @@ type fakes struct {
 	meetings       func(q api.MeetingQuery) transport.Answer
 	meetingQueries []api.MeetingQuery
 	gateMeetings   bool
+	// K7e: how many meetings an organisation has, and who was asked for.
+	meetingTotals func(org string) transport.Answer
+	totalReads    []string
 	// K7b: one meeting, whole; the gate holds it when gateMeeting is set.
 	meeting     func(id string) transport.Answer
 	meetingIDs  []string
@@ -371,7 +374,7 @@ func defaultFakes(d recordedData) *fakes {
 	f.projects, f.tickets, f.ticket = d.defaultProjects, d.defaultTickets, d.defaultTicket
 	// The list has the tools' form over REST too.
 	f.restTickets, f.restTicket, f.restPost = d.defaultTickets, d.defaultRESTTicket, d.defaultRESTPost
-	f.meetings, f.meeting = defaultMeetings, defaultMeeting
+	f.meetings, f.meeting, f.meetingTotals = defaultMeetings, defaultMeeting, defaultMeetingTotals
 	f.conversations = func(api.ConversationQuery) transport.Answer { return restNotFound() }
 	f.conversation = func(string) transport.Answer { return restNotFound() }
 	f.posts = f.conversation

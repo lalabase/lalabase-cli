@@ -311,3 +311,65 @@ func TestAMeetingLargerThanTheBoundIsAnErrorNotACutText(t *testing.T) {
 		t.Fatalf("%v %q %+v", r.Answer.Class, r.Answer.Message, r.Meeting.Transcript)
 	}
 }
+
+// K7e: how many meetings an organisation has. The contract records no answer
+// of this route yet (internal/api has the form).
+
+func organisationMeetingsKey(ns cache.Namespace, org string) cache.Key {
+	k := ns.Key(api.OrganisationMeetingsRESTSpec.Name)
+	k.Organisation, k.Page, k.PerPage = org, 1, OrganisationMeetingsSize
+	return k
+}
+
+func TestTheMeetingsOfAnOrganisationAreCountedOverREST(t *testing.T) {
+	for name, c := range map[string]struct {
+		status int
+		body   string
+		class  transport.Class
+		total  int
+	}{
+		"some":         {200, `{"data":[{"id":"m1"}],"meta":{"page":1,"per_page":1,"total":7}}`, transport.Object, 7},
+		"none":         {200, `{"data":[],"meta":{"page":1,"per_page":1,"total":0}}`, transport.Object, 0},
+		"another page": {200, `{"data":[],"meta":{"page":2,"per_page":1,"total":7}}`, transport.Protocol, 0},
+		"another size": {200, `{"data":[],"meta":{"page":1,"per_page":25,"total":7}}`, transport.Protocol, 0},
+		"out of reach": {404, `{"error":"not_found","code":"not_found"}`, transport.NotFound, 0},
+	} {
+		srv := serveAnswer(t, c.status, []byte(c.body))
+		gw, scope, ns := meetingsGateway(t, srv)
+		ticket := scope.Begin(Organisations, organisationMeetingsKey(ns, orgA), queue.Preview)
+		r := result(t, run(gw.Read(context.Background(), ticket))).(OrganisationMeetingsResult)
+		if ticket.Way != features.REST || r.Answer.Class != c.class || r.Total != c.total {
+			t.Errorf("%s: via %v, %v %q, total %d", name, ticket.Way, r.Answer.Class, r.Answer.Message, r.Total)
+		}
+		if got := srv.requests(); len(got) != 1 || got[0] != "GET /api/v1/organisations/"+orgA+"/meetings?page=1&per_page=1" {
+			t.Errorf("%s: sent %q", name, got)
+		}
+	}
+}
+
+func TestACountOfMeetingsOutsideItsShapeSendsNothing(t *testing.T) {
+	srv := serveAnswer(t, 200, nil)
+	gw, scope, ns := meetingsGateway(t, srv)
+	for name, c := range map[string]struct {
+		area Area
+		edit func(k *cache.Key)
+	}{
+		"no organisation": {Organisations, func(k *cache.Key) { k.Organisation = "" }},
+		"a project":       {Organisations, func(k *cache.Key) { k.Project = website }},
+		"page 2":          {Organisations, func(k *cache.Key) { k.Page = 2 }},
+		"another size":    {Organisations, func(k *cache.Key) { k.PerPage = 25 }},
+		"a search":        {Organisations, func(k *cache.Key) { k.Query = "a" }},
+		"a status":        {Organisations, func(k *cache.Key) { k.Status = "new" }},
+		"another area":    {Meetings, func(*cache.Key) {}},
+	} {
+		k := organisationMeetingsKey(ns, orgA)
+		c.edit(&k)
+		r := result(t, run(gw.Read(context.Background(), scope.Begin(c.area, k, queue.Preview))))
+		if h := r.(Received).Header(); h.Answer.Class != transport.InvalidInput {
+			t.Errorf("%s: %v %q", name, h.Answer.Class, h.Answer.Message)
+		}
+	}
+	if got := srv.requests(); len(got) != 0 {
+		t.Fatalf("sent %q", got)
+	}
+}

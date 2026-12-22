@@ -30,6 +30,47 @@ func (f *fakes) MeetingsRESTAnswer(ctx context.Context, q api.MeetingQuery) tran
 	return answer(q)
 }
 
+func (f *fakes) OrganisationMeetingsRESTAnswer(_ context.Context, org string, _, _ int) transport.Answer {
+	f.mu.Lock()
+	f.totalReads = append(f.totalReads, org)
+	answer := f.meetingTotals
+	f.mu.Unlock()
+	return answer(org)
+}
+
+// setMeetingTotals sets how many meetings the organisations have; one it does
+// not name is not found.
+func (f *fakes) setMeetingTotals(totals map[string]int) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.meetingTotals = func(org string) transport.Answer {
+		n, ok := totals[org]
+		if !ok {
+			return restNotFound()
+		}
+		return objectAnswer(map[string]any{"data": []any{}, "meta": map[string]any{"page": 1, "per_page": 1, "total": n}})
+	}
+}
+
+// takeTotalReads are the organisations asked for how many meetings they have,
+// since the last call.
+func (f *fakes) takeTotalReads() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	out := f.totalReads
+	f.totalReads = nil
+	return out
+}
+
+// defaultMeetingTotals: A has those of its projects, B none.
+func defaultMeetingTotals(org string) transport.Answer {
+	n := 0
+	if org == orgA {
+		n = 33
+	}
+	return objectAnswer(map[string]any{"data": []any{}, "meta": map[string]any{"page": 1, "per_page": 1, "total": n}})
+}
+
 func (f *fakes) meetingReads() []api.MeetingQuery {
 	f.mu.Lock()
 	defer f.mu.Unlock()
