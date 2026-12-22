@@ -15,8 +15,9 @@ import (
 // The server says it per organisation, so the client asks one after the other,
 // as background work: a person with many organisations sends no burst at the
 // start, and the row the cursor rests on gets its preview between two of them.
-// Past meetingTotalsAtOnce the rest takes the other background work's budget,
-// so a long directory leaves the previews theirs. They are asked when the directory and the capabilities are there, whichever
+// Past the session's first meetingTotalsAtOnce the rest takes the other
+// background work's budget, so a long directory and every R leave the previews
+// theirs. They are asked when the directory and the capabilities are there, whichever
 // comes last, and again with every read of the directory (R in the chooser).
 
 // meetingTotalsAtOnce is a third of the previews' budget.
@@ -48,9 +49,12 @@ func (a *app) nextMeetingTotal() tea.Cmd {
 	if len(a.meetingAsks) == 0 || a.waitersFor(forMeetingTotal) > 0 {
 		return nil
 	}
-	prio := queue.Preview
-	if len(a.directory)-len(a.meetingAsks) >= meetingTotalsAtOnce {
-		prio = queue.Background
+	prio := queue.Background
+	if a.meetingPreviews < meetingTotalsAtOnce {
+		// The first of the session alone: every R starting again would
+		// spend the previews' budget anew.
+		prio = queue.Preview
+		a.meetingPreviews++
 	}
 	org := a.meetingAsks[0]
 	a.meetingAsks = a.meetingAsks[1:]

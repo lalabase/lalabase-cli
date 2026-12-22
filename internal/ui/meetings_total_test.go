@@ -94,6 +94,7 @@ func TestALongDirectoryLeavesThePreviewsTheirBudget(t *testing.T) {
 	for n := range 12 {
 		a.directory = append(a.directory, api.Ref{ID: idOf(500 + n)})
 	}
+	a.meetingPreviews = 0 // as if this directory had come at the start
 	var got []queue.Priority
 	a.startMeetingTotals()
 	for len(a.waiters) > 0 {
@@ -106,6 +107,19 @@ func TestALongDirectoryLeavesThePreviewsTheirBudget(t *testing.T) {
 	want := append(slices.Repeat([]queue.Priority{queue.Preview}, 10), queue.Background, queue.Background)
 	if !slices.Equal(got, want) {
 		t.Fatalf("asked as %v", got)
+	}
+	// R asks again within the other background work's budget alone.
+	got = nil
+	a.startMeetingTotals()
+	for len(a.waiters) > 0 {
+		for id, w := range a.waiters {
+			got = append(got, w.ticket.Priority)
+			delete(a.waiters, id)
+		}
+		a.nextMeetingTotal()
+	}
+	if want := slices.Repeat([]queue.Priority{queue.Background}, 12); !slices.Equal(got, want) {
+		t.Fatalf("asked again as %v", got)
 	}
 }
 
