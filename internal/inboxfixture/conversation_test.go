@@ -2,7 +2,9 @@ package inboxfixture
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
+	"reflect"
 	"strconv"
 	"testing"
 
@@ -189,8 +191,8 @@ func TestTheReadMarkMovesForwardAlone(t *testing.T) {
 	if _, ans := a.MarkConversationRead(ctx, id, post(4), "key-00000001"); ans.Class != transport.InvalidInput {
 		t.Errorf("a key with another post: %v", ans.Class)
 	}
-	if _, ans := a.MarkConversationRead(ctx, id, TicketID(ProjectWebsite, 1), "key-00000004"); ans.Class != transport.Refused || ans.Reason != "invalid_post" || ans.RefusalText() == "" {
-		t.Errorf("a post of nothing: %v %q %q", ans.Class, ans.Reason, ans.RefusalText())
+	if _, ans := a.MarkConversationRead(ctx, id, TicketID(ProjectWebsite, 1), "key-00000004"); ans.Class != transport.Refused || ans.Reason != "invalid_post" || !sameJSON(t, ans.Message, recordedReadMark(t, "refused_invalid_post")) {
+		t.Errorf("a post of nothing: %v %q %s", ans.Class, ans.Reason, ans.Message)
 	}
 	if _, ans := a.MarkConversationRead(ctx, ConversationID(ConversationCount+1), post(4), "key-00000005"); ans.Class != transport.NotFound {
 		t.Errorf("no conversation: %v", ans.Class)
@@ -208,4 +210,37 @@ func TestTheReadMarkMovesForwardAlone(t *testing.T) {
 	if _, ans := l.MarkConversationRead(ctx, id, post(4), "key-00000007"); ans.Class != transport.Temporary || !ans.Sent || len(lost.Mutations()) != 1 {
 		t.Errorf("an answer lost: %v sent %v, %d marks", ans.Class, ans.Sent, len(lost.Mutations()))
 	}
+	// A server before R1 has no conversations to mark.
+	before, err := New(Normal, contract.Raw(), BeforeR1())
+	if err != nil {
+		t.Fatal(err)
+	}
+	old, _ := clientOf(t, before)
+	if _, ans := old.MarkConversationRead(ctx, id, post(4), "key-00000009"); ans.Class != transport.NotFound || len(before.Mutations()) != 0 {
+		t.Errorf("before R1: %v, %d marks", ans.Class, len(before.Mutations()))
+	}
+}
+
+// recordedReadMark is the body the core answered a read mark with in case.
+func recordedReadMark(t *testing.T, name string) []byte {
+	t.Helper()
+	file, err := contract.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	ex, ok := file.Contract.REST["POST /api/v1/conversations/:id/read"][name]
+	if !ok {
+		t.Fatalf("no recorded case %q", name)
+	}
+	return ex.Response.Body
+}
+
+// sameJSON: a and b say the same in JSON.
+func sameJSON(t *testing.T, a string, b []byte) bool {
+	t.Helper()
+	var x, y any
+	if json.Unmarshal([]byte(a), &x) != nil || json.Unmarshal(b, &y) != nil {
+		return false
+	}
+	return reflect.DeepEqual(x, y)
 }
