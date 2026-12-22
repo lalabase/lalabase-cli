@@ -136,7 +136,7 @@ func (f *Fixture) bookTime(w http.ResponseWriter, r *http.Request, req Request) 
 		req.Args["description"] = body.Session.Description
 	}
 	key := r.Header.Get("Idempotency-Key")
-	if f.restWriteGate(w, req, key, "book:"+id) {
+	if f.restWriteGate(w, req, key, "book:"+id, http.StatusCreated) {
 		return
 	}
 	// The read gate: a missing, a hidden and a vanished ticket answer alike.
@@ -179,6 +179,6 @@ func (f *Fixture) bookTime(w http.ResponseWriter, r *http.Request, req Request) 
 	f.remember(key, req.Args, row)
 	f.mu.Unlock()
 	if f.answerDue(w, r, req) {
-		f.restCreated(w, req, row)
+		f.restWritten(w, req, http.StatusCreated, row)
 	}
 }

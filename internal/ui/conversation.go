@@ -75,9 +75,13 @@ type (
 	}
 )
 
-// take puts a head that was read into the pane.
+// take puts a head that was read into the pane. A read a mark asked for leaves
+// the line "n new" as the person's last look read it.
 func (h *conversationHead) take(record api.Conversation) {
-	h.record, h.readTo, h.unread = record, record.ReadPosition, record.Unread
+	h.record = record
+	if !h.ownRead {
+		h.readTo, h.unread = record.ReadPosition, record.Unread
+	}
 }
 
 // conversationWrap is the pane's text wrapped once, and what it was wrapped
@@ -329,11 +333,7 @@ func (m Model) receiveConversation(r gateway.ConversationResult) (Model, tea.Cmd
 	if d := a.conversation; ok && d != nil && d.head.key == r.Key {
 		switch dec {
 		case cache.Replace:
-			if d.head.ownRead {
-				d.head.record = r.Conversation
-			} else {
-				d.head.take(r.Conversation)
-			}
+			d.head.take(r.Conversation)
 			d.head.fresh(a.now())
 			d.heard()
 			a.overtakeMarks(r.Key.Organisation, d.id)

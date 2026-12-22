@@ -107,11 +107,13 @@ func (m Model) update(msg tea.Msg) (Model, tea.Cmd) {
 	case gateway.MarkReadResult:
 		return m.receiveMark(msg)
 	case gateway.WriteResult:
-		switch {
-		case msg.Kind == gateway.Comment && m.app != nil:
-			return m.endOnTicket(m.app.commentWrites(), msg)
-		case msg.Kind == gateway.MarkConversation && m.app != nil:
-			return m.receiveConversationMark(msg)
+		if m.app != nil {
+			switch msg.Kind {
+			case gateway.Comment:
+				return m.endOnTicket(m.app.commentWrites(), msg)
+			case gateway.MarkConversation:
+				return m.receiveConversationMark(msg)
+			}
 		}
 		return m.receiveBooking(msg)
 	case launch.Done:

@@ -245,7 +245,7 @@ func (f *Fixture) markConversation(w http.ResponseWriter, r *http.Request, req R
 	}
 	req.Route, req.Args = "conversations.read", map[string]any{"id": id, "up_to": body.UpTo}
 	key := r.Header.Get("Idempotency-Key")
-	if f.restWriteGate(w, req, key, "read:"+id) {
+	if f.restWriteGate(w, req, key, "read:"+id, http.StatusOK) {
 		return
 	}
 	f.mu.Lock()
@@ -258,14 +258,12 @@ func (f *Fixture) markConversation(w http.ResponseWriter, r *http.Request, req R
 	i := slices.IndexFunc(t.posts, func(p map[string]any) bool { return p["id"] == body.UpTo })
 	if i < 0 {
 		f.mu.Unlock()
-		f.conversationRefusal(w, req, "invalid_post", textInvalidPost)
+		f.restUnprocessable(w, req, map[string]any{"error": "invalid_post", "code": "refused", "reason": "invalid_post", "errors": []string{textInvalidPost}})
 		return
 	}
 	mark := f.readTo(id, intOf(t.posts[i]["position"]))
 	f.mutations = append(f.mutations, Mutation{Kind: MutationRead, Conversation: id, Key: key})
-	if key != "" {
-		f.results[key] = storedResult{fingerprint: fingerprint(req.Args), result: mark, status: http.StatusOK}
-	}
+	f.remember(key, req.Args, mark)
 	f.mu.Unlock()
 	if f.answerDue(w, r, req) {
 		f.restWritten(w, req, http.StatusOK, mark)
@@ -299,14 +297,4 @@ func (f *Fixture) readTo(id string, position int) map[string]any {
 	}
 	f.conversations = rows
 	return map[string]any{"id": id, "read_position": position, "unread": unread, "unread_conversations": left}
-}
-
-// conversationRefusal answers a write on a conversation the core refuses: the
-// reason, and its sentence.
-func (f *Fixture) conversationRefusal(w http.ResponseWriter, req Request, reason, text string) {
-	req.Status = http.StatusUnprocessableEntity
-	f.record(req)
-	out, _ := json.Marshal(map[string]any{"error": reason, "code": "refused", "reason": reason, "errors": []string{text}})
-	w.WriteHeader(http.StatusUnprocessableEntity)
-	_, _ = w.Write(out)
 }
