@@ -436,6 +436,9 @@ func (m Model) movePage(delta int) (Model, tea.Cmd) {
 			a.projects.moveSelection(rows)
 		}
 	case view.Object:
+		if d := m.shownConversation(); d != nil && delta < 0 && m.paneTop() == 0 {
+			return m, a.readOlder(d)
+		}
 		m.scrollObject(g, delta*max(1, view.Capacity(m.objectColumn(), g)))
 	}
 	return m, nil
@@ -505,6 +508,7 @@ func (m Model) scrollObject(g view.Geometry, lines int) {
 		d := a.conversation
 		d.offset = max(0, min(top, min(top, c.Offset)+lines))
 		d.atEnd = d.offset == top
+		d.below = d.below && !d.atEnd
 	case a.messages != nil:
 		a.messages.offset = max(0, min(top, a.messages.offset+lines))
 	}

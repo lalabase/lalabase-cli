@@ -28,7 +28,11 @@ func TestEnterOpensTheConversation(t *testing.T) {
 		t.Fatalf("the list read %q", h.f.talkReads())
 	}
 	h.narrow()
-	h.drive(h.press("enter"))
+	open := h.press("enter")
+	if d := h.m.app.conversation; !d.head.loading || !d.posts.loading || h.paneNotice() != "Loading…" {
+		t.Fatalf("while it is read: %q, head %v, posts %v", h.paneNotice(), d.head.loading, d.posts.loading)
+	}
+	h.drive(open)
 	if got := h.f.talkReads(); !slices.Equal(got, opened(talkOffer)) {
 		t.Fatalf("read %q", got)
 	}
@@ -42,6 +46,8 @@ Guten Morgen Anna, das Angebot ist fertig.
 Anna Albers (you)  2 Jan 09:01
 Danke.
 Ich lese es heute.
+
+2 new
 
 Ben Berger  2 Jan 09:02
 Hier ist es.
@@ -127,8 +133,8 @@ func TestAMessageWithoutWordsAndAPageWithOlderPosts(t *testing.T) {
 		page.Meta.Older = &older
 		return objectAnswer(page)
 	})
-	h.openTalk(orgA, talkRound)
-	want := `Older messages are not loaded here.
+	h.openTalk(orgA, talkUntitled)
+	want := `Older messages: u at the top loads them.
 
 Unknown user  3 Jan 09:00
 plan.pdf · type unknown · 2.0 KiB
@@ -145,8 +151,9 @@ No text`
 	if _, got, _ := strings.Cut(h.talkText(), "\n\n"); got != want {
 		t.Fatalf("%s", got)
 	}
+	h = newMessagesHarness(t)
 	h.f.setTalk(nil, func(string) transport.Answer { return objectAnswer(postsOf()) })
-	h.drive(h.press("R"))
+	h.openTalk(orgA, talkUntitled)
 	if got := h.paneNotice(); got != "No messages." {
 		t.Errorf("without a post: %q", got)
 	}
@@ -168,7 +175,7 @@ func TestAMessageIsWhatTheServerSays(t *testing.T) {
 			api.ConversationPost{Author: namesake, Text: strPtr(" \u200b" + override)},
 		))
 	})
-	h.openTalk(orgA, talkRound)
+	h.openTalk(orgA, talkUntitled)
 	want := `Anna Albers  3 Jan 09:00
   Not me.
 
@@ -282,11 +289,12 @@ func TestARowWithANewEntryReadsItsConversationAgain(t *testing.T) {
 		rows := conversationRows(t, orgA)
 		rows[0].LastPostAt = "2026-01-04T08:00:00Z"
 		h.serveConversations(map[string][]api.ConversationRow{orgA: rows})
-		h.f.setTalk(nil, func(string) transport.Answer {
-			return objectAnswer(postsOf(api.ConversationPost{Text: strPtr("Brand new.")}))
-		})
+		page := recordedTalk(t).posts("ok")
+		page.Data = append(page.Data, postsOf(api.ConversationPost{Text: strPtr("Brand new.")}).Data...)
+		page.Data[4].Position = 5
+		h.f.setTalk(nil, func(string) transport.Answer { return objectAnswer(page) })
 		look(h, h.press("R"))
-		if got := h.talkText(); h.m.focus != view.Object || !strings.Contains(got, "Brand new.") || strings.Contains(got, "Hier ist es.") {
+		if got := h.talkText(); h.m.focus != view.Object || !strings.Contains(got, "Brand new.") || !strings.Contains(got, "Hier ist es.") {
 			t.Fatalf("%s: the pane shows\n%s", name, got)
 		}
 		h.drive(h.press("esc"))
@@ -300,7 +308,8 @@ func TestARowWithANewEntryReadsItsConversationAgain(t *testing.T) {
 }
 
 // The news of a row is not lost to a read that was out before it came: that
-// answer may be older than the row.
+// answer may be older than the row, and the next look asks once more for that
+// part. The one that was in is read again when the list comes.
 func TestARowsNewEntryDuringAReadIsReadAtTheNextLook(t *testing.T) {
 	t.Parallel()
 
@@ -322,23 +331,23 @@ func TestARowsNewEntryDuringAReadIsReadAtTheNextLook(t *testing.T) {
 				h.drive(open[i])
 			}
 		}
-		out := opened(talkOffer)
-		if len(in) == 1 {
-			out = out[1-in[0] : 2-in[0]]
+		seen := []string{}
+		first, want := opened(talkOffer), refreshed(talkOffer, 4)
+		for _, i := range in {
+			first, want = append(first, want[i]), slices.Delete(want, i, i+1)
 		}
-		reads := func() (n int) {
-			for _, r := range h.f.talkReads() {
-				if slices.Contains(out, r) {
-					n++
-				}
-			}
-			return n
+		if got := h.newReads(&seen); !slices.Equal(got, slices.Sorted(slices.Values(first))) {
+			t.Fatalf("%s out: read %q, want %q", name, got, first)
 		}
-		before := reads()
 		h.drive(h.press("esc"))
 		h.drive(h.press("enter"))
-		if n := reads() - before; before != len(out) || n != len(out) {
-			t.Fatalf("%s out: %d reads of %q, then %d", name, before, out, n)
+		if got := h.newReads(&seen); !slices.Equal(got, want) {
+			t.Fatalf("%s out: the next look read %q, want %q", name, got, want)
+		}
+		h.drive(h.press("left"))
+		h.drive(h.press("right"))
+		if got := h.newReads(&seen); len(got) != 0 {
+			t.Fatalf("%s out: the look after it read %q", name, got)
 		}
 	}
 }
@@ -391,11 +400,7 @@ func TestTheConversationOpensAtTheNewestPost(t *testing.T) {
 	h.openMessages(orgA)
 	h.feed(tea.WindowSizeMsg{Width: 120, Height: 20})
 	h.drive(h.press("enter"))
-	sight := func() string {
-		top, capacity := h.paneTop()
-		c := h.m.objectColumn()
-		return strings.Join(c.Wrapped[top:min(len(c.Wrapped), top+capacity)], "\n")
-	}
+	sight := func() string { return strings.Join(h.sight(), "\n") }
 	if got := sight(); !strings.HasSuffix(got, "message T") || !strings.Contains(h.rendered(), "message T") {
 		t.Fatalf("opened at\n%s", got)
 	}
@@ -409,7 +414,7 @@ func TestTheConversationOpensAtTheNewestPost(t *testing.T) {
 	before := sight()
 	h.f.setTalk(nil, long(24))
 	h.drive(h.press("R"))
-	if got := sight(); got != before {
+	if got := sight(); !strings.HasPrefix(before, got) { // the notice takes a line
 		t.Fatalf("scrolled up, then\n%s\nwant\n%s", got, before)
 	}
 	for range 10 {
@@ -454,6 +459,11 @@ func TestTheConversationIsWrappedOncePerWidth(t *testing.T) {
 		t.Fatalf("another width wrapped it %d times", d.wraps-n)
 	}
 	h.drive(h.press("R"))
+	if h.rendered(); d.wraps != n+1 {
+		t.Fatalf("nothing new wrapped it %d times", d.wraps-n-1)
+	}
+	h.f.setTalk(nil, longTalk(5))
+	h.drive(h.press("R"))
 	if h.rendered(); d.wraps != n+2 {
 		t.Fatalf("new posts wrapped it %d times", d.wraps-n-1)
 	}
@@ -491,7 +501,7 @@ func TestRReadsTheConversationInThePane(t *testing.T) {
 func TestRReadsNoPartThatIsOut(t *testing.T) {
 	t.Parallel()
 
-	for early, read := range []string{"head " + talkOffer, "posts " + talkOffer + " 30"} {
+	for early, read := range refreshed(talkOffer, 4) {
 		h := newMessagesHarness(t)
 		h.openTalk(orgA, talkOffer)
 		gate := make(chan struct{})
@@ -515,7 +525,7 @@ func TestRReadsNoPartThatIsOut(t *testing.T) {
 		}
 		h.drive(h.press("R"))
 		h.feed(h.receive(parts[1-early]))
-		want := slices.Sorted(slices.Values(append(slices.Repeat(opened(talkOffer), 2), read)))
+		want := slices.Sorted(slices.Values(append(append(opened(talkOffer), refreshed(talkOffer, 4)...), read)))
 		if got := h.f.talkReads(); !slices.Equal(got, want) {
 			t.Fatalf("R with %q in read %q", read, got)
 		}
@@ -733,7 +743,7 @@ func TestANewListLeavesTheOpenConversation(t *testing.T) {
 		back[0].LastPostAt = "2026-01-04T08:00:00Z"
 		h.serveConversations(map[string][]api.ConversationRow{orgA: back})
 		h.drive(h.m.app.refreshMessages())
-		if got, want := h.f.talkReads(), slices.Sorted(slices.Values(slices.Repeat(opened(talkOffer), 2))); !slices.Equal(got, want) || h.m.app.conversation.id != talkOffer {
+		if got, want := h.f.talkReads(), slices.Sorted(slices.Values(append(opened(talkOffer), refreshed(talkOffer, 4)...))); !slices.Equal(got, want) || h.m.app.conversation.id != talkOffer {
 			t.Fatalf("%s: its row back, read %q", name, got)
 		}
 		h.serveConversations(map[string][]api.ConversationRow{orgA: rows})

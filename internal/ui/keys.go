@@ -701,7 +701,8 @@ func (m Model) writeBindings() []binding {
 }
 
 // withoutIdleScroll drops the scroll bindings of the details when their text
-// fits the pane. The pane is measured in the geometry of the help without
+// fits the pane, but page up where it reads a conversation's older posts.
+// The pane is measured in the geometry of the help without
 // them: if the text overflows there, it overflows the smaller pane the
 // bindings' own line leaves (a text's lines depend on the width alone),
 // and if it fits there, that is the pane the person gets. Help and dispatch
@@ -710,8 +711,10 @@ func (m Model) withoutIdleScroll(out []binding) []binding {
 	if m.focus != view.Object {
 		return out
 	}
+	d := m.shownConversation()
+	older := d != nil && d.olderPosts()
 	without := slices.DeleteFunc(slices.Clone(out), func(b binding) bool {
-		return b.kind == PageUp || b.help == uitext.ScrollHelp
+		return b.kind == PageUp && !older || b.help == uitext.ScrollHelp
 	})
 	if len(without) == len(out) {
 		return out

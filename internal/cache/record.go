@@ -31,6 +31,8 @@ type KeyRecord struct {
 	AttachmentsPage int    `json:"attachments_page,omitempty"`
 	FullText        bool   `json:"full_text,omitempty"`
 	Post            string `json:"post,omitempty"`
+	PostsBefore     int    `json:"posts_before,omitempty"`
+	PostsAfter      int    `json:"posts_after,omitempty"`
 }
 
 // Record is the key with every field named.
@@ -41,6 +43,7 @@ func (k Key) Record() KeyRecord {
 		Page: k.Page, PerPage: k.PerPage, Project: k.Project, Query: k.Query, Ticket: k.Ticket,
 		PostsPage: k.PostsPage, PostsPerPage: k.PostsPerPage, Newest: k.Newest,
 		AttachmentsPage: k.AttachmentsPage, FullText: k.FullText, Post: k.Post,
+		PostsBefore: k.PostsBefore, PostsAfter: k.PostsAfter,
 	}
 }
 
@@ -57,6 +60,7 @@ func (r KeyRecord) Key() (Key, bool) {
 		Page: r.Page, PerPage: r.PerPage, Project: r.Project, Query: r.Query, Ticket: r.Ticket,
 		PostsPage: r.PostsPage, PostsPerPage: r.PostsPerPage, Newest: r.Newest,
 		AttachmentsPage: r.AttachmentsPage, FullText: r.FullText, Post: r.Post,
+		PostsBefore: r.PostsBefore, PostsAfter: r.PostsAfter,
 	}
 	if !k.valid() {
 		return Key{}, false

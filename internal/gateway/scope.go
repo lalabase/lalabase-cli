@@ -238,7 +238,9 @@ func (s *Scope) Receive(store *cache.Store, received Received, now time.Time) (c
 		// reload begun since. It invalidates nothing again.
 		return d, true
 	}
-	store.Apply(r.Key, d, r.Answer.Payload, now)
+	if d != cache.Replace || !besidePage(r.Key) {
+		store.Apply(r.Key, d, r.Answer.Payload, now)
+	}
 	if d == cache.Remove {
 		// A removal is an invalidation: an older answer for another page
 		// of the resource must not bring back what the server took away.

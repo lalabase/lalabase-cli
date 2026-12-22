@@ -148,7 +148,7 @@ func (a *app) settleLoading() {
 		v.loading = a.pending(v.key)
 	}
 	if d := a.conversation; d != nil {
-		d.head.loading, d.posts.loading = a.pending(d.head.key), a.pending(d.posts.key)
+		a.settleConversation(d)
 	}
 	if v := a.tickets; v != nil {
 		v.loading = a.pending(v.key)

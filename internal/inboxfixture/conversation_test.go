@@ -2,6 +2,7 @@ package inboxfixture
 
 import (
 	"context"
+	"strconv"
 	"testing"
 
 	"github.com/gboyke/lalabase-cli/internal/api"
@@ -25,7 +26,7 @@ func TestEveryConversationOfTheListOpens(t *testing.T) {
 		if !ans.OK() || api.CheckConversation(head) != nil || head.ID != row.ID || head.Unread != row.Unread || head.Organisation != row.Organisation || len(head.People) != len(row.People) {
 			t.Fatalf("#%d: %v %q %+v", i+1, ans.Class, ans.Message, head)
 		}
-		page, ans := api.DecodeConversationPostsREST(a.ConversationPostsRESTAnswer(ctx, row.ID, 100))
+		page, ans := api.DecodeConversationPostsREST(a.ConversationPostsRESTAnswer(ctx, row.ID, api.PostsQuery{PerPage: 100}))
 		if !ans.OK() || api.CheckConversationPosts(page) != nil || len(page.Data) == 0 || *page.Meta.Older {
 			t.Fatalf("the posts of #%d: %v %q", i+1, ans.Class, ans.Message)
 		}
@@ -55,16 +56,16 @@ func TestEveryConversationOfTheListOpens(t *testing.T) {
 		t.Errorf("the long one: %d posts", len(p))
 	}
 	// The server's page is the newest 30, and says that there are older ones.
-	page, ans := api.DecodeConversationPostsREST(a.ConversationPostsRESTAnswer(ctx, ConversationID(LongConversation), 0))
+	page, ans := api.DecodeConversationPostsREST(a.ConversationPostsRESTAnswer(ctx, ConversationID(LongConversation), api.PostsQuery{}))
 	if !ans.OK() || len(page.Data) != 30 || page.Data[29].Position != LongConversationPosts || !*page.Meta.Older || page.Meta.Newer {
 		t.Fatalf("the newest page: %v, %d posts, %+v", ans.Class, len(page.Data), page.Meta)
 	}
-	if _, ans := api.DecodeConversationPostsREST(a.ConversationPostsRESTAnswer(ctx, ConversationID(1), 101)); ans.Class != transport.InvalidInput {
+	if _, ans := api.DecodeConversationPostsREST(a.ConversationPostsRESTAnswer(ctx, ConversationID(1), api.PostsQuery{PerPage: 101})); ans.Class != transport.InvalidInput {
 		t.Errorf("101 posts: %v", ans.Class)
 	}
 	// The other bound: one post is a page, none is refused (the adapter
 	// sends no per_page for 0, so it goes out by hand).
-	if page, ans := api.DecodeConversationPostsREST(a.ConversationPostsRESTAnswer(ctx, ConversationID(1), 1)); !ans.OK() || len(page.Data) != 1 || !*page.Meta.Older {
+	if page, ans := api.DecodeConversationPostsREST(a.ConversationPostsRESTAnswer(ctx, ConversationID(1), api.PostsQuery{PerPage: 1})); !ans.OK() || len(page.Data) != 1 || !*page.Meta.Older {
 		t.Errorf("1 post: %v, %d posts", ans.Class, len(page.Data))
 	}
 	if ans := c.Get(ctx, "/api/v1/conversations/"+ConversationID(1)+"/posts?per_page=0"); ans.Class != transport.InvalidInput {
@@ -77,7 +78,7 @@ func TestEveryConversationOfTheListOpens(t *testing.T) {
 	if _, ans := api.DecodeConversationREST(a.ConversationRESTAnswer(ctx, none)); ans.Class != transport.NotFound {
 		t.Errorf("one that is not there: %v", ans.Class)
 	}
-	if _, ans := api.DecodeConversationPostsREST(a.ConversationPostsRESTAnswer(ctx, none, 30)); ans.Class != transport.NotFound {
+	if _, ans := api.DecodeConversationPostsREST(a.ConversationPostsRESTAnswer(ctx, none, api.PostsQuery{PerPage: 30})); ans.Class != transport.NotFound {
 		t.Errorf("its posts: %v", ans.Class)
 	}
 	before, err := New(Normal, contract.Raw(), BeforeR1())
@@ -87,5 +88,68 @@ func TestEveryConversationOfTheListOpens(t *testing.T) {
 	old, _ := clientOf(t, before)
 	if _, ans := api.DecodeConversationREST(old.ConversationRESTAnswer(ctx, ConversationID(1))); ans.Class != transport.NotFound {
 		t.Errorf("before R1: %v", ans.Class)
+	}
+}
+
+// The pages beside a post, as the server cuts them: by position, the ones
+// right before it or right after it. Both cursors at once are refused.
+func TestThePagesOfTheLongConversation(t *testing.T) {
+	_, a, c := serve(t, Normal)
+	for name, c := range map[string]struct {
+		q           api.PostsQuery
+		first, last int
+		older       string
+		newer       bool
+	}{
+		"before":           {api.PostsQuery{PerPage: 30, Before: 41}, 11, 40, "true", true},
+		"the oldest ones":  {api.PostsQuery{PerPage: 30, Before: 11}, 1, 10, "false", true},
+		"after":            {api.PostsQuery{PerPage: 100, After: 68}, 69, 70, "not asked", false},
+		"after, in two":    {api.PostsQuery{PerPage: 40, After: 10}, 11, 50, "not asked", true},
+		"nothing after it": {api.PostsQuery{PerPage: 100, After: 70}, 0, 0, "not asked", false},
+	} {
+		page, ans := api.DecodeConversationPostsREST(a.ConversationPostsRESTAnswer(context.Background(), ConversationID(LongConversation), c.q))
+		first, last, older := 0, 0, "not asked"
+		if n := len(page.Data); n > 0 {
+			first, last = page.Data[0].Position, page.Data[n-1].Position
+		}
+		if page.Meta.Older != nil {
+			older = strconv.FormatBool(*page.Meta.Older)
+		}
+		if !ans.OK() || api.CheckConversationPosts(page) != nil || first != c.first || last != c.last || older != c.older || page.Meta.Newer != c.newer {
+			t.Errorf("%s: %v %q, %d to %d, older %s, newer %v", name, ans.Class, ans.Message, first, last, older, page.Meta.Newer)
+		}
+	}
+	if ans := a.ConversationPostsRESTAnswer(context.Background(), ConversationID(1), api.PostsQuery{Before: 3, After: 1}); ans.Class != transport.InvalidInput {
+		t.Errorf("both cursors: %v", ans.Class)
+	}
+	// A cursor below 0 is refused, not taken for none (the adapter sends no
+	// cursor of 0 or less, so it goes out by hand).
+	for _, cursor := range []string{"before", "after"} {
+		if ans := c.Get(context.Background(), "/api/v1/conversations/"+ConversationID(1)+"/posts?"+cursor+"=-1"); ans.Class != transport.InvalidInput {
+			t.Errorf("%s -1: %v", cursor, ans.Class)
+		}
+	}
+}
+
+// Say is somebody writing while the client runs: the newest post, one unread
+// message more in the head, the row and the counts, the row first in the list.
+func TestSomebodyWritesInAConversation(t *testing.T) {
+	f, a, _ := serve(t, Normal)
+	ctx := context.Background()
+	f.Say(LongConversation, "One more.")
+	list, _ := api.DecodeConversationsREST(a.ConversationsRESTAnswer(ctx, api.ConversationQuery{PerPage: 100}))
+	if r := list.Data[0]; r.ID != ConversationID(LongConversation) || r.Unread != 1 || *r.LastMessage.Text != "One more." || r.LastMessage.Own || r.LastPostAt <= list.Data[1].LastPostAt {
+		t.Errorf("the row: %+v", r)
+	}
+	if len(list.Data) != ConversationCount || list.Meta.Unread != UnreadConversations+1 {
+		t.Errorf("%d rows, %d unread", len(list.Data), list.Meta.Unread)
+	}
+	head, _ := api.DecodeConversationREST(a.ConversationRESTAnswer(ctx, ConversationID(LongConversation)))
+	if head.Unread != 1 || head.LastPostPosition != LongConversationPosts+1 || head.ReadPosition != LongConversationPosts || head.LastPostAt != list.Data[0].LastPostAt {
+		t.Errorf("the head: %+v", head)
+	}
+	page, _ := api.DecodeConversationPostsREST(a.ConversationPostsRESTAnswer(ctx, ConversationID(LongConversation), api.PostsQuery{After: LongConversationPosts}))
+	if len(page.Data) != 1 || *page.Data[0].Text != "One more." || page.Data[0].Author.Name != "Ben Berger" || page.Data[0].CreatedAt != head.LastPostAt || api.CheckConversationPosts(page) != nil {
+		t.Errorf("the post: %+v", page)
 	}
 }

@@ -3,6 +3,8 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -67,7 +69,7 @@ func TestAConversationIsReadByItsID(t *testing.T) {
 func TestThePostsOfAConversationAreReadOldestFirst(t *testing.T) {
 	ctx := context.Background()
 	api, sent := restRecorded(t, postsGroup, "ok")
-	ans := api.ConversationPostsRESTAnswer(ctx, talk, 30)
+	ans := api.ConversationPostsRESTAnswer(ctx, talk, PostsQuery{PerPage: 30})
 	sentOnce(t, *sent, "/api/v1/conversations/"+talk+"/posts?per_page=30")
 	page, decoded := DecodeConversationPostsREST(ans)
 	if !decoded.OK() || len(page.Data) != 4 || page.Meta.Older == nil || *page.Meta.Older || page.Meta.Newer || CheckConversationPosts(page) != nil {
@@ -85,8 +87,44 @@ func TestThePostsOfAConversationAreReadOldestFirst(t *testing.T) {
 	}
 	// Without a size the server's own.
 	api, sent = restRecorded(t, postsGroup, "ok")
-	api.ConversationPostsRESTAnswer(ctx, talk, 0)
+	api.ConversationPostsRESTAnswer(ctx, talk, PostsQuery{})
 	sentOnce(t, *sent, "/api/v1/conversations/"+talk+"/posts")
+}
+
+// The pages beside the posts held: a cursor is the position of a post.
+func TestAPageOfPostsBesideAnother(t *testing.T) {
+	ctx := context.Background()
+	for name, c := range map[string]struct {
+		q         PostsQuery
+		sent      string
+		positions []int
+		older     string
+	}{
+		"ok_before":        {PostsQuery{PerPage: 1, Before: 3}, "?before=3&per_page=1", []int{2}, "true"},
+		"ok_after":         {PostsQuery{After: 2}, "?after=2", []int{3, 4}, "not asked"},
+		"ok_after_nothing": {PostsQuery{After: 4}, "?after=4", nil, "not asked"},
+	} {
+		api, sent := restRecorded(t, postsGroup, name)
+		page, ans := DecodeConversationPostsREST(api.ConversationPostsRESTAnswer(ctx, talk, c.q))
+		sentOnce(t, *sent, "/api/v1/conversations/"+talk+"/posts"+c.sent)
+		var positions []int
+		for _, p := range page.Data {
+			positions = append(positions, p.Position)
+		}
+		older := "not asked"
+		if page.Meta.Older != nil {
+			older = strconv.FormatBool(*page.Meta.Older)
+		}
+		if !ans.OK() || !slices.Equal(positions, c.positions) || older != c.older {
+			t.Errorf("%s: %v %v, older %s", name, ans.Class, positions, older)
+		}
+	}
+	for _, name := range []string{"invalid_input_both_cursors", "invalid_input_cursor"} {
+		api, _ := restRecorded(t, postsGroup, name)
+		if ans := api.ConversationPostsRESTAnswer(ctx, talk, PostsQuery{Before: 3, After: 1}); ans.Class != transport.InvalidInput {
+			t.Errorf("%s: %v", name, ans.Class)
+		}
+	}
 }
 
 func TestEveryRecordedPageOfPostsReads(t *testing.T) {
@@ -95,7 +133,7 @@ func TestEveryRecordedPageOfPostsReads(t *testing.T) {
 		"ok": 4, "ok_page": 2, "ok_before": 1, "ok_after": 2, "ok_after_nothing": 0, "ok_system_entry": 3, "ok_author_gone": 3,
 	} {
 		api, _ := restRecorded(t, postsGroup, name)
-		page, ans := DecodeConversationPostsREST(api.ConversationPostsRESTAnswer(ctx, talk, 30))
+		page, ans := DecodeConversationPostsREST(api.ConversationPostsRESTAnswer(ctx, talk, PostsQuery{PerPage: 30}))
 		if !ans.OK() || page.Data == nil || len(page.Data) != rows || CheckConversationPosts(page) != nil {
 			t.Errorf("%s: %v %q %+v", name, ans.Class, ans.Message, page)
 			continue
@@ -116,7 +154,7 @@ func TestEveryRecordedPageOfPostsReads(t *testing.T) {
 		"not_found_reach": transport.NotFound, "unauthorized": transport.Unauthenticated,
 	} {
 		api, _ := restRecorded(t, postsGroup, name)
-		if page, ans := DecodeConversationPostsREST(api.ConversationPostsRESTAnswer(ctx, talk, 30)); ans.Class != class || len(page.Data) != 0 {
+		if page, ans := DecodeConversationPostsREST(api.ConversationPostsRESTAnswer(ctx, talk, PostsQuery{PerPage: 30})); ans.Class != class || len(page.Data) != 0 {
 			t.Errorf("%s: %v %+v", name, ans.Class, page)
 		}
 	}
@@ -129,7 +167,7 @@ func TestAConversationIDThatIsNoSegmentIsNotSent(t *testing.T) {
 		if ans := api.ConversationRESTAnswer(context.Background(), id); ans.Class != transport.InvalidInput {
 			t.Errorf("%q: %v", id, ans.Class)
 		}
-		if ans := api.ConversationPostsRESTAnswer(context.Background(), id, 30); ans.Class != transport.InvalidInput {
+		if ans := api.ConversationPostsRESTAnswer(context.Background(), id, PostsQuery{PerPage: 30}); ans.Class != transport.InvalidInput {
 			t.Errorf("the posts of %q: %v", id, ans.Class)
 		}
 		if len(*sent) != 0 {

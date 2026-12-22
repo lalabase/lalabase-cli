@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -22,8 +23,46 @@ func (f *fakes) ConversationRESTAnswer(ctx context.Context, id string) transport
 	return f.talkAnswer(ctx, "head "+id, func() transport.Answer { return f.conversation(id) })
 }
 
-func (f *fakes) ConversationPostsRESTAnswer(ctx context.Context, id string, perPage int) transport.Answer {
-	return f.talkAnswer(ctx, fmt.Sprintf("posts %s %d", id, perPage), func() transport.Answer { return f.posts(id) })
+func (f *fakes) ConversationPostsRESTAnswer(ctx context.Context, id string, q api.PostsQuery) transport.Answer {
+	read := fmt.Sprintf("posts %s %d", id, q.PerPage)
+	if q.Before > 0 {
+		read += fmt.Sprintf(" before %d", q.Before)
+	}
+	if q.After > 0 {
+		read += fmt.Sprintf(" after %d", q.After)
+	}
+	return f.talkAnswer(ctx, read, func() transport.Answer { return cutPosts(f.posts(id), q) })
+}
+
+// cutPosts is the page of q out of an answer that holds every post, as the
+// server cuts it; any other answer as it is. Older posts than those held are
+// the answer's own word.
+func cutPosts(ans transport.Answer, q api.PostsQuery) transport.Answer {
+	page, ok := api.DecodeConversationPostsREST(ans)
+	if !ok.OK() {
+		return ans
+	}
+	all, older := page.Data, page.Meta.Older != nil && *page.Meta.Older
+	from, to := 0, len(all)
+	place := func(position int) int {
+		i, _ := slices.BinarySearchFunc(all, position, func(p api.ConversationPost, position int) int { return cmp.Compare(p.Position, position) })
+		return i
+	}
+	if q.Before > 0 {
+		to = place(q.Before)
+	}
+	if q.After > 0 {
+		from = place(q.After + 1)
+		to = min(to, from+q.PerPage)
+	} else {
+		from = max(0, to-q.PerPage)
+	}
+	older = older || from > 0
+	page.Data, page.Meta.Older, page.Meta.Newer = all[from:to], &older, to < len(all)
+	if q.After > 0 {
+		page.Meta.Older = nil
+	}
+	return objectAnswer(page)
 }
 
 func (f *fakes) talkAnswer(ctx context.Context, read string, answer func() transport.Answer) transport.Answer {
@@ -60,8 +99,34 @@ func (f *fakes) setTalk(head, posts func(id string) transport.Answer) {
 	}
 }
 
-// opened are the two reads of an open.
+// opened are the two reads of an open, refreshed those of R with the newest
+// post held at position last.
 func opened(id string) []string { return []string{"head " + id, "posts " + id + " 30"} }
+
+func refreshed(id string, last int) []string {
+	return []string{"head " + id, fmt.Sprintf("posts %s 100 after %d", id, last)}
+}
+
+// longTalk are n messages, "message 1" to "message n", every fourth one the
+// person's own.
+func longTalk(n int) func(id string) transport.Answer {
+	var posts []api.ConversationPost
+	for i := range n {
+		p := api.ConversationPost{Text: strPtr(fmt.Sprintf("message %d", i+1)), Author: &api.Ref{ID: idOf(12), Name: "Ben Berger"}}
+		if i%4 == 3 {
+			p.Author = &api.Ref{ID: idOf(11), Name: "Anna Albers"}
+		}
+		posts = append(posts, p)
+	}
+	return func(string) transport.Answer { return objectAnswer(postsOf(posts...)) }
+}
+
+// sight is what the object pane shows of its text now, line by line.
+func (h *harness) sight() []string {
+	top, capacity := h.paneTop()
+	c := h.m.objectColumn()
+	return c.Wrapped[top:min(len(c.Wrapped), top+capacity)]
+}
 
 // recordedTalks are the recorded answers about one conversation, read from
 // the contract once: every messages harness serves them.

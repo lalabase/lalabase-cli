@@ -226,8 +226,8 @@ navigation again.
   Every text of a conversation is foreign and cleaned where it is shown.
   Conversations stay in memory for the session alone: nothing of them
   reaches the disk cache.
-* **A conversation (N2a).** Where `/me` also lists `conversations.show` and
-  `conversations.posts`, `Enter` (or `→`) on a row reads that conversation
+* **A conversation (N2a, N2b).** Where `/me` also lists `conversations.show`
+  and `conversations.posts`, `Enter` (or `→`) on a row reads that conversation
   into the object pane, in two requests: what it is and its newest 30
   entries. A row the cursor only rests on is not read. The pane carries the
   conversation's name and opens at its end; `up`/`down` and `u`/`space`
@@ -237,19 +237,31 @@ navigation again.
   were taken back. Somebody joining or leaving is one faint sentence; the
   server names who did it, not whom it is about, and the sentence says no
   more. The organisation, the project if there is one and the people stand
-  in the bar on the right, or under the name in a narrow pane. With more than
-  30 entries a line at the top says that older messages are not loaded
-  here. `R` in the pane reads both parts again. `Esc` goes back to the list,
-  where the pane keeps the conversation while its row is the selected one:
-  `Enter` and `→` show it again without a request, unless the list has
-  learned of a newer entry since; `Enter` also reads again what failed. While
-  the pane has the focus it keeps its conversation wherever a refreshed list
-  moves the row, or without one, and reads it again when the list tells of a
-  newer entry; only a list the server answers as not found takes it away.
-  Reading marks nothing
-  as read for now. A conversation the server answers as not found leaves the
-  pane and the memory; what the list says of it stands until `R` reads the
-  list.
+  in the bar on the right, or under the name in a narrow pane.
+  * **What is new:** while the server counts unread messages, a line "2 new"
+    stands above the first message in the pane behind your read position that
+    somebody else wrote. The number is the server's. Where the unread ones
+    begin before the oldest message in the pane, the line stands at the top
+    of them and moves up as older ones come. Reading marks nothing as read
+    for now.
+  * **Older messages:** a line at the top says that there are some; `u` there
+    reads the 30 before, and what is in sight stays where it is. A read that
+    failed says so in that line, and `u` tries again.
+  * **Newer ones:** `R` in the pane reads what the conversation is and what
+    came after its newest entry, up to 100 a request and on until the server
+    has no more; entries in the pane are not read again. At its end the pane
+    follows; scrolled up it keeps its place and says "New messages below."
+  * `Esc` goes back to the list, where the pane keeps the conversation while
+    its row is the selected one: `Enter` and `→` show it again without a
+    request, unless the list has learned of a newer entry since; `Enter` goes
+    to its end and reads again what failed. While the pane has the focus it
+    keeps its conversation wherever a refreshed list moves the row, or without
+    one, and reads what is new when the list tells of a newer entry; only a
+    list the server answers as not found takes it away. After another row
+    the newest page as it was last read whole shows from memory ("Cached"),
+    and it is read whole again.
+  * A conversation the server answers as not found leaves the pane and the
+    memory; what the list says of it stands until `R` reads the list.
 * **Meetings (K7a).** On a server whose `/me` lists `meetings.list` (the
   core's R8, REST API 1.10.0) every organisation has a Meetings entry under
   its tickets; without it there is none, and nothing else changes. It opens
@@ -1005,7 +1017,7 @@ navigation again.
   on disk shows as "Cached" and is reloaded once like a page from memory; a
   hit, a restart or a failed reload extends no lifetime. The start makes
   its five requests as before; the disk adds none and saves none. Meetings
-  never reach it (K7a, K7b), nor do conversations (N1, N2a): the memory keeps
+  never reach it (K7a, K7b), nor do conversations (N1, N2): the memory keeps
   their pages, the conversations and the meetings read whole for the session, and no change of
   theirs is written or read back.
   * **Bounds:** 64 MiB per profile directory, 24 hours since the last
@@ -1140,7 +1152,7 @@ a count), 3 in Handbuch, 5 in Archiv; the first organisation's rows name
 Website-Relaunch's tickets (row 6 names ticket #6), the second's name
 tickets the fixture does not have. It
 binds to 127.0.0.1 only, accepts one synthetic token (`inboxfixture.Token`)
-and refuses everything but the reads of C1, K7a, K7b, N1 and N2a and the
+and refuses everything but the reads of C1, K7a, K7b, N1 and N2 and the
 writes of C1f, C2, K6 and K3a.
 Meetings (K7a) are listed over REST (`/api/v1/projects/:id/meetings`)
 when R1's capabilities are on: 30 in Website-Relaunch (two pages of 25,
@@ -1163,10 +1175,11 @@ messages, one the person is alone in, one without a title, one whose last
 writer is gone. #5 has a title, a person and a message that try to reach the
 terminal (a colour, a title change, a copy to the clipboard, a cleared
 screen, a right-to-left override), #6 a last message of two files without a
-word. Each can be read (N2a, `/api/v1/conversations/:id` and its `/posts`,
-the newest page): #1 to #4 as recorded, with a file in #1 and a system entry
+word. Each can be read (N2, `/api/v1/conversations/:id` and its `/posts`, the
+newest page or the one `before` or `after` a position): #1 to #4 as recorded, with a file in #1 and a system entry
 in #2 and #4; #5 has a file whose name tries to reach the terminal too; #7
-has 70 messages, more than a page.
+has 70 messages, more than two pages. A test lets somebody write in one while
+the client runs (`Fixture.Say`).
 The ticket view is served on both ways (K1): its `/me` is the contract's,
 with R1's capabilities, so the client reads the list and the tickets over
 REST (`/api/v1/projects/:id/tickets`, `/api/v1/tickets/:id` with or
