@@ -254,13 +254,21 @@ func (m Model) receiveConversationPosts(r gateway.ConversationPostsResult) (Mode
 
 // conversationGone: the server answered one part as not found, which is its
 // answer for a conversation the person no longer reads. Both parts leave the
-// pane and the memory, and the read of the other one is canceled.
+// pane and the memory, and the read of the other one is canceled. The head
+// goes back to the row's facts, as before its first read: what the list says
+// stands, and a read that brings the posts again names them.
 func (a *app) conversationGone() {
 	d := a.conversation
 	a.cancelArea(gateway.Conversation)
 	a.forget(d.head.key)
 	a.forget(d.posts.key)
-	d.head.record, d.posts.page = api.Conversation{}, api.ConversationPosts{}
+	head := d.head.record.ConversationHead
+	if v := a.messages; v != nil {
+		if i := v.index(d.id); i >= 0 {
+			head = v.rows[i].ConversationHead
+		}
+	}
+	d.head.record, d.posts.page = api.Conversation{ConversationHead: head}, api.ConversationPosts{}
 	d.head.removed()
 	d.posts.removed()
 	d.head.loading, d.posts.loading = false, false

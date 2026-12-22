@@ -646,6 +646,14 @@ func TestAConversationNoLongerReadLeavesThePane(t *testing.T) {
 		if a.scope.Pending() != 0 || len(a.waiters) != 0 {
 			t.Errorf("%s: %d reads never settled", name, len(a.waiters))
 		}
+		// Read again, the posts come and the head fails: the posts stand
+		// under the row's name, not under none.
+		posts := recordedTalk(t).posts("ok")
+		h.f.setTalk(func(string) transport.Answer { return failing(transport.Temporary, 503) }, func(string) transport.Answer { return objectAnswer(posts) })
+		h.drive(h.press("R"))
+		if c := h.m.objectColumn(); h.m.shownConversation() == nil || c.Title.String() != "Angebot Relaunch" || strings.Contains(h.talkText(), "Unnamed organisation") {
+			t.Errorf("%s: read again, title %q\n%s", name, c.Title.String(), h.talkText())
+		}
 	}
 }
 
