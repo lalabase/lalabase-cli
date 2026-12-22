@@ -150,7 +150,8 @@ navigation again.
   on a server that lists `meetings.list`, its meetings),
   `Enter` opens it. In the inbox (25 rows a page; on a
   return the remembered page and row) `[`/`]` turn the server pages and
-  `Enter` on a row shows its details from the row itself (no request). In
+  `Enter` on a row shows its details from the row itself (no request), or,
+  on a row about a conversation, that conversation (N5, below). In
   the tickets `Enter` on a project opens its tickets (25 a page, `[`/`]`;
   on a return the remembered page, row and search; `Enter` on the section
   in the chooser leads back to the projects), `/` opens a one-line
@@ -315,6 +316,17 @@ navigation again.
     ("Cached"), and it is read whole again.
   * A conversation the server answers as not found leaves the pane and the
     memory; what the list says of it stands until `R` reads the list.
+* **The conversation of an inbox row (N5).** A row whose `notifiable` is of
+  the type `Conversation` is a door: `Enter` opens that conversation where the
+  server lists and reads conversations, else the row's details as for any
+  other. The row names the conversation by its id alone, and its details would
+  say no more than the row does. It opens in the messages of the same choice, of
+  all organisations or of one: both parts of it are read, whatever the memory
+  holds, and page 1 of the list beside it. `Esc` goes back to the inbox while the
+  focus stays in the pane (a look at the agents with `A` keeps it); once it was
+  in the list, `Esc` is the messages' own. It is marked as read as anywhere (N3),
+  and the server reads the row with it, so the row has left the inbox you come
+  back to; `r` on the row still marks it without opening anything.
 * **Meetings (K7a).** On a server whose `/me` lists `meetings.list` (the
   core's R8, REST API 1.10.0) every organisation has a Meetings entry under
   its tickets; without it there is none, and nothing else changes. It opens
@@ -549,7 +561,7 @@ navigation again.
   shows: the selected row of the inbox (a row without a ticket too), the
   row whose details are open, or the notification the ticket in the pane
   was opened from. One key, no confirmation; opening, previewing, paging
-  and expanding never mark. The permission comes from `/me` alone:
+  and expanding never mark (but a conversation does, N3). The permission comes from `/me` alone:
   `read_only` false offers the key, true hides and refuses it ("Read-only
   token"), a missing field hides it as "Write permission unknown", and a
   server without `mark_notification_read` as unsupported; the profile's
@@ -1232,8 +1244,9 @@ word. Each can be read (N2, `/api/v1/conversations/:id` and its `/posts`, the
 newest page or the one `before` or `after` a position): #1 to #4 as recorded, with a file in #1 and a system entry
 in #2 and #4; #5 has a file whose name tries to reach the terminal too; #7
 has 70 messages, more than two pages. The read mark (N3, `POST …/read`) moves
-forward alone, and the conversation, the list and the counts follow it; the
-inbox here has no row about a conversation, so its counts stay. A reply (N4,
+forward alone, and the conversation, the list and the counts follow it, and
+row 8 of the first organisation's inbox, which is about #1 (N5): it is read once
+#1 has nothing unread. A reply (N4,
 `POST …/posts`) is written behind the last entry, marks the conversation as
 read up to `seen_up_to` and no further, and is refused in the core's order: the
 conversation, a blank text, one nobody else is in (#2), an unknown

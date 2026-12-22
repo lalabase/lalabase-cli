@@ -548,6 +548,9 @@ func (m Model) open() (Model, tea.Cmd) {
 		switch {
 		case a.active != nil:
 			v := a.active
+			if n, ok := a.linkedConversation(); ok {
+				return m.openLinkedConversation(n)
+			}
 			if v.selected != "" {
 				// The details of another row: a ticket opened from a
 				// notification goes with them.
@@ -643,6 +646,9 @@ func (m Model) back() (Model, tea.Cmd) {
 			}
 			m.focus = view.List
 		case a.messages != nil:
+			if a.backToInbox() {
+				return m.activate(a.messages.org)
+			}
 			m.focus = view.List
 			return m, m.selectionChanged()
 		default:

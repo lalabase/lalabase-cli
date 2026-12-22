@@ -517,7 +517,7 @@ func (m Model) closeAgents() (Model, tea.Cmd) {
 	}
 	if a := m.app; m.focus == view.Object && a.detail == nil && (a.active == nil || a.active.opened == "") &&
 		(a.meetings == nil || a.meetings.index(a.meetings.selected) < 0) &&
-		(a.messages == nil || a.messages.index(a.messages.selected) < 0) {
+		(a.messages == nil || a.conversation == nil && a.messages.index(a.messages.selected) < 0) {
 		m.focus = view.List
 	}
 	return m, m.selectionChanged()

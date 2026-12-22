@@ -34,8 +34,11 @@ import (
 // conversationDetail is the conversation in the pane. Its two parts are read
 // and fail apart.
 type conversationDetail struct {
-	id   string
-	head conversationHead
+	id string
+	// fromInbox: it was opened from its inbox row, where Esc goes back to while
+	// the pane keeps the focus (conversation_doors.go).
+	fromInbox bool
+	head      conversationHead
 	// posts are every post held, the oldest first; key reads the newest page.
 	posts conversationPosts
 	// older is the read of the posts before the first one held.
@@ -162,16 +165,22 @@ func (m Model) openConversation() (Model, tea.Cmd) {
 }
 
 // conversationSelectionChanged follows what may have changed the selection or
-// the focus: the conversation goes when the focus is elsewhere and its row is
-// not the selected one; a pane that has the focus and holds none reads the
+// the focus: the conversation goes when the focus left for elsewhere and its row
+// is not the selected one; a pane that has the focus and holds none reads the
 // selected row's. One it holds is read again when its row has news, else that
 // is Enter's and R's.
 func (m Model) conversationSelectionChanged() tea.Cmd {
 	a := m.app
 	d := a.conversation
+	if m.focus == view.Agents && m.agentsFrom == view.Object {
+		// The focus comes back to the pane (closeAgents).
+		return nil
+	}
 	if m.focus != view.Object {
 		if d != nil && d.id != a.messages.selected {
 			a.dropConversation()
+		} else if d != nil {
+			d.fromInbox = false
 		}
 		return nil
 	}
@@ -193,13 +202,19 @@ func (a *app) selectedConversation() *conversationDetail {
 	if i < 0 || !a.conversationOn() {
 		return nil
 	}
-	if d := a.conversation; d != nil && d.id == v.selected {
+	return a.holdConversation(v.rows[i].ConversationHead)
+}
+
+// holdConversation makes the pane hold the conversation that head names, which
+// is what the client knows of it until it was read.
+func (a *app) holdConversation(head api.ConversationHead) *conversationDetail {
+	if d := a.conversation; d != nil && d.id == head.ID {
 		return d
 	}
 	a.dropConversation()
-	org := v.rows[i].Organisation.ID
-	d := &conversationDetail{id: v.selected, atEnd: true}
-	d.head.record.ConversationHead = v.rows[i].ConversationHead
+	org := head.Organisation.ID
+	d := &conversationDetail{id: head.ID, atEnd: true}
+	d.head.record.ConversationHead = head
 	d.head.key, d.posts.key = a.conversationKey(org, d.id), a.conversationPostsKey(org, d.id)
 	if e, ok := a.store.Get(d.head.key); ok {
 		if record, ans := api.DecodeConversationREST(transport.Answer{Class: transport.Object, Payload: e.Payload, Status: 200, Sent: true}); ans.OK() && gateway.CheckConversation(d.head.key, record) == nil {
@@ -513,7 +528,9 @@ func (m Model) conversationColumn() present.Column {
 			return m.conversationFactsColumn(a.messages.selected)
 		}
 		c := m.conversationFactsColumn(d.id)
-		c.Notice = d.notice(a.standing(d))
+		if c.Notice = d.notice(a.standing(d)); a.messages.index(d.id) < 0 {
+			c.Text = present.Body{} // the notice says it all
+		}
 		return c
 	}
 	head := d.head.record

@@ -241,9 +241,9 @@ const textInvalidPost = "Diese Nachricht gehört nicht zu der Unterhaltung."
 
 // markConversation is POST /api/v1/conversations/:id/read (N3): the person's
 // mark moves forward to the post named, never back, and what others wrote
-// behind it stays unread. The fixture's inbox has no row about a conversation
-// that the core would read with it. What was served before is not changed: the
-// maps are copies.
+// behind it stays unread. The inbox row about the conversation is read with it
+// once nothing is left. What was served before is not changed: the maps are
+// copies.
 func (f *Fixture) markConversation(w http.ResponseWriter, r *http.Request, req Request) {
 	id := recordWrite(r.URL.Path, "conversations", "read")
 	var body struct {
@@ -306,6 +306,11 @@ func (f *Fixture) readTo(id string, position int) map[string]any {
 		}
 	}
 	f.conversations = rows
+	for _, row := range f.rows[OrgA] {
+		if about, _ := row["notifiable"].(map[string]any); unread == 0 && about["id"] == id {
+			row["read"], row["read_at"], row["state"] = true, writeStamp, "read"
+		}
+	}
 	return map[string]any{"id": id, "read_position": position, "unread": unread, "unread_conversations": left}
 }
 

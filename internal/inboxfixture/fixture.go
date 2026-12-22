@@ -124,6 +124,8 @@ const (
 	// RowsA and RowsB are the unread rows of each: two pages for A.
 	RowsA = 30
 	RowsB = 3
+	// RowConversation is A's row about its first conversation (N5).
+	RowConversation = 8
 )
 
 // Request is one request the fixture saw, for a test's assertions. The
@@ -341,7 +343,11 @@ func New(scenario Scenario, contractJSON []byte, opts ...Option) (*Fixture, erro
 	}
 	b["id"], b["name"], b["subdomain"] = OrgB, "Südwind AG", "suedwind"
 	f.orgs = []map[string]any{a, b}
-	template, err := recordedRow(file)
+	template, err := recordedRow(file, "list_notifications")
+	if err != nil {
+		return nil, err
+	}
+	aboutTalk, err := recordedRow(file, "conversation_notifications")
 	if err != nil {
 		return nil, err
 	}
@@ -349,6 +355,7 @@ func New(scenario Scenario, contractJSON []byte, opts ...Option) (*Fixture, erro
 	// ticket a notification names can be opened (C1f); B has no projects,
 	// its rows name tickets the fixture does not have.
 	f.rows[OrgA] = synthesise(template, a, 1, RowsA, websiteTicket)
+	aboutConversation(f.rows[OrgA][RowConversation-1], aboutTalk)
 	f.rows[OrgB] = synthesise(template, b, 101, RowsB, func(number int) (string, string) {
 		return fmt.Sprintf("00000000-0000-4000-8000-%012d", 200000+number), fmt.Sprintf("Ticket %d of %s", number, b["name"])
 	})
@@ -393,12 +400,12 @@ func websiteTicket(number int) (string, string) {
 	return TicketID(ProjectWebsite, number), title
 }
 
-// recordedRow is the one notification the contract records, as the
-// template of every synthetic row.
-func recordedRow(file contractFile) (map[string]any, error) {
-	ex, ok := file.Contract.MCP.Calls["list_notifications"]["ok"]
+// recordedRow is the first notification the contract records in a group: the
+// one of a ticket is the template of every synthetic row.
+func recordedRow(file contractFile, group string) (map[string]any, error) {
+	ex, ok := file.Contract.MCP.Calls[group]["ok"]
 	if !ok {
-		return nil, errors.New("inbox fixture: the contract copy records no list_notifications")
+		return nil, errors.New("inbox fixture: the contract copy records no " + group)
 	}
 	var body struct {
 		Result struct {
@@ -408,13 +415,13 @@ func recordedRow(file contractFile) (map[string]any, error) {
 		} `json:"result"`
 	}
 	if err := json.Unmarshal(ex.Response.Body, &body); err != nil || len(body.Result.Content) == 0 {
-		return nil, errors.New("inbox fixture: the recorded list_notifications has no text")
+		return nil, errors.New("inbox fixture: the recorded " + group + " has no text")
 	}
 	var page struct {
 		Data []map[string]any `json:"data"`
 	}
 	if err := json.Unmarshal([]byte(body.Result.Content[0].Text), &page); err != nil || len(page.Data) == 0 {
-		return nil, errors.New("inbox fixture: the recorded list_notifications has no row")
+		return nil, errors.New("inbox fixture: the recorded " + group + " has no row")
 	}
 	return page.Data[0], nil
 }
@@ -461,6 +468,16 @@ func synthesise(template, org map[string]any, first, n int, ticketOf func(number
 		rows = append(rows, row)
 	}
 	return rows
+}
+
+// aboutConversation makes row the recorded one about a conversation, with the id
+// and the time it has here.
+func aboutConversation(row, recorded map[string]any) {
+	for k, v := range recorded {
+		if k != "id" && !strings.HasSuffix(k, "_at") {
+			row[k] = v
+		}
+	}
 }
 
 // withServerVersion is the recorded initialize with another server

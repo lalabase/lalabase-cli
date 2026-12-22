@@ -170,11 +170,12 @@ func TestTheReadMarkMovesForwardAlone(t *testing.T) {
 	for i, c := range []struct {
 		upTo, key               string
 		read, unread, all, left int
+		inbox                   int
 	}{
-		{post(3), "key-00000001", 3, 1, UnreadConversations, 1},
-		{post(1), "key-00000002", 3, 1, UnreadConversations, 1},
-		{post(4), "key-00000003", 4, 0, UnreadConversations - 1, 0},
-		{post(3), "key-00000001", 3, 1, UnreadConversations, 0}, // the first answer again
+		{post(3), "key-00000001", 3, 1, UnreadConversations, 1, RowsA},
+		{post(1), "key-00000002", 3, 1, UnreadConversations, 1, RowsA},
+		{post(4), "key-00000003", 4, 0, UnreadConversations - 1, 0, RowsA - 1},
+		{post(3), "key-00000001", 3, 1, UnreadConversations, 0, RowsA - 1}, // the first answer again
 	} {
 		mark, ans := a.MarkConversationRead(ctx, id, c.upTo, c.key)
 		if want := (api.ConversationMark{ID: id, ReadPosition: c.read, Unread: c.unread, UnreadConversations: c.all}); mark != want || ans.Status != http.StatusOK {
@@ -184,6 +185,10 @@ func TestTheReadMarkMovesForwardAlone(t *testing.T) {
 		list, _ := api.DecodeConversationsREST(a.ConversationsRESTAnswer(ctx, api.ConversationQuery{}))
 		if head.Unread != c.left || list.Data[0].Unread != c.left {
 			t.Errorf("%d: %d unread in the head, %d in the row, want %d", i, head.Unread, list.Data[0].Unread, c.left)
+		}
+		// The inbox row about it goes once nothing is left to read (N5).
+		if inbox, _ := a.Notifications(ctx, api.NotificationQuery{Status: "unread", OrganisationID: OrgA}); inbox.Meta.UnreadTotal != c.inbox {
+			t.Errorf("%d: %d in the inbox, want %d", i, inbox.Meta.UnreadTotal, c.inbox)
 		}
 	}
 	if n := len(f.Mutations()); n != 3 {

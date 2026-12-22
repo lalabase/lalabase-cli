@@ -158,7 +158,7 @@ func TestPTYConversationFlow(t *testing.T) {
 				t.Fatal(err)
 			}
 			c.act(t, keyEsc, width, "> Conversation 7", "enter open")
-			c.act(t, keyEsc, width, "enter open messages", "33", "30")
+			c.act(t, keyEsc, width, "enter open messages", "32", "29")
 			if err := c.send("q"); err != nil {
 				t.Fatal(err)
 			}
@@ -237,7 +237,7 @@ func TestPTYReply(t *testing.T) {
 			if err := c.until("the inbox read after the reply", readyLimit, func() bool { return inboxReadAfterMarks(f, 1) }); err != nil {
 				t.Fatal(err)
 			}
-			c.act(t, keyEsc, width, "enter open messages", "33", "30")
+			c.act(t, keyEsc, width, "enter open messages", "32", "29")
 			c.quit(t)
 			sent := repliesOf(f)
 			if len(sent) != 1 || sent[0].Status != 201 || sent[0].Args["body"] != "Ja, das\npasst gut." || sent[0].Args["seen_up_to"] != lastOfRecorded {
@@ -288,6 +288,43 @@ const (
 	// lastOfRecorded is the newest message of the first conversation.
 	lastOfRecorded = "00000000-0000-4000-8000-000000000134"
 )
+
+// An inbox row about a conversation (N5) through a real terminal, at 80 and 120
+// columns: Enter opens the conversation, Esc goes back to the inbox, which has
+// one row less, since what was read there is read here too.
+func TestPTYTheInboxRowOfAConversation(t *testing.T) {
+	t.Parallel()
+
+	const row = "> 2 neue Nachrichten"
+	for _, width := range []uint16{80, 120} {
+		t.Run(fmt.Sprint(width), func(t *testing.T) {
+			f, url := fixtureServer(t, inboxfixture.Normal)
+			home := t.TempDir()
+			c := startDisk(t, inboxfixture.Normal, width, url, home)
+			openInboxA(t, c, width)
+			c.act(t, strings.Repeat(keyDown, inboxfixture.RowConversation-1), width, row, "enter open")
+			c.act(t, keyEnter, width, "Hier ist es.", "Passt dir Donnerstag für die Durchsicht?", offerReply, "esc inbox")
+			if err := c.until("the inbox read after the mark", readyLimit, func() bool { return inboxReadAfterMarks(f, 1) }); err != nil {
+				t.Fatal(err)
+			}
+			c.act(t, keyEsc, width, "Nordlicht GmbH › Inbox · page 1 of 2", "enter details")
+			if c.screenShows(width, "2 neue Nachrichten") {
+				t.Fatalf("the row is still there:\n%s", strings.Join(c.screen(24, int(width)), "\n"))
+			}
+			c.act(t, keyEsc, width, "enter open inbox", "32", "29", unreadCount(width, 3))
+			c.quit(t)
+			if err := terminalOutputError(c.bytes()); err != nil {
+				t.Fatal(err)
+			}
+			// The list may land while the mark is out; then what the conversation
+			// is gets read once more.
+			if reads := conversationReads(f); reads["conversations.show"] > 2 || reads["conversations.posts"] != 1 || reads["conversations.read"] != 1 {
+				t.Errorf("one look read %v", reads)
+			}
+			noConversationOnDisk(t, home, "Hier ist es", "test_document")
+		})
+	}
+}
 
 // openOffer goes into the first conversation.
 func openOffer(t *testing.T, c *terminalProcess, width uint16) {
