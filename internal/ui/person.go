@@ -212,14 +212,15 @@ func (m Model) personColumn() present.Column {
 		c.Text = uitext.Body(uitext.NoItem)
 		return c
 	}
+	d, selected := a.person, a.personSelected()
 	var t ticketLines
-	if a.personSelected() && a.person.known {
-		t = a.personCard(a.person.record)
+	if selected && d.known {
+		t = a.personCard(d.record)
 	} else {
 		t = a.personFacts(v.rows[i])
 	}
-	if a.personSelected() {
-		c.Notice = a.person.notice(uitext.NoItem, false)
+	if selected {
+		c.Notice = d.notice(uitext.NoItem, false)
 	}
 	c.Text, c.Styles, c.Offset = present.NewBody(strings.Join(t.lines, "\n")), t.styles, v.offset
 	return c
@@ -250,9 +251,11 @@ func (a *app) personCard(p api.Person) ticketLines {
 				continue
 			}
 			var holders []string
-			for _, id := range value.OrganisationIDs {
-				if name, ok := names[id]; ok && several && f.Differs && !slices.Contains(holders, name) {
-					holders = append(holders, name)
+			if several && f.Differs {
+				for _, id := range value.OrganisationIDs {
+					if name, ok := names[id]; ok && !slices.Contains(holders, name) {
+						holders = append(holders, name)
+					}
 				}
 			}
 			rest := ""
@@ -270,12 +273,16 @@ func (a *app) personCard(p api.Person) ticketLines {
 		t.addLead(labelLine(uitext.LabelLastContact, a.lastContact(*l)), present.Plain, in, present.Faint)
 	}
 	for _, s := range p.Sources {
-		if s.Notes == nil || strings.TrimSpace(present.NewBody(*s.Notes).String()) == "" {
+		if s.Notes == nil {
+			continue
+		}
+		notes := strings.TrimSpace(present.NewBody(*s.Notes).String())
+		if notes == "" {
 			continue
 		}
 		t.add(plainLine, "")
 		t.add(present.LineStyle{RestStyle: present.Strong}, uitext.Fill(uitext.NotesFrom, names[s.Organisation.ID]).String())
-		t.add(plainLine, strings.TrimSpace(*s.Notes))
+		t.add(plainLine, notes)
 	}
 	return t
 }

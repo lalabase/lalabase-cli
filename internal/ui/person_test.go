@@ -12,8 +12,6 @@ import (
 	"github.com/gboyke/lalabase-cli/internal/ui/view"
 )
 
-func (h *harness) personText() string { return h.m.objectColumn().Text.String() }
-
 // P2: Enter reads the whole card and brings the focus to it: every value, with
 // the organisations that hold it only where they differ, the last contact, then
 // the notes of each organisation.
@@ -25,10 +23,10 @@ func TestEnterShowsEverythingKnownOfAPerson(t *testing.T) {
 		t.Fatalf("Enter offered %v, read %q", h.offers(OpenList), h.f.personReads())
 	}
 	open := h.press("enter")
-	if h.m.focus != view.Object || !strings.Contains(h.personText(), "Department: Design") {
-		t.Fatalf("the row's facts are not there meanwhile: focus %d\n%s", h.m.focus, h.personText())
+	if h.m.focus != view.Object || !strings.Contains(h.paneText(), "Department: Design") {
+		t.Fatalf("the row's facts are not there meanwhile: focus %d\n%s", h.m.focus, h.paneText())
 	}
-	if got := h.m.objectColumn().Notice.String(); got == "" {
+	if got := h.paneNotice(); got == "" {
 		t.Fatal("the pane does not say it loads")
 	}
 	h.drive(open)
@@ -37,7 +35,7 @@ func TestEnterShowsEverythingKnownOfAPerson(t *testing.T) {
 		"Email: anna@nordlicht.example (Nordlicht GmbH)\nEmail: anna@suedwind.example (S\u00fcdwind AG)\nPhone: +49 30 5550100\n" +
 		"Store: Kiefernweg 3 (Nordlicht GmbH)\nLast contact: 4 Jan (meeting) in S\u00fcdwind AG\n\n" +
 		"Notes from Nordlicht GmbH\nPrefers the morning.\nSpeaks French.\n\nNotes from S\u00fcdwind AG\nMet in Leipzig."
-	if got := h.personText(); got != want || h.m.objectColumn().Notice.String() != "" {
+	if got := h.paneText(); got != want || h.paneNotice() != "" {
 		t.Fatalf("the pane says\n%s", got)
 	}
 	if got := h.f.personReads(); !slices.Equal(got, []string{personID(orgA, 1)}) {
@@ -71,7 +69,7 @@ func TestAPersonOfOneOrganisationNamesItOnce(t *testing.T) {
 		return objectAnswer(map[string]any{"data": cardOf(row, []any{personField("email", "", true, map[string][]string{"a@b.example": {orgA}}, "a@b.example")})})
 	})
 	h.drive(h.press("enter"))
-	if got := h.personText(); got != "Anna Albers\nMember \u00b7 Nordlicht GmbH\n\nEmail: a@b.example\nLast contact: 4 Jan (meeting)" {
+	if got := h.paneText(); got != "Anna Albers\nMember \u00b7 Nordlicht GmbH\n\nEmail: a@b.example\nLast contact: 4 Jan (meeting)" {
 		t.Fatalf("%s", got)
 	}
 }
@@ -86,7 +84,7 @@ func TestACardCannotReachTheTerminal(t *testing.T) {
 	h.press("down")
 	h.press("down")
 	h.drive(h.press("enter"))
-	text := h.personText()
+	text := h.paneText()
 	for _, want := range []string{"Room 3", "pronouns: they", "Notes from S\u00fcdwind AG", "second line"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("no %q in\n%q", want, text)
@@ -146,8 +144,8 @@ func TestAPersonIsPreviewedAfterThePause(t *testing.T) {
 	h.waitFor("the card on the wire", func() bool { return len(h.f.personReads()) == 3 })
 	close(gate)
 	h.feed(h.receive(held), h.receive(opened))
-	if got := h.f.personReads(); len(got) != 3 || !strings.Contains(h.personText(), "Kiefernweg 3") {
-		t.Fatalf("read %q\n%s", got, h.personText())
+	if got := h.f.personReads(); len(got) != 3 || !strings.Contains(h.paneText(), "Kiefernweg 3") {
+		t.Fatalf("read %q\n%s", got, h.paneText())
 	}
 }
 
@@ -159,8 +157,8 @@ func TestAPersonThatFailsIsReadAgainOnlyByR(t *testing.T) {
 	h := newRESTHarness(t).openedPeople()
 	h.f.setPerson(func(string) transport.Answer { return restNotFound() })
 	h.drive(h.press("enter"))
-	if got := h.m.objectColumn().Notice.String(); got == "" || !strings.Contains(h.personText(), "Department: Design") || len(h.m.app.people.rows) != 25 {
-		t.Fatalf("%q\n%s", got, h.personText())
+	if got := h.paneNotice(); got == "" || !strings.Contains(h.paneText(), "Department: Design") || len(h.m.app.people.rows) != 25 {
+		t.Fatalf("%q\n%s", got, h.paneText())
 	}
 	for i := range 3 {
 		h.drive(h.feed(tea.WindowSizeMsg{Width: 120 + i, Height: 24})...)
@@ -176,13 +174,13 @@ func TestAPersonThatFailsIsReadAgainOnlyByR(t *testing.T) {
 		t.Fatal("R offered while the card is read")
 	}
 	h.drive(again)
-	if len(h.f.personReads()) != 2 || len(h.f.peopleReads()) != lists || !strings.Contains(h.personText(), "Kiefernweg 3") {
-		t.Fatalf("read %q, %d lists\n%s", h.f.personReads(), len(h.f.peopleReads()), h.personText())
+	if len(h.f.personReads()) != 2 || len(h.f.peopleReads()) != lists || !strings.Contains(h.paneText(), "Kiefernweg 3") {
+		t.Fatalf("read %q, %d lists\n%s", h.f.personReads(), len(h.f.peopleReads()), h.paneText())
 	}
 	h.f.setPerson(func(string) transport.Answer { return failing(transport.Temporary, 503) })
 	h.drive(h.press("R"))
-	if got := h.m.objectColumn().Notice.String(); got != "Possibly stale" || !strings.Contains(h.personText(), "Kiefernweg 3") {
-		t.Fatalf("%q\n%s", got, h.personText())
+	if got := h.paneNotice(); got != "Possibly stale" || !strings.Contains(h.paneText(), "Kiefernweg 3") {
+		t.Fatalf("%q\n%s", got, h.paneText())
 	}
 }
 
@@ -196,7 +194,7 @@ func TestALateCardShowsNobodyElse(t *testing.T) {
 	h.press("esc")
 	h.press("down")
 	h.drive(late)
-	if got := h.personText(); !strings.HasPrefix(got, "Bert\n") || h.m.app.person != nil {
+	if got := h.paneText(); !strings.HasPrefix(got, "Bert\n") || h.m.app.person != nil {
 		t.Fatalf("%+v\n%s", h.m.app.person, got)
 	}
 	late = h.press("enter")
@@ -221,7 +219,7 @@ func TestAServerWithoutTheCardShowsTheRow(t *testing.T) {
 	}
 	h.drive(h.press("enter"))
 	h.drive(h.press("right"))
-	if got := h.f.personReads(); len(got) != 0 || !strings.Contains(h.personText(), "Department: Design") || h.m.objectColumn().Notice.String() != "" {
-		t.Fatalf("read %q\n%s", got, h.personText())
+	if got := h.f.personReads(); len(got) != 0 || !strings.Contains(h.paneText(), "Department: Design") || h.paneNotice() != "" {
+		t.Fatalf("read %q\n%s", got, h.paneText())
 	}
 }

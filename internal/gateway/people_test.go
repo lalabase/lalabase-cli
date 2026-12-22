@@ -138,13 +138,15 @@ func TestAPersonTicketOutsideItsShapeSendsNothing(t *testing.T) {
 		area Area
 		edit func(k *cache.Key)
 	}{
-		"nobody":          {Person, func(k *cache.Key) { k.Ticket = "" }},
-		"a project":       {Person, func(k *cache.Key) { k.Project = website }},
-		"a page":          {Person, func(k *cache.Key) { k.Page = 1 }},
-		"a search":        {Person, func(k *cache.Key) { k.Query = "a" }},
-		"a status":        {Person, func(k *cache.Key) { k.Status = "new" }},
-		"a page of posts": {Person, func(k *cache.Key) { k.PostsPage = 1 }},
-		"another area":    {People, func(*cache.Key) {}},
+		"nobody":               {Person, func(k *cache.Key) { k.Ticket = "" }},
+		"a project":            {Person, func(k *cache.Key) { k.Project = website }},
+		"a page":               {Person, func(k *cache.Key) { k.Page = 1 }},
+		"a search":             {Person, func(k *cache.Key) { k.Query = "a" }},
+		"a status":             {Person, func(k *cache.Key) { k.Status = "new" }},
+		"a page of posts":      {Person, func(k *cache.Key) { k.PostsPage = 1 }},
+		"all of them":          {Person, func(k *cache.Key) { k.Global = true }},
+		"another organisation": {Person, func(k *cache.Key) { k.Organisation = website }},
+		"another area":         {People, func(*cache.Key) {}},
 	} {
 		k := personKey(ns)
 		c.edit(&k)

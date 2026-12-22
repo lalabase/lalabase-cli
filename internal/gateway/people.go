@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/gboyke/lalabase-cli/internal/api"
@@ -116,12 +117,15 @@ func (g *Gateway) Person(ctx context.Context, t Ticket) tea.Cmd {
 // organisation it names first, no other option, in its own area.
 func CheckPersonTicket(t Ticket) error {
 	k := t.Key
+	org, _, _ := strings.Cut(k.Ticket, ":")
+	want := k.Namespace().Key(api.PersonRESTSpec.Name)
+	want.Organisation, want.Ticket = org, k.Ticket
 	switch {
 	case k.Operation != api.PersonRESTSpec.Name:
 		return fmt.Errorf("person: a ticket of %q", k.Operation)
 	case k.Organisation == "" || k.Ticket == "":
 		return errors.New("person: no organisation or no person")
-	case k != k.Resource() || k.Status != "" || k.Global || k.Project != "":
+	case k != want:
 		return errors.New("person: an option the read does not have")
 	case t.Area != Person:
 		return errors.New("person: another area")
