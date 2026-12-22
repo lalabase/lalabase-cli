@@ -75,6 +75,32 @@ func TestTheCursorGoesOnAfterAMark(t *testing.T) {
 	next := a.active.rows[3].ID
 	h.drive(h.press("r"))
 	on("after three rows left", next)
+
+	// The only row of the last page: the page before comes, and the cursor is on
+	// its last row, the one before, not on its first.
+	h = newHarness(t)
+	h.f.set(func(q api.NotificationQuery) transport.Answer {
+		rows := slices2(h.d.rows(orgA, 1, 26), h.f.readIDs())
+		return pageAnswer(q.Page, q.PerPage, len(rows), len(rows), slice(rows, q.Page, q.PerPage), map[string]int{orgA: len(rows)})
+	})
+	h.start()
+	h.drive(h.choose(orgA))
+	h.drive(h.press("]"))
+	a = h.m.app
+	if a.active.page != 2 || len(a.active.rows) != 1 {
+		t.Fatalf("setup: page %d with %d rows", a.active.page, len(a.active.rows))
+	}
+	h.drive(h.press("r"))
+	if a.active.page != 1 || len(a.active.rows) != 25 {
+		t.Fatalf("after the correction: page %d with %d rows", a.active.page, len(a.active.rows))
+	}
+	on("after the only row of the last page", a.active.rows[24].ID)
+	// That was the correction's alone: the next r goes on as before.
+	h.press("up")
+	h.press("up")
+	next = a.active.rows[23].ID
+	h.drive(h.press("r"))
+	on("after r on the corrected page", next)
 }
 
 // 1. Permission: read_only false offers r, true hides and refuses it, a

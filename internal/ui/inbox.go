@@ -260,7 +260,7 @@ func (m Model) correctPage() (Model, tea.Cmd) {
 	v.corrected = true
 	a.moveInbox()
 	v.page, v.key.Page = last, last
-	v.known, v.loading = false, true
+	v.known, v.loading, v.fromBelow = false, true, true
 	a.remember()
 	return m, a.issue(gateway.Inbox, v.key, forInbox, queue.User)
 }

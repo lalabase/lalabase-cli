@@ -140,6 +140,9 @@ type inboxView struct {
 	// order is the ids of the page as the cursor last stood on it, which say
 	// what followed its row once that has left.
 	order []string
+	// fromBelow: the page shown was corrected from beyond its end (the last page
+	// shrank away), so the cursor comes from below its last row.
+	fromBelow bool
 	// corrected: the one page correction after a shrink was done; an
 	// explicit R frees it again.
 	corrected bool
@@ -163,6 +166,7 @@ func (v *inboxView) reselect() {
 	if v.index(v.selected) < 0 {
 		v.selected = v.successor()
 	}
+	v.fromBelow = false
 	v.order = make([]string, len(v.rows))
 	for i, row := range v.rows {
 		v.order[i] = row.ID
@@ -175,10 +179,14 @@ func (v *inboxView) reselect() {
 // successor is the row the cursor goes to when its own has left, most often
 // because it was marked as read: the next one below that is still there, so that
 // r again is about the next row and not about one nobody looked at. Below the
-// last of them it is the row that moved up. The first where nothing is known.
+// last of them it is the row that moved up; on a page corrected from below, its
+// last row. The first where nothing is known.
 func (v *inboxView) successor() string {
 	if len(v.rows) == 0 {
 		return ""
+	}
+	if v.fromBelow {
+		return v.rows[len(v.rows)-1].ID
 	}
 	if at := slices.Index(v.order, v.selected); at >= 0 {
 		for _, id := range v.order[at+1:] {

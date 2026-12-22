@@ -696,8 +696,8 @@ brings the navigation again.
   server's, never counted down by the client, and a row missing from the
   reloaded page proves nothing. When the row has left, the cursor goes to the
   one that followed it (at the end of a page to the row that moved up, else to
-  the one before), so `r` again is about the next notification. After the reads
-  landed an explicit `r` on an unknown or refused target is a new operation with
+  the one before, on the page before when the last page has gone), so `r`
+  again is about the next notification. After the reads landed an explicit `r` on an unknown or refused target is a new operation with
   a new key; `R` reads, it never writes. A 401 on a write ends the session, also when its
   target was left meanwhile.
 * **Booking time (K6).** `b` on the ticket in the focused pane opens a box
