@@ -449,3 +449,78 @@ func TestNoConversationReachesTheDisk(t *testing.T) {
 		}
 	}
 }
+
+// A read again keeps the selected conversation and the scroll of its facts
+// while it is there, wherever it moved; once it is gone the first is
+// selected, from the top. Up at the top stays there.
+func TestTheSelectedConversationOutlivesARead(t *testing.T) {
+	t.Parallel()
+
+	h := newMessagesHarness(t)
+	h.openMessages(orgA)
+	v := h.m.app.messages
+	v.selected, v.offset = talkUntitled, 2
+	rows := conversationRows(t, orgA)
+	h.serveConversations(map[string][]api.ConversationRow{orgA: rows[1:]})
+	h.drive(h.press("R"))
+	if v.selected != talkUntitled || v.offset != 2 || v.rows[0].ID != talkAlone {
+		t.Fatalf("after a read: %s at line %d", v.selected, v.offset)
+	}
+	h.serveConversations(map[string][]api.ConversationRow{orgA: slices.Delete(slices.Clone(rows), 2, 3)})
+	h.drive(h.press("R"))
+	if v.selected != talkOffer || v.offset != 0 {
+		t.Fatalf("after it went: %s at line %d", v.selected, v.offset)
+	}
+	h.press("up")
+	if v.selected != talkOffer {
+		t.Fatalf("up from the top chose %s", v.selected)
+	}
+}
+
+// Moving through the rows is offered when there is somewhere to move.
+func TestOneConversationOffersNoMove(t *testing.T) {
+	t.Parallel()
+
+	h := newMessagesHarness(t)
+	h.serveConversations(map[string][]api.ConversationRow{orgA: conversationRows(t, orgA)[:1], orgB: conversationRows(t, orgB)})
+	h.openMessages(orgA)
+	if h.offers(Up) {
+		t.Fatalf("one row offers %q", h.actionsOf())
+	}
+	h.drive(h.chooseMessages(orgB))
+	if !h.offers(Up) {
+		t.Fatalf("two rows offer %q", h.actionsOf())
+	}
+}
+
+// What memory holds for the list is shown at once only while it still is
+// the answer to the question; anything else is forgotten, not shown.
+func TestAPageInMemoryThatNoLongerChecksIsForgotten(t *testing.T) {
+	t.Parallel()
+
+	h := newMessagesHarness(t)
+	h.start()
+	key := h.m.app.messagesKey(orgA)
+	var page api.ConversationPage
+	page.Data = conversationRows(t, orgB)
+	page.Meta.Page, page.Meta.PerPage, page.Meta.Total = 1, gateway.ConversationPageSize, len(page.Data)
+	page.Meta.ByOrganisation = []api.ConversationCount{{Ref: api.Ref{ID: orgB, Name: "Südwind AG"}}}
+	if _, ans := api.DecodeConversationsREST(objectAnswer(page)); !ans.OK() {
+		t.Fatalf("the page does not read: %q", ans.Message)
+	}
+	h.m.app.store.Apply(key, cache.Replace, objectAnswer(page).Payload, h.now)
+	if _, ok := h.m.app.store.Get(key); !ok {
+		t.Fatal("nothing in memory: this test proves nothing then")
+	}
+	reload := h.chooseMessages(orgA)
+	if v := h.m.app.messages; len(v.rows) != 0 || v.cached {
+		t.Fatalf("another organisation's page was shown: %+v", v.rows)
+	}
+	if _, ok := h.m.app.store.Get(key); ok {
+		t.Fatal("the page that no longer checks stayed in memory")
+	}
+	h.drive(reload)
+	if v := h.m.app.messages; len(v.rows) != gateway.ConversationPageSize || v.selected != talkOffer {
+		t.Fatalf("the read: %d rows, %s", len(v.rows), v.selected)
+	}
+}

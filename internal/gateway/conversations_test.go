@@ -103,9 +103,14 @@ func TestAConversationPageThatAnswersAnotherQuestionIsRefused(t *testing.T) {
 		edit func(b map[string]any)
 		ok   bool
 	}{
-		"as asked":                        {1, func(map[string]any) {}, true},
-		"past the end, the last":          {3, func(map[string]any) {}, true},
-		"past the end, not last":          {4, func(b map[string]any) { meta(b)["total"] = 60 }, false},
+		"as asked":               {1, func(map[string]any) {}, true},
+		"past the end, the last": {3, func(map[string]any) {}, true},
+		"past the end, not last": {4, func(b map[string]any) { meta(b)["total"] = 60 }, false},
+		// The last page counts a partial one: 29 rows are two pages.
+		"past the end, a partial last page": {3, func(b map[string]any) { meta(b)["page"], meta(b)["total"] = 2, 29 }, true},
+		"past the end, before the last":     {3, func(b map[string]any) { meta(b)["total"] = 29 }, false},
+		// No conversation at all still has a page 1.
+		"past the end of none":            {2, func(b map[string]any) { b["data"], meta(b)["total"] = []any{}, 0 }, true},
 		"another page":                    {1, func(b map[string]any) { meta(b)["page"], meta(b)["total"] = 2, 60 }, false},
 		"the last page, not past the end": {1, func(b map[string]any) { meta(b)["page"], meta(b)["total"] = 2, 26 }, false},
 		"an earlier page":                 {2, func(b map[string]any) { meta(b)["total"] = 60 }, false},
@@ -150,6 +155,12 @@ func TestAConversationsTicketOutsideItsShapeSendsNothing(t *testing.T) {
 		"a search":        {Conversations, func(k *cache.Key) { k.Query = "x" }},
 		"one of them":     {Conversations, func(k *cache.Key) { k.Ticket = login }},
 		"a page of posts": {Conversations, func(k *cache.Key) { k.PostsPage = 1 }},
+		"a status":        {Conversations, func(k *cache.Key) { k.Status = "open" }},
+		"posts per page":  {Conversations, func(k *cache.Key) { k.PostsPerPage = 25 }},
+		"the newest":      {Conversations, func(k *cache.Key) { k.Newest = true }},
+		"attachments":     {Conversations, func(k *cache.Key) { k.AttachmentsPage = 1 }},
+		"the full text":   {Conversations, func(k *cache.Key) { k.FullText = true }},
+		"one post":        {Conversations, func(k *cache.Key) { k.Post = "p" }},
 		"another area":    {Inbox, func(*cache.Key) {}},
 	} {
 		k := good
@@ -164,6 +175,15 @@ func TestAConversationsTicketOutsideItsShapeSendsNothing(t *testing.T) {
 	}
 	if err := CheckReadTicket(scope.Begin(Conversations, good, queue.User)); err != nil {
 		t.Fatal(err)
+	}
+	// Called on its own, the read refuses a ticket of another operation.
+	other := good
+	other.Operation = api.MeetingsRESTSpec.Name
+	if r := result(t, run(gw.Conversations(context.Background(), scope.Begin(Conversations, other, queue.User)))).(ConversationsResult); r.Answer.Class != transport.InvalidInput {
+		t.Errorf("another operation: %v %q", r.Answer.Class, r.Answer.Message)
+	}
+	if got := srv.requests(); len(got) != 0 {
+		t.Fatalf("sent %q", got)
 	}
 }
 
