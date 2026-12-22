@@ -211,6 +211,16 @@ func TestAConversationWithoutAFieldIsRefused(t *testing.T) {
 			}
 		}
 	}
+	// A person of the list without an id: a name alone says nobody.
+	var body map[string]any
+	if err := json.Unmarshal(recordedREST(t, conversationGroup, "ok"), &body); err != nil {
+		t.Fatal(err)
+	}
+	delete(body["data"].(map[string]any)["people"].([]any)[0].(map[string]any), "id")
+	payload, _ := json.Marshal(body)
+	if _, ans := DecodeConversationREST(transport.Answer{Class: transport.Object, Payload: payload, Status: 200, Sent: true}); ans.OK() {
+		t.Error("a person without an id was taken")
+	}
 }
 
 // What the spec cannot say: the posts in their order, each once, no number

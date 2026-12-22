@@ -62,6 +62,14 @@ func TestEveryConversationOfTheListOpens(t *testing.T) {
 	if _, ans := api.DecodeConversationPostsREST(a.ConversationPostsRESTAnswer(ctx, ConversationID(1), 101)); ans.Class != transport.InvalidInput {
 		t.Errorf("101 posts: %v", ans.Class)
 	}
+	// The other bound: one post is a page, none is refused (the adapter
+	// sends no per_page for 0, so it goes out by hand).
+	if page, ans := api.DecodeConversationPostsREST(a.ConversationPostsRESTAnswer(ctx, ConversationID(1), 1)); !ans.OK() || len(page.Data) != 1 || !*page.Meta.Older {
+		t.Errorf("1 post: %v, %d posts", ans.Class, len(page.Data))
+	}
+	if ans := c.Get(ctx, "/api/v1/conversations/"+ConversationID(1)+"/posts?per_page=0"); ans.Class != transport.InvalidInput {
+		t.Errorf("0 posts: %v", ans.Class)
+	}
 	if last := f.Requests()[len(f.Requests())-1]; last.Route != "conversations.posts" {
 		t.Errorf("logged as %q", last.Route)
 	}

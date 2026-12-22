@@ -522,6 +522,38 @@ func TestRReadsNoPartThatIsOut(t *testing.T) {
 	}
 }
 
+// A result lands only in the conversation whose key it carries: one the pane
+// no longer holds changes nothing there, whichever part it is.
+func TestAResultOfAnotherConversationLandsNowhere(t *testing.T) {
+	t.Parallel()
+
+	h := newMessagesHarness(t)
+	h.openTalk(orgA, talkOffer)
+	gate := make(chan struct{})
+	h.f.mu.Lock()
+	h.f.gate, h.f.gateTalk = gate, true
+	h.f.mu.Unlock()
+	batch, _ := h.press("R")().(tea.BatchMsg)
+	if len(batch) != 2 {
+		t.Fatalf("%d commands", len(batch))
+	}
+	parts := []<-chan tea.Msg{h.background(batch[0]), h.background(batch[1])}
+	h.waitFor("both reads on the wire", func() bool { return len(h.f.talkReads()) == 4 })
+	// The pane holds another conversation while the reads of the first are
+	// still awaited.
+	a := h.m.app
+	other := &conversationDetail{id: talkAlone, atEnd: true}
+	other.head.key, other.posts.key = a.conversationKey(orgA, talkAlone), a.conversationPostsKey(orgA, talkAlone)
+	a.conversation = other
+	close(gate)
+	for _, part := range parts {
+		h.feed(h.receive(part))
+	}
+	if other.head.known || other.posts.known || other.gen != 0 || other.head.record.ID != "" || len(other.posts.page.Data) != 0 {
+		t.Fatalf("another conversation's answers landed: %+v", other)
+	}
+}
+
 // Each part fails for itself: the posts show under the row's name without the
 // head, and what went wrong stands above them. Enter and R read what is
 // missing, the arrow does not.
@@ -630,7 +662,14 @@ func TestAConversationNoLongerReadLeavesThePane(t *testing.T) {
 		"the posts": func(f *fakes) { f.setTalk(nil, gone) },
 	} {
 		h := newMessagesHarness(t)
+		// The list names it otherwise than its head does.
+		rows, listTitle := conversationRows(t, orgA), "Angebot, as the list names it"
+		rows[0].Title = &listTitle
+		h.serveConversations(map[string][]api.ConversationRow{orgA: rows, orgB: conversationRows(t, orgB)})
 		h.openTalk(orgA, talkOffer)
+		if got := h.m.objectColumn().Title.String(); rows[0].ID != talkOffer || got != "Angebot Relaunch" {
+			t.Fatalf("%s: opened as %q", name, got)
+		}
 		set(h.f)
 		h.drive(h.press("R"))
 		a, c := h.m.app, h.m.objectColumn()
@@ -660,11 +699,11 @@ func TestAConversationNoLongerReadLeavesThePane(t *testing.T) {
 			t.Errorf("%s: the arrow read %d parts again", name, n)
 		}
 		// Read again, the posts come and the head fails: the posts stand
-		// under the row's name, not under none.
+		// under the row's name, not under none, nor the head's gone.
 		posts := recordedTalk(t).posts("ok")
 		h.f.setTalk(func(string) transport.Answer { return failing(transport.Temporary, 503) }, func(string) transport.Answer { return objectAnswer(posts) })
 		h.drive(h.press("R"))
-		if c := h.m.objectColumn(); h.m.shownConversation() == nil || c.Title.String() != "Angebot Relaunch" || strings.Contains(h.talkText(), "Unnamed organisation") {
+		if c := h.m.objectColumn(); h.m.shownConversation() == nil || c.Title.String() != listTitle || !slices.Contains(metaText(c), "Nordlicht GmbH") {
 			t.Errorf("%s: read again, title %q\n%s", name, c.Title.String(), h.talkText())
 		}
 	}
