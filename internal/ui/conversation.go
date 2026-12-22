@@ -274,27 +274,28 @@ func (a *app) readPosts(d *conversationDetail) tea.Cmd {
 	return a.issue(gateway.Conversation, k, forConversation, queue.User)
 }
 
-// later: the server's time a is after b. One that is no time, "" for none yet,
-// is later than any other.
+// later: the server's time a is after b. "" is none yet: anything is later than
+// it, and it is later than nothing. Of two that are no times any other is later.
 func later(a, b string) bool {
 	at, err := time.Parse(time.RFC3339, a)
 	before, none := time.Parse(time.RFC3339, b)
 	if err != nil || none != nil {
-		return a != b
+		return a != "" && a != b
 	}
 	return at.After(before)
 }
 
-// heard follows a part that landed: the head names the last entry and its time,
-// and the posts follow it too once they hold it. A list that names the same
-// entry later is no news.
+// heard follows a part that landed: the head names the time of the last entry,
+// and the last post held is one. A list that names the same entry later is no
+// news.
 func (d *conversationDetail) heard() {
-	at, posts := d.head.record.LastPostAt, d.posts.page.Data
-	if later(at, d.head.asOf) {
+	if at := d.head.record.LastPostAt; later(at, d.head.asOf) {
 		d.head.asOf = at
 	}
-	if len(posts) > 0 && posts[len(posts)-1].Position >= d.head.record.LastPostPosition && later(at, d.posts.asOf) {
-		d.posts.asOf = at
+	if posts := d.posts.page.Data; len(posts) > 0 {
+		if at := posts[len(posts)-1].CreatedAt; later(at, d.posts.asOf) {
+			d.posts.asOf = at
+		}
 	}
 }
 

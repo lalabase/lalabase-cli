@@ -226,6 +226,7 @@ func TestTheDoorReadsWhatTheMemoryHolds(t *testing.T) {
 
 	h := newMessagesHarness(t)
 	h.aboutTalks(talkOffer)
+	h.f.setTalk(nil, longTalk(60))
 	h.openTalk(orgA, talkOffer)
 	h.drive(h.choose(orgA))
 	open := h.press("enter")
@@ -233,6 +234,9 @@ func TestTheDoorReadsWhatTheMemoryHolds(t *testing.T) {
 		t.Errorf("the memory shows nothing: %q", h.paneNotice())
 	}
 	h.drive(open)
+	if got := h.sight(); strings.TrimSpace(got[len(got)-1]) != "message 60" {
+		t.Errorf("it opened at %q", got[len(got)-1])
+	}
 	if got := h.f.talkReads(); !slices.Equal(got, slices.Sorted(slices.Values(slices.Repeat(opened(talkOffer), 2)))) {
 		t.Errorf("read %q", got)
 	}
@@ -291,8 +295,31 @@ func TestTheDoorToAConversationThatFails(t *testing.T) {
 	h.aboutTalks(far)
 	h.f.setTalk(func(string) transport.Answer { return failing(transport.Temporary, 503) }, nil)
 	h.drive(h.throughTheDoor(orgA, 0))
-	if c := h.m.objectColumn(); c.Title.String() != "Conversation" || !strings.Contains(h.talkText(), "The one message of") {
+	h.narrow()
+	if c := h.m.objectColumn(); c.Title.String() != "Conversation" || !strings.HasPrefix(h.talkText(), "Conversation\nOrg 1\n") || !strings.Contains(h.talkText(), "The one message of") {
 		t.Errorf("without its head: %q\n%s", c.Title.String(), h.talkText())
+	}
+}
+
+// Whatever lands first, one look reads each part once: the posts say themselves
+// how far they reach, so a list that names their last entry is no news.
+func TestTheDoorReadsEachPartOnce(t *testing.T) {
+	t.Parallel()
+
+	for _, order := range [][]int{{0, 1, 2}, {0, 2, 1}, {1, 0, 2}, {1, 2, 0}, {2, 0, 1}, {2, 1, 0}} {
+		h := newMessagesHarness(t)
+		h.aboutTalks(talkOffer)
+		batch, _ := h.throughTheDoor(orgA, 0)().(tea.BatchMsg)
+		reads := h.leaves(tea.Batch(batch...))
+		if len(reads) != 3 {
+			t.Fatalf("%d reads", len(reads))
+		}
+		for _, i := range order {
+			h.drive(reads[i])
+		}
+		if got := h.f.talkReads(); !slices.Equal(got, opened(talkOffer)) {
+			t.Errorf("%v: read %q", order, got)
+		}
 	}
 }
 
