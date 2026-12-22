@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"sync"
 	"testing"
 	"time"
 
@@ -128,6 +129,23 @@ func answerConversations(byOrg map[string][]api.ConversationRow) func(q api.Conv
 		from := (page.Meta.Page - 1) * q.PerPage
 		page.Data = page.Data[from:min(len(page.Data), from+q.PerPage)]
 		return objectAnswer(page)
+	}
+}
+
+// shrinking answers A's conversations as a list that holds fewer at every
+// read: the first sizes[0] of rows, then sizes[1], the last size from then on.
+// The rows are made on the test's goroutine; the answer runs on the
+// gateway's.
+func shrinking(rows []api.ConversationRow, sizes ...int) func(q api.ConversationQuery) transport.Answer {
+	var mu sync.Mutex
+	return func(q api.ConversationQuery) transport.Answer {
+		mu.Lock()
+		n := sizes[0]
+		if len(sizes) > 1 {
+			sizes = sizes[1:]
+		}
+		mu.Unlock()
+		return answerConversations(map[string][]api.ConversationRow{orgA: rows[:n]})(q)
 	}
 }
 

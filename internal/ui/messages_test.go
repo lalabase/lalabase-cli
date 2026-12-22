@@ -4,6 +4,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
@@ -188,6 +189,10 @@ func TestMessagePagesRefreshAndTheRememberedPosition(t *testing.T) {
 	if !h.offers(NextPage) || h.offers(PrevPage) || !h.offers(Refresh) || h.offers(OpenList) || h.offers(Search) {
 		t.Fatalf("page 1 offers %q", h.actionsOf())
 	}
+	// Before the first page there is none, whether the help offers [ or not.
+	if _, cmd := h.m.turnMessagesPage(-1); cmd != nil || h.m.app.messages.page != 1 {
+		t.Fatal("[ went before the first page")
+	}
 	h.drive(h.press("]"))
 	if c := h.m.listColumn(); len(c.Rows) != 5 || c.Rows[0].Primary.String() != "Conversation 26" || h.offers(NextPage) || !h.offers(PrevPage) {
 		t.Fatalf("page 2: %d rows, %q", len(c.Rows), h.actionsOf())
@@ -255,8 +260,8 @@ func TestTheListOfConversationsSaysWhatItIs(t *testing.T) {
 	all := h.f.conversations
 	h.f.setConversations(func(api.ConversationQuery) transport.Answer { return failing(transport.Temporary, 503) })
 	open := h.chooseMessages(orgA)
-	if notice() != "Loading…" {
-		t.Fatalf("while loading: %q", notice())
+	if notice() != "Loading…" || h.m.context().String() != "Nordlicht GmbH › Messages" {
+		t.Fatalf("while loading: %q, path %q", notice(), h.m.context().String())
 	}
 	h.drive(open)
 	if notice() != "Could not reach the server. R retry." {
@@ -345,6 +350,9 @@ func TestAListOfConversationsIsReadOnceAndTakenBack(t *testing.T) {
 	h.f.gate, h.f.gateConversations = gate, true
 	result := h.background(h.press("R"))
 	h.waitFor("the read on the wire", func() bool { return len(h.f.conversationReads()) == 2 })
+	if h.offers(NextPage) || h.offers(PrevPage) {
+		t.Fatalf("the page keys are offered while the list is read: %q", h.actionsOf())
+	}
 	for _, key := range []string{"R", "]"} {
 		if h.press(key) != nil || h.m.app.messages.page != 1 {
 			t.Fatalf("%s while the list is read", key)
@@ -432,12 +440,18 @@ func TestAMessagePagePastTheEndGoesToTheLast(t *testing.T) {
 	h.drive(h.press("]"))
 	h.press("right")
 	h.serveConversations(map[string][]api.ConversationRow{orgA: {}})
+	reads := len(h.f.conversationReads())
 	h.drive(h.press("R"))
 	if got := h.m.listColumn().Notice.String(); got != "No conversations." || messageCountShown(h.m, orgA) != "0" {
 		t.Fatalf("notice %q", got)
 	}
 	if got := h.m.context().String(); h.m.focus != view.List || !strings.HasSuffix(got, "page 1 of 1") {
 		t.Fatalf("focus %d at %q", h.m.focus, got)
+	}
+	// At once: no read of a page that cannot hold anything, and page 1 is
+	// the one remembered.
+	if n := len(h.f.conversationReads()) - reads; n != 1 || h.m.app.rememberedMessages[orgA].page != 1 {
+		t.Fatalf("%d reads, remembered %+v", n, h.m.app.rememberedMessages[orgA])
 	}
 }
 
@@ -450,18 +464,15 @@ func TestAMessagePageIsCorrectedOnceAndCheckedFromMemory(t *testing.T) {
 	h.start()
 	a := h.m.app
 	a.rememberedMessages[orgA] = position{page: 3}
-	left := 30
-	h.f.setConversations(func(q api.ConversationQuery) transport.Answer {
-		left -= 4 // 26, then 22: page 3, then page 2 is past the end
-		return answerConversations(map[string][]api.ConversationRow{orgA: conversationRows(t, orgA)[:left]})(q)
-	})
+	rows := conversationRows(t, orgA)
+	h.f.setConversations(shrinking(rows, 26, 22)) // page 3, then page 2 is past the end
 	h.drive(h.chooseMessages(orgA))
-	if v := a.messages; len(h.f.conversationReads()) != 2 || v.page != 2 || len(v.rows) != 0 || !strings.Contains(h.m.listColumn().Notice.String(), "R") {
+	if v := a.messages; len(h.f.conversationReads()) != 2 || v.page != 2 || len(v.rows) != 0 || h.m.listColumn().Notice.String() != "The list shrank again. R refresh." {
 		t.Fatalf("%d reads, %+v", len(h.f.conversationReads()), v)
 	}
 	// R goes on after such a stop, with a correction of its own; while the last
 	// page is read nothing is said to be known.
-	h.f.setConversations(answerConversations(map[string][]api.ConversationRow{orgA: conversationRows(t, orgA)[:3]}))
+	h.f.setConversations(answerConversations(map[string][]api.ConversationRow{orgA: rows[:3]}))
 	follow := h.feed(h.press("R")())
 	if v := a.messages; v.page != 1 || v.known || !v.loading || h.m.listColumn().Notice.String() != "Loading…" {
 		t.Fatalf("while following: %q, %+v", h.m.listColumn().Notice.String(), v)
@@ -470,7 +481,7 @@ func TestAMessagePageIsCorrectedOnceAndCheckedFromMemory(t *testing.T) {
 	if v := a.messages; len(v.rows) != 3 || v.err.String() != "" {
 		t.Fatalf("R stopped at once: %+v", v)
 	}
-	h.serveConversations(map[string][]api.ConversationRow{orgA: conversationRows(t, orgA)})
+	h.serveConversations(map[string][]api.ConversationRow{orgA: rows})
 	h.drive(h.press("R"))
 	h.drive(h.press("]"))
 	second, ok := a.store.Get(a.messagesKey(orgA, 2))
@@ -481,6 +492,51 @@ func TestAMessagePageIsCorrectedOnceAndCheckedFromMemory(t *testing.T) {
 	h.press("[")
 	if v := a.messages; v.page != 1 || len(v.rows) != 0 || v.known {
 		t.Fatalf("page 2 is shown as page 1 from memory: %+v", v)
+	}
+}
+
+// A page turn frees the correction too: the list followed to page 3 and
+// stopped there is followed again from the page turned to.
+func TestAMessagePageTurnFreesTheCorrection(t *testing.T) {
+	t.Parallel()
+
+	h := newMessagesHarness(t)
+	h.start()
+	a := h.m.app
+	a.rememberedMessages[orgA] = position{page: 4}
+	rows := conversationRows(t, orgA)
+	for n := 31; n <= 70; n++ {
+		r := rows[4]
+		r.ID, r.LastPostAt = idOf(740000+n), time.Date(2025, 10, 1, 0, 0, 0, 0, time.UTC).Add(-time.Duration(n)*time.Hour).Format(time.RFC3339)
+		rows = append(rows, r)
+	}
+	// Page 4 past 3, page 3 past 2: stopped; then page 2 past 1.
+	h.f.setConversations(shrinking(rows, 70, 45, 20, 20))
+	h.drive(h.chooseMessages(orgA))
+	if v := a.messages; v.page != 3 || v.err.String() == "" {
+		t.Fatalf("not stopped on page 3: %+v", v)
+	}
+	h.drive(h.press("["))
+	if v := a.messages; v.page != 1 || len(v.rows) != 20 || v.err.String() != "" || len(h.f.conversationReads()) != 4 {
+		t.Fatalf("the turn did not follow the list: %d reads, %+v", len(h.f.conversationReads()), v)
+	}
+}
+
+// A page the server answers empty while the list holds more says so, not
+// that there is no conversation at all.
+func TestAnEmptyMessagePageOfAFullList(t *testing.T) {
+	t.Parallel()
+
+	h := newMessagesHarness(t)
+	h.f.setConversations(func(q api.ConversationQuery) transport.Answer {
+		var page api.ConversationPage
+		page.Data, page.Meta.ByOrganisation = []api.ConversationRow{}, []api.ConversationCount{}
+		page.Meta.Page, page.Meta.PerPage, page.Meta.Total = q.Page, q.PerPage, 30
+		return objectAnswer(page)
+	})
+	h.openMessages(orgA)
+	if got := h.m.listColumn().Notice.String(); got != "No conversations on this page." {
+		t.Fatalf("notice %q", got)
 	}
 }
 
@@ -512,6 +568,34 @@ func TestAnEmptyListNamesTheReachOfTheToken(t *testing.T) {
 	h.drive(h.chooseMessages(orgB))
 	if got := h.m.listColumn().Notice.String(); got != "Not found or no longer accessible." {
 		t.Fatalf("of the other: %q", got)
+	}
+}
+
+// Only an organisation /me names with some projects counts as partly
+// reached: one with every project or one the server says nothing of does
+// not, and the list of all is partly reached when one of them is.
+func TestOnlySomeProjectsMakeAnOrganisationPartlyReached(t *testing.T) {
+	t.Parallel()
+
+	h := newMessagesHarness(t)
+	a := h.m.app
+	some, every := false, true
+	for _, c := range []struct {
+		name  string
+		reach []api.Reach
+		want  map[string]bool
+	}{
+		{"none named", nil, map[string]bool{"": false, orgA: false}},
+		{"some projects", []api.Reach{{Ref: api.Ref{ID: orgA}, AllProjects: &some}}, map[string]bool{"": true, orgA: true, orgB: false}},
+		{"every project", []api.Reach{{Ref: api.Ref{ID: orgA}, AllProjects: &every}}, map[string]bool{"": false, orgA: false}},
+		{"not said", []api.Reach{{Ref: api.Ref{ID: orgA}}}, map[string]bool{"": false, orgA: false}},
+	} {
+		a.me.ScopedOrganisations = c.reach
+		for org, want := range c.want {
+			if got := a.partlyReached(org); got != want {
+				t.Errorf("%s, %q: %v, want %v", c.name, org, got, want)
+			}
+		}
 	}
 }
 
