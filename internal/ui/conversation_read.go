@@ -175,7 +175,12 @@ func (m Model) receiveConversationMark(r gateway.WriteResult) (Model, tea.Cmd) {
 		if c.older {
 			return m, a.afterConversationMark(c, nil)
 		}
-		return m, a.afterConversationMark(c, &r.Mark)
+		after := a.afterConversationMark(c, &r.Mark)
+		if d := a.conversation; d != nil && d.id == c.conversation && r.Mark.Unread > 0 {
+			// More is unread than up to the mark. The pane may not have it.
+			after = tea.Batch(after, m.readOn(d))
+		}
+		return m, after
 	case writeUnknown:
 		c.err = uitext.Inline(uitext.ReadUnknown)
 		return m, a.afterConversationMark(c, nil)

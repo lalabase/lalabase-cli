@@ -225,7 +225,7 @@ func (m Model) receiveMessages(r gateway.ConversationsResult) (Model, tea.Cmd) {
 		v.rows, v.total, v.perPage = r.Page.Data, r.Page.Meta.Total, r.Page.Meta.PerPage
 		v.fresh(a.now())
 		v.reselect()
-		m.countedElsewhere()
+		m.listedAgain()
 		m, cmd := m.correctMessagesPage()
 		if len(v.rows) == 0 && m.focus == view.Object && a.conversation == nil {
 			m.focus = view.List

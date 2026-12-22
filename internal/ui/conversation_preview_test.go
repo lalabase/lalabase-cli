@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -356,6 +357,141 @@ func TestThePostsTellMoreThanTheirRow(t *testing.T) {
 	}
 }
 
+// Somebody writes after the preview, and the list knows nothing of it. Going in,
+// what the client then learns brings the message into the pane: the head names a
+// later entry than the posts end with, or, where the head was read too, the
+// answer to the mark still counts something unread.
+func TestGoingInShowsWhatCameSinceThePreview(t *testing.T) {
+	t.Parallel()
+
+	const old, late = "2026-01-02T09:03:00Z", "2026-01-04T08:00:00Z" // old is the row's
+	talk := func(n int) func(string) transport.Answer {
+		return func(id string) transport.Answer {
+			page, _ := api.DecodeConversationPostsREST(longTalk(n)(id))
+			for i := range page.Data {
+				page.Data[i].CreatedAt = old
+			}
+			if n > 5 {
+				page.Data[5].CreatedAt = late
+			}
+			return objectAnswer(page)
+		}
+	}
+	for name, c := range map[string]struct {
+		read        int // how far the person has read
+		marks       int
+		first, then []string // the reads of the preview, and of going in
+	}{
+		"nothing unread": {5, 1, onlyPosts(talkOffer), []string{"head " + talkOffer, "posts " + talkOffer + " 100 after 5"}},
+		"one unread":     {4, 2, opened(talkOffer), []string{"posts " + talkOffer + " 100 after 5"}},
+	} {
+		for _, key := range []string{"enter", "right"} {
+			h := newReadingHarness(t)
+			h.f.setTalk(nil, talk(5))
+			h.f.reading.positions[talkOffer] = c.read
+			h.openMessages(orgA)
+			seen := []string{}
+			h.previewDue()
+			if got := h.newReads(&seen); !slices.Equal(got, c.first) {
+				t.Errorf("%s: the preview read %q", name, got)
+			}
+			heads := h.f.conversation
+			h.f.setTalk(func(id string) transport.Answer {
+				head, _ := api.DecodeConversationREST(heads(id))
+				head.LastPostAt, head.LastPostPosition = late, 6
+				return headAnswer(head)
+			}, talk(6))
+			h.drive(h.press(key))
+			if got := h.shownMessages(); !slices.Equal(got, talkMessages(1, 6)) {
+				t.Errorf("%s, %s: the pane holds %q", name, key, got)
+			}
+			if got := h.newReads(&seen); !slices.Equal(got, c.then) {
+				t.Errorf("%s, %s: going in read %q", name, key, got)
+			}
+			if marks := h.f.readMarks(); len(marks) != c.marks || h.m.app.messages.rows[0].Unread != 0 {
+				t.Errorf("%s, %s: %d marks, the row counts %d", name, key, len(marks), h.m.app.messages.rows[0].Unread)
+			}
+		}
+	}
+}
+
+// The same where nothing is marked: the counts are read, and the message all the
+// same. A head that names a later entry than any message has them read once.
+func TestALaterEntryIsLookedForOnce(t *testing.T) {
+	t.Parallel()
+
+	const late = "2026-01-04T08:00:00Z"
+	h := newMessagesHarness(t)
+	h.f.setTalk(func(string) transport.Answer {
+		head := recordedTalk(t).head("ok")
+		head.LastPostAt = late
+		return headAnswer(head)
+	}, nil)
+	rows := conversationRows(t, orgA)
+	rows[0].Unread = 0
+	h.serveConversations(map[string][]api.ConversationRow{orgA: rows})
+	h.openMessages(orgA)
+	seen, lists := []string{}, len(h.f.conversationReads())
+	h.previewDue()
+	h.drive(h.press("enter"))
+	want := append(opened(talkOffer), "posts "+talkOffer+" 100 after 4")
+	if got := h.newReads(&seen); !slices.Equal(got, slices.Sorted(slices.Values(want))) || len(h.f.conversationReads()) != lists+1 {
+		t.Errorf("read %q and %d times the list", got, len(h.f.conversationReads())-lists)
+	}
+	h.drive(h.press("esc"))
+	rows[0].LastPostAt, rows[0].Unread = late, 2
+	h.drive(h.press("R"))
+	h.previewDue()
+	if got := h.newReads(&seen); len(got) != 0 {
+		t.Errorf("the list names the entry the head did: read %q", got)
+	}
+}
+
+// What the client learns has no posts read that failed, or that nobody sees.
+func TestWhatIsLearnedReadsNoPostsUnasked(t *testing.T) {
+	t.Parallel()
+
+	h := newMessagesHarness(t)
+	h.f.setTalk(func(string) transport.Answer {
+		head := recordedTalk(t).head("ok")
+		head.LastPostAt = "2026-01-04T08:00:00Z"
+		return headAnswer(head)
+	}, func(string) transport.Answer { return failing(transport.Refused, 422) }) // which the queue does not retry
+	h.openMessages(orgA)
+	batch, _ := h.feed(gateway.Due{Session: h.m.app.session, Token: h.m.app.previewToken})[0]().(tea.BatchMsg)
+	for _, cmd := range slices.Backward(batch) { // the posts fail first
+		h.drive(cmd)
+	}
+	if got := h.f.talkReads(); !slices.Equal(got, opened(talkOffer)) {
+		t.Errorf("posts that failed: read %q", got)
+	}
+
+	h = newReadingHarness(t)
+	h.f.editMark(func(m api.ConversationMark) api.ConversationMark { m.Unread = 1; return m })
+	h.feed(tea.WindowSizeMsg{Width: 60, Height: 30})
+	landed, open := h.openWithMarkHeld(talkOffer)
+	h.drive(h.press("esc"))
+	open()
+	h.drive(h.feed(h.receive(landed))...)
+	if got := h.f.talkReads(); !slices.Equal(got, opened(talkOffer)) || h.m.app.conversation == nil {
+		t.Errorf("one column, on the list: read %q", got)
+	}
+}
+
+// A server that goes on counting something unread behind the last message has it
+// asked for once, not for ever.
+func TestAMarkThatStillCountsReadsOnce(t *testing.T) {
+	t.Parallel()
+
+	h := newReadingHarness(t)
+	h.f.editMark(func(m api.ConversationMark) api.ConversationMark { m.Unread = 1; return m })
+	h.openTalk(orgA, talkOffer)
+	want := append(opened(talkOffer), "posts "+talkOffer+" 100 after 4")
+	if got := h.f.talkReads(); !slices.Equal(got, slices.Sorted(slices.Values(want))) || len(h.f.readMarks()) != 1 {
+		t.Errorf("read %q, %d marks", got, len(h.f.readMarks()))
+	}
+}
+
 // The head comes from the memory and its read is lost, while the posts land:
 // they are no news of it, so the arrow asks for it again.
 func TestPostsAreNoNewsOfAHeadFromTheMemory(t *testing.T) {
@@ -414,6 +550,76 @@ func TestReadElsewhereBesideItsPreview(t *testing.T) {
 	h.drive(h.m.app.refreshMessages())
 	if got := h.newReads(&seen); len(got) != 0 || !strings.Contains(h.talkText(), "2 new") {
 		t.Errorf("in the pane: read %q\n%s", got, h.talkText())
+	}
+}
+
+// What the list says otherwise than the head has it read again: more unread
+// under the same entry, another title, which the core changes without an entry.
+func TestAListThatSaysOtherwiseHasTheHeadRead(t *testing.T) {
+	t.Parallel()
+
+	for name, change := range map[string]func(*api.ConversationHead){
+		"more unread":   func(head *api.ConversationHead) { head.Unread = 3 },
+		"another title": func(head *api.ConversationHead) { head.Title = strPtr("Neuer Name") },
+	} {
+		h := newMessagesHarness(t)
+		h.openMessages(orgA)
+		h.previewDue()
+		rows, head := conversationRows(t, orgA), recordedTalk(t).head("ok")
+		change(&rows[0].ConversationHead)
+		change(&head.ConversationHead)
+		h.serveConversations(map[string][]api.ConversationRow{orgA: rows})
+		h.f.setTalk(func(string) transport.Answer { return headAnswer(head) }, nil)
+		seen := h.f.talkReads()
+		h.drive(h.press("R"))
+		h.previewDue()
+		if got := h.newReads(&seen); !slices.Equal(got, []string{"head " + talkOffer}) {
+			t.Errorf("%s: read %q", name, got)
+		}
+		if c := h.m.objectColumn(); c.Title.String() != titleOf(head.ConversationHead) || !strings.Contains(h.talkText(), fmt.Sprintf("%d new", head.Unread)) {
+			t.Errorf("%s: %q\n%s", name, c.Title.String(), h.talkText())
+		}
+	}
+}
+
+// A list and a head that never agree: the head is read once for what the list
+// says, not each time the counts bring the same list again.
+func TestAListAndAHeadThatDisagree(t *testing.T) {
+	t.Parallel()
+
+	h := newMessagesHarness(t)
+	h.f.setTalk(func(string) transport.Answer {
+		head := recordedTalk(t).head("ok")
+		head.Unread = 0
+		return headAnswer(head)
+	}, nil)
+	h.serveConversations(map[string][]api.ConversationRow{orgA: conversationRows(t, orgA)})
+	h.openMessages("") // its page is the counts' too
+	for range 5 {
+		h.previewDue()
+	}
+	if heads := len(h.f.talkReads()) - 1; heads > 2 || len(h.f.conversationReads()) > 3 {
+		t.Errorf("read %q and %d times the list", h.f.talkReads(), len(h.f.conversationReads()))
+	}
+}
+
+// The agents opened from the pane take its focus and give it back: a list that
+// lands meanwhile leaves what the person reads as it is.
+func TestTheAgentsLeaveWhatIsReadAlone(t *testing.T) {
+	t.Parallel()
+
+	h := newMessagesHarness(t)
+	h.withWatcher(agentOn(6, agents.Working, h.now))
+	h.openTalk(orgA, talkOffer)
+	h.press("A")
+	rows := conversationRows(t, orgA)
+	rows[0].Unread = 0
+	h.serveConversations(map[string][]api.ConversationRow{orgA: rows})
+	seen := h.f.talkReads()
+	h.drive(h.m.app.refreshMessages())
+	h.drive(h.press("esc"))
+	if got := h.newReads(&seen); h.m.focus != view.Object || len(got) != 0 || !strings.Contains(h.talkText(), "2 new") {
+		t.Errorf("focus %d, read %q\n%s", h.m.focus, got, h.talkText())
 	}
 }
 
