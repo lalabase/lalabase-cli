@@ -8,7 +8,6 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/gboyke/lalabase-cli/internal/api"
 	"github.com/gboyke/lalabase-cli/internal/cache"
-	"github.com/gboyke/lalabase-cli/internal/gateway"
 	"github.com/gboyke/lalabase-cli/internal/transport"
 )
 
@@ -298,6 +297,37 @@ func TestAnUnclearReplyIsReadBackNeverSentAgain(t *testing.T) {
 	}
 }
 
+// The reads that would clear it up fail too, as a lost network makes them: the
+// pane cannot say whether the message is there, so k stays away until R has
+// read it.
+func TestAnUnclearReplyThatCannotBeReadBack(t *testing.T) {
+	t.Parallel()
+
+	h := newReadingHarness(t)
+	h.openTalk(orgA, talkOffer)
+	down := func(string) transport.Answer { return transport.Answer{Class: transport.Temporary, Message: "refused"} }
+	heads, posts := h.f.conversation, h.f.posts
+	h.f.answerReplies(func() transport.Answer {
+		heads, posts = h.f.conversation, h.f.posts
+		h.f.setTalk(down, down)
+		return replyLost
+	}, true)
+	h.withoutWaiting()
+	h.drive(h.reply("Thursday."))
+	if h.dialogLine() != "Not clear whether it was sent; the conversation could not be read. Esc, then R." {
+		t.Fatalf("line %q", h.dialogLine())
+	}
+	h.drive(h.press("esc"))
+	if h.press("k"); h.offers(AddComment) || h.m.dialog != nil || strings.Contains(h.talkText(), "Thursday.") {
+		t.Fatalf("k beside a conversation nobody read: %s", h.helpText())
+	}
+	h.f.setTalk(heads, posts)
+	h.drive(h.press("R"))
+	if h.press("k"); h.m.dialog == nil || dialogValues(h.m)[0] != "Thursday." || !strings.Contains(h.talkText(), "Thursday.") || len(h.f.replies()) != 1 {
+		t.Fatalf("after R: %s\n%s", h.helpText(), h.talkText())
+	}
+}
+
 // While a reply is out, or its end is being cleared up, k opens no other box:
 // neither here nor through a second Ctrl-S. Another conversation is free.
 func TestOneReplyOfAConversationAtATime(t *testing.T) {
@@ -435,7 +465,12 @@ func TestAReplyStartsAReadThatIsOutOver(t *testing.T) {
 		after string
 	}{false: {61, "71"}, true: {62, "70"}} {
 		h := newReadingHarness(t)
-		h.f.setTalk(nil, longTalk(70))
+		head := h.f.conversation
+		h.f.setTalk(func(id string) transport.Answer {
+			c, _ := api.DecodeConversationREST(head(id))
+			c.LastPostPosition = 70
+			return headAnswer(c)
+		}, longTalk(70))
 		h.openTalk(orgA, talkOffer)
 		h.up()
 		old := h.press("u")
@@ -463,8 +498,9 @@ func TestAReplyStartsAReadThatIsOutOver(t *testing.T) {
 		if got := h.f.talkReads(); !slices.Contains(got, "posts "+talkOffer+" 100 after "+want.after) {
 			t.Errorf("reads %q", got)
 		}
-		// It is still the person's: what was new goes with it.
-		if strings.Contains(h.talkText(), " new") {
+		// It is still the person's: what was new goes with it, and what came
+		// since is.
+		if strings.Contains(h.talkText(), " new") != between {
 			t.Errorf("the line outlived the read:\n%s", h.talkText())
 		}
 	}
@@ -491,6 +527,28 @@ func TestAReplyIsAReadMarkToo(t *testing.T) {
 		t.Errorf("notice %q, marks %v, read to %d, %d reads of the inbox", h.paneNotice(), h.f.readMarks(), h.f.readTo(talkOffer), len(h.f.inboxCalls())-inboxes)
 	}
 
+	// The person is elsewhere when it lands: nobody knows here whether it moved
+	// the position, and the inbox is read again. One that names nothing did not.
+	for _, seen := range []bool{true, false} {
+		h = newReadingHarness(t)
+		h.openTalk(orgA, talkOffer)
+		var refresh tea.Cmd
+		if !seen {
+			refresh = h.press("R")
+		}
+		out := h.reply("Yes.")
+		h.drive(refresh)
+		h.press("esc")
+		h.press("esc")
+		h.m.app.messages.selected = talkAlone
+		h.drive(h.press("enter"))
+		inboxes := len(h.f.inboxCalls())
+		h.drive(out)
+		if n := len(h.f.inboxCalls()) - inboxes; len(h.f.replies()) != 1 || h.f.replies()[0].seen == "" == seen || (n == 1) != seen {
+			t.Errorf("seen %v: %+v, %d reads of the inbox", seen, h.f.replies(), n)
+		}
+	}
+
 	h = newReadingHarness(t)
 	h.openTalk(orgA, talkOffer)
 	refresh := h.press("R")
@@ -499,6 +557,26 @@ func TestAReplyIsAReadMarkToo(t *testing.T) {
 	h.drive(h.press("ctrl+s"))
 	if calls := h.f.replies(); len(calls) != 1 || calls[0].seen != "" || len(h.f.readMarks()) != 1 {
 		t.Errorf("%+v, marks %v", calls, h.f.readMarks())
+	}
+}
+
+// Somebody wrote in between, and all is read in the end: the count of the
+// organisation follows that of all, whichever of the reads after the reply
+// lands first.
+func TestTheCountsAfterAReplyBehindAnother(t *testing.T) {
+	t.Parallel()
+
+	for _, listFirst := range []bool{false, true} {
+		h := newReadingHarness(t)
+		h.openMessages("")
+		h.m.app.messages.selected = talkOffer
+		h.drive(h.press("enter"))
+		all, org := messageCountShown(h.m, ""), messageCountShown(h.m, orgA)
+		h.f.beforeReply(func() { h.f.say(talkOffer, "Meanwhile.") })
+		h.replyLanding("Yes.", listFirst)
+		if h.f.readTo(talkOffer) != 6 || messageCountShown(h.m, "") != all || messageCountShown(h.m, orgA) != org {
+			t.Errorf("list first %v: read to %d, %q of all, %q of the organisation, were %q and %q", listFirst, h.f.readTo(talkOffer), messageCountShown(h.m, ""), messageCountShown(h.m, orgA), all, org)
+		}
 	}
 }
 
@@ -526,20 +604,7 @@ func TestAReplyBehindAPageFromTheMemory(t *testing.T) {
 			t.Fatalf("not from the memory: %q\n%s", h.paneNotice(), h.talkText())
 		}
 		reads := h.f.talkReads()
-		var landing []tea.Msg
-		for _, cmd := range h.feed(messages(t, h.reply("Yes."))...) {
-			landing = append(landing, messages(t, cmd)...)
-		}
-		slices.SortStableFunc(landing, func(a, b tea.Msg) int {
-			isList := func(m tea.Msg) int {
-				if _, ok := m.(gateway.ConversationsResult); ok == listFirst {
-					return 0
-				}
-				return 1
-			}
-			return isList(a) - isList(b)
-		})
-		h.drive(h.feed(landing...)...)
+		h.replyLanding("Yes.", listFirst)
 		if got := h.f.talkReads(); len(got) != len(reads)+1 || !h.endsWith("Yes.") || h.paneNotice() != "" {
 			t.Errorf("list first %v: notice %q, reads %q, before %q\n%s", listFirst, h.paneNotice(), got, reads, h.talkText())
 		}

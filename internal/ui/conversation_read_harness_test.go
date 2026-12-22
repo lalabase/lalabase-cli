@@ -158,13 +158,13 @@ func newReadingHarness(t *testing.T) *harness {
 func (f *fakes) keepMarks() {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	head, list, posts := f.conversation, f.conversations, f.posts
+	head, list := f.conversation, f.conversations
 	unread := func(id string, was int) int {
 		read := f.readTo(id)
 		if read == 0 {
 			return was
 		}
-		page, _ := api.DecodeConversationPostsREST(posts(id))
+		page, _ := api.DecodeConversationPostsREST(f.posts(id)) // what came since counts too
 		n := 0
 		for _, p := range page.Data {
 			if p.Position > read && p.Kind == api.PostMessage && (p.Author == nil || p.Author.ID != idOf(11)) {

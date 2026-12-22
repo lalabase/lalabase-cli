@@ -10,6 +10,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/gboyke/lalabase-cli/internal/api"
+	"github.com/gboyke/lalabase-cli/internal/gateway"
 	"github.com/gboyke/lalabase-cli/internal/transport"
 )
 
@@ -138,6 +139,24 @@ func (h *harness) writeReply(text string) {
 func (h *harness) reply(text string) tea.Cmd {
 	h.t.Helper()
 	return h.sendComment(text)
+}
+
+// replyLanding sends text and lands what is read after it: the lists first, or
+// last.
+func (h *harness) replyLanding(text string, listFirst bool) {
+	h.t.Helper()
+	var landing []tea.Msg
+	for _, cmd := range h.feed(messages(h.t, h.reply(text))...) {
+		landing = append(landing, messages(h.t, cmd)...)
+	}
+	place := func(m tea.Msg) int {
+		if _, ok := m.(gateway.ConversationsResult); ok == listFirst {
+			return 0
+		}
+		return 1
+	}
+	slices.SortStableFunc(landing, func(a, b tea.Msg) int { return place(a) - place(b) })
+	h.drive(h.feed(landing...)...)
 }
 
 // endsWith: the pane's text ends with these lines, each a part of one.

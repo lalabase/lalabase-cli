@@ -19,7 +19,7 @@ import (
 // (write.go, comment.go), with the conversation in the ticket's place. A message
 // sent twice cannot be taken back: one whose end nobody knows is never sent
 // again. What came after the last message held is read instead, the lock holds
-// until that read has landed, and the text stays a draft.
+// until that read went through, and the text stays a draft.
 
 // replyAllowed: the token may write, and the server takes a reply.
 func (a *app) replyAllowed() bool {
@@ -30,7 +30,7 @@ func (a *app) replyAllowed() bool {
 func (a *app) replyWrites() ticketWrites {
 	return ticketWrites{
 		kind: gateway.Reply, name: "reply", ops: a.replies, busy: uitext.ReplyBusy,
-		clearing: func(op *ticketOp) bool { return a.clarifying(op.clarifiers) },
+		clearing: func(op *ticketOp) bool { return a.clarifying(op.clarifiers) || a.notReadBack(op) },
 		done: func(op *ticketOp, r gateway.WriteResult) (present.Inline, tea.Cmd) {
 			delete(a.drafts, op.ticket)
 			return uitext.Fill(uitext.ReplyDone, op.called()), a.afterReply(op, &r)
@@ -43,6 +43,9 @@ func (a *app) replyWrites() ticketWrites {
 			if a.clarifying(op.clarifiers) {
 				return uitext.Inline(uitext.ReplyUnclearReading), present.NoticeWaiting
 			}
+			if a.notReadBack(op) {
+				return uitext.Inline(uitext.ReplyUnclearNotRead), present.NoticeProblem
+			}
 			return uitext.Inline(uitext.ReplyUnclear), present.NoticeProblem
 		},
 		why: func(end writeEnd, r gateway.WriteResult) present.Inline {
@@ -50,6 +53,12 @@ func (a *app) replyWrites() ticketWrites {
 		},
 		notDone: uitext.ReplyNotDone, unclearNotice: uitext.ReplyUnclearNotice,
 	}
+}
+
+// notReadBack: the pane has the conversation of op, but not as the server has it
+// now. It cannot say whether a reply with an unknown end is there.
+func (a *app) notReadBack(op *ticketOp) bool {
+	return a.conversation != nil && a.conversation.id == op.ticket && !a.conversation.posts.holds()
 }
 
 // replyTarget is the conversation k would write in right now: the one in the
@@ -111,7 +120,7 @@ func (a *app) afterReply(op *ticketOp, r *gateway.WriteResult) tea.Cmd {
 	}
 	// What is out is asked before the reads go, which cancels them.
 	unclear, over := r == nil, a.pending(key)
-	inbox := unclear
+	inbox := unclear || r.Position > 0
 	var newer, older, between bool
 	if d != nil {
 		newer, older = unclear || a.postsOut(d), a.pending(d.olderKey())
@@ -120,7 +129,7 @@ func (a *app) afterReply(op *ticketOp, r *gateway.WriteResult) tea.Cmd {
 	if d != nil && r != nil {
 		between = r.Post.Position != d.head.record.LastPostPosition+1
 		newer = !d.join(r.Post) || newer
-		inbox = r.Position > d.head.record.ReadPosition
+		inbox = r.Position > d.head.record.ReadPosition // known here alone
 		d.head.record.ReadPosition = max(d.head.record.ReadPosition, r.Position)
 	}
 	var cmds []tea.Cmd

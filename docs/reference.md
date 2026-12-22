@@ -294,14 +294,16 @@ navigation again.
       conversation is is read again too, before its mark. The pane goes to its
       end, unless there were messages below that you had not seen: then it
       keeps its place. The list and the counts of messages are read again,
-      the inbox when the server moved your read position.
+      the inbox when the server moved your read position, or may have while you
+      were in another conversation.
     * **Refused or not sent:** the box says why, in the server's words where it
       gave some, and keeps the text. After a refusal the client reads again
       what the conversation is, so `k` goes when nobody is left in it.
     * **When nobody knows,** nothing is sent again. The box holds, what came
       after the newest entry in the pane is read, and you see whether your
-      message is there. `k` is back once those reads have landed, with the
-      text as a draft: sending it is a new message with a new key.
+      message is there. `k` is back once that read went through (after a failed
+      one `R` reads again), with the text as a draft: sending it is a new
+      message with a new key.
   * `Esc` goes back to the list, where the pane keeps the conversation while
     its row is the selected one: `Enter` and `→` show it again without a
     request, unless the list has learned of a newer entry since; `Enter` goes

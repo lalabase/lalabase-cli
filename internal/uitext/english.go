@@ -464,6 +464,7 @@ const (
 	ReplyForbidden
 	ReplyBusy
 	ReplyUnclearReading
+	ReplyUnclearNotRead
 	ReplyUnclear
 	ReplyUnclearNotice
 	NoReplyAlone
@@ -710,6 +711,7 @@ var english = map[ID]string{
 	ReplyNotSent: "Not sent; the server was not reached", ReplyRateLimited: "Not sent; rate limited",
 	ReplyForbidden: "You may not write in this conversation", ReplyBusy: "A reply in this conversation is still on its way",
 	ReplyUnclearReading: "Not clear whether it was sent; reading the conversation\u2026",
+	ReplyUnclearNotRead: "Not clear whether it was sent; the conversation could not be read. Esc, then R.",
 	ReplyUnclear:        "Not clear whether it was sent; check the conversation behind this box",
 	ReplyUnclearNotice:  "Not clear whether it was sent in %s; check the conversation",
 	NoReplyAlone:        "No reply possible; nobody else is here.",
