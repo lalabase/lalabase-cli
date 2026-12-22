@@ -43,6 +43,8 @@ const (
 	MutationAssign   = "assign"
 	MutationTitle    = "title"
 	MutationBook     = "book"
+	MutationRead     = "read"
+	MutationReply    = "reply"
 )
 
 // writeStamp is the time every write stamps on what it changed.
@@ -692,16 +694,23 @@ func (f *Fixture) addComment(id, key, text, html string, private bool) map[strin
 	e := f.edit(id)
 	e.posts = append(e.posts, post)
 	e.row["updated_at"] = writeStamp
+	f.readRowsAbout("ticket", id)
+	f.mutations = append(f.mutations, Mutation{Kind: MutationComment, Ticket: id, Key: key})
+	return post
+}
+
+// readRowsAbout reads the unread inbox rows whose field (ticket, notifiable)
+// names id, as the core does when the person acts on what they are about. The
+// caller holds f.mu.
+func (f *Fixture) readRowsAbout(field, id string) {
 	for _, org := range []string{OrgA, OrgB} {
 		for _, row := range f.rows[org] {
-			ticket, _ := row["ticket"].(map[string]any)
-			if read, _ := row["read"].(bool); !read && ticket != nil && ticket["id"] == id {
+			about, _ := row[field].(map[string]any)
+			if read, _ := row["read"].(bool); !read && about != nil && about["id"] == id {
 				row["read"], row["read_at"], row["state"] = true, writeStamp, "read"
 			}
 		}
 	}
-	f.mutations = append(f.mutations, Mutation{Kind: MutationComment, Ticket: id, Key: key})
-	return post
 }
 
 // recordedPeople reads the people the fixture knows (the person of /me,

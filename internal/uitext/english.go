@@ -207,6 +207,8 @@ const (
 	CommentHelp
 	FileHelp
 	OpenFileHelp
+	// N5: Tab in a conversation.
+	NextFileHelp
 	// C12: a comment's files.
 	CommentOrFileHelp
 	FileNotListed
@@ -267,13 +269,16 @@ const (
 	FileNotHandedOver
 	FileOpenFailed
 	FileNoAnswer
-	// w: the page of the ticket or the meeting shown, in the browser.
+	// w: the page of the ticket, the meeting or the conversation shown, in
+	// the browser.
 	OpenPageKey
 	OpenPageHelp
 	OpeningTicketPage
 	OpeningMeetingPage
+	OpeningConversationPage
 	TicketPageOpened
 	MeetingPageOpened
+	ConversationPageOpened
 	PageNotHandedOver
 	// C9a: the agent's line in the ticket's head, its states' words and
 	// the age of a state.
@@ -338,6 +343,7 @@ const (
 	AgentNotSettled
 	// M1: the dialog.
 	DialogTitle
+	DialogTitleNamed
 	DialogCaret
 	DialogSending
 	DialogRefused
@@ -424,6 +430,56 @@ const (
 	FindPageFailed
 	FindPagesFailed
 	FindSearched
+	// N1: the person's conversations, the chooser's entry, the list and the
+	// facts of its row.
+	Messages
+	Conversation
+	OpenMessagesHelp
+	MessagesHelp
+	NoConversations
+	NoneOnConversationPage
+	NoConversationsReach
+	UntitledConversation
+	OwnMessage
+	OneFile
+	FileCount
+	// N2: the conversation in the object pane, and its system entries.
+	NoMessages
+	OlderMessages
+	OlderLoading
+	OlderFailed
+	NewMessages
+	NewMessage
+	NewBelow
+	// N3: why a conversation was not marked as read.
+	ReadNotSent
+	ReadRateLimited
+	ReadRefused
+	ReadForbidden
+	ReadUnknown
+	// N4: a reply, and what stands where a conversation takes none.
+	ReplyHelp
+	ReplyAction
+	ReplyDone
+	ReplyNotDone
+	ReplyNotSent
+	ReplyRateLimited
+	ReplyForbidden
+	ReplyBusy
+	ReplyUnclearReading
+	ReplyUnclearNotRead
+	ReplyUnclear
+	ReplyUnclearNotice
+	NoReplyAlone
+	NoReply
+	FileTakenBack
+	FilesTakenBack
+	EntryAdded
+	EntryRemoved
+	EntryAccepted
+	EntryEnded
+	EntrySuccessor
+	EntryOther
 	count
 )
 
@@ -519,7 +575,7 @@ var english = map[ID]string{
 	TextAvailable: "text available", TextUnsupported: "text not supported", TextUnavailable: "text unavailable",
 	TextEmpty: "no text", TextStatusUnknown: "text status unknown",
 	TabKey: "tab", NextAreaHelp: "next section", OrderKey: "o", ExpandKey: "e", ExpandHelp: "expand",
-	CollapseHelp: "collapse", CommentHelp: "comment", FileHelp: "file", OpenFileHelp: "open file",
+	CollapseHelp: "collapse", CommentHelp: "comment", FileHelp: "file", OpenFileHelp: "open file", NextFileHelp: "next file",
 	CommentOrFileHelp: "comment or file", FileNotListed: "1 file, not listed by this server",
 	FilesNotListed: "%d files, not listed by this server",
 
@@ -562,6 +618,7 @@ var english = map[ID]string{
 	FileNoAnswer:        "The browser did not answer in time; it may still open",
 	OpenPageKey:         "w", OpenPageHelp: "open in browser",
 	OpeningTicketPage: "Opening ticket #%d in the browser\u2026", OpeningMeetingPage: "Opening the meeting in the browser\u2026",
+	OpeningConversationPage: "Opening the conversation in the browser\u2026", ConversationPageOpened: "Sent the conversation to the browser",
 	TicketPageOpened: "Sent ticket #%d to the browser", MeetingPageOpened: "Sent the meeting to the browser",
 	PageNotHandedOver: "The page's address did not pass its check",
 	AgentLine:         "Agent %s · for %s",
@@ -606,7 +663,7 @@ var english = map[ID]string{
 	AgentNotSettled: "The agents of #%d could not be updated: %s",
 	// M1: the box's title, the caret of the active field, what stands in
 	// the box's error line, and the keys of a field.
-	DialogTitle: "%s · #%d %s", DialogCaret: "\u258f",
+	DialogTitle: "%s · #%d %s", DialogTitleNamed: "%s · %s", DialogCaret: "\u258f",
 	DialogSending: "Sending\u2026", DialogRefused: "Not sent", DialogCut: "%s cut at %d characters",
 	DialogRequired: "%s is required",
 	BookKey:        "b", BookHelp: "book time", BookAction: "Book time", BookSendHelp: "book",
@@ -642,4 +699,28 @@ var english = map[ID]string{
 	FindFound:   "%d found", FindReading: "reading page %d of %d",
 	FindPageFailed: "page %d did not load", FindPagesFailed: "%d pages did not load",
 	FindSearched: "%d of %d comments searched",
+	Messages:     "Messages", Conversation: "Conversation", OpenMessagesHelp: "open messages", MessagesHelp: "messages",
+	NoConversations: "No conversations.", NoneOnConversationPage: "No conversations on this page.",
+	NoConversationsReach: "No conversations. Where the token reaches only some projects, it reads none.",
+	UntitledConversation: "Untitled conversation", OwnMessage: "You", OneFile: "1 file", FileCount: "%d files",
+	NoMessages: "No messages.", OlderMessages: "Older messages: u at the top loads them.",
+	OlderLoading: "Loading older messages…", OlderFailed: "Older messages could not be loaded: u tries again.",
+	NewMessages: "%d new", NewMessage: "new", NewBelow: "New messages below.",
+	ReadNotSent:     "Not marked as read; the server was not reached. R tries again.",
+	ReadRateLimited: "Not marked as read; rate limited. R tries again.",
+	ReadRefused:     "Not marked as read: %s", ReadForbidden: "You may not mark this conversation",
+	ReadUnknown: "Result of marking as read unknown. R reads again.",
+	ReplyHelp:   "reply", ReplyAction: "Reply", ReplyDone: "Reply sent in %s", ReplyNotDone: "Reply not sent in %s: %s",
+	ReplyNotSent: "Not sent; the server was not reached", ReplyRateLimited: "Not sent; rate limited",
+	ReplyForbidden: "You may not write in this conversation", ReplyBusy: "A reply in this conversation is still on its way",
+	ReplyUnclearReading: "Not clear whether it was sent; reading the conversation\u2026",
+	ReplyUnclearNotRead: "Not clear whether it was sent; the conversation could not be read. Esc, then R.",
+	ReplyUnclear:        "Not clear whether it was sent; check the conversation behind this box",
+	ReplyUnclearNotice:  "Not clear whether it was sent in %s; check the conversation",
+	NoReplyAlone:        "No reply possible; nobody else is here.",
+	NoReply:             "No reply possible in this conversation.",
+	FileTakenBack:       "1 file taken back", FilesTakenBack: "%d files taken back",
+	EntryAdded: "%s added somebody.", EntryRemoved: "%s removed somebody.",
+	EntryAccepted: "%s accepted an invitation and takes part now.", EntryEnded: "Somebody no longer takes part.",
+	EntrySuccessor: "A successor joined, agreed by %s.", EntryOther: "The conversation was changed.",
 }

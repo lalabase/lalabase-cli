@@ -250,6 +250,23 @@ type fakes struct {
 	meeting     func(id string) transport.Answer
 	meetingIDs  []string
 	gateMeeting bool
+	// N1: the person's conversations (messages_harness_test.go); the gate
+	// holds them when gateConversations is set.
+	conversations       func(q api.ConversationQuery) transport.Answer
+	conversationQueries []api.ConversationQuery
+	gateConversations   bool
+	// N2: one conversation and its posts (conversation_harness_test.go); the
+	// gate holds both when gateTalk is set.
+	conversation func(id string) transport.Answer
+	posts        func(id string) transport.Answer
+	talkLog      []string
+	gateTalk     bool
+	// N3: the read mark (conversation_read_harness_test.go).
+	reading readFakes
+	// N4: a reply (conversation_reply_harness_test.go), and the messages
+	// written while a test runs.
+	replying replyFakes
+	added    int
 }
 
 func (f *fakes) Me(context.Context) (api.Me, transport.Answer) {
@@ -355,6 +372,9 @@ func defaultFakes(d recordedData) *fakes {
 	// The list has the tools' form over REST too.
 	f.restTickets, f.restTicket, f.restPost = d.defaultTickets, d.defaultRESTTicket, d.defaultRESTPost
 	f.meetings, f.meeting = defaultMeetings, defaultMeeting
+	f.conversations = func(api.ConversationQuery) transport.Answer { return restNotFound() }
+	f.conversation = func(string) transport.Answer { return restNotFound() }
+	f.posts = f.conversation
 	return f
 }
 

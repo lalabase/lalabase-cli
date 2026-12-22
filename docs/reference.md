@@ -146,10 +146,12 @@ navigation again.
   the session for good ("Session expired. Restart lalabase.").
 * **Keys.** Nothing is loaded by moving the cursor: `↑`/`↓` highlight an
   entry of the chooser (per organisation its inbox, with the unread count,
-  its tickets and, on a server that lists `meetings.list`, its meetings),
+  on a server that lists `conversations.list` its messages, its tickets and,
+  on a server that lists `meetings.list`, its meetings),
   `Enter` opens it. In the inbox (25 rows a page; on a
   return the remembered page and row) `[`/`]` turn the server pages and
-  `Enter` on a row shows its details from the row itself (no request). In
+  `Enter` on a row shows its details from the row itself (no request), or,
+  on a row about a conversation, that conversation (N5, below). In
   the tickets `Enter` on a project opens its tickets (25 a page, `[`/`]`;
   on a return the remembered page, row and search; `Enter` on the section
   in the chooser leads back to the projects), `/` opens a one-line
@@ -196,6 +198,164 @@ navigation again.
   every group have landed and none failed, a faint last line counts them, and `g` shows them. A project
   without statuses stays chronological with a short hint. The mode is not
   kept: every project opens chronological.
+* **Messages (N1).** On a server whose `/me` lists `conversations.list`
+  (REST API 1.18.0) a Messages entry stands under the inbox of all
+  organisations and of each one; without it there is none. `Enter` shows
+  your conversations over REST, the one with the newest entry first, 25
+  a page: the title, or for one without a title the names of the other
+  people in it, with the number of its unread messages at the end; below,
+  the time of the last entry in your zone, then who wrote the last message
+  ("You" for your own, "Unknown user" for an account that is gone) and its
+  first line, or how many files it has when it has no words. The last entry
+  is the message, or that somebody joined or left after it: the server names
+  no time of the message itself. `[`/`]` turn the pages, `R` reads the page
+  again, `Esc` goes back, and a return finds the remembered page and row.
+  The object pane shows the conversation of the selected row (N8, below), and
+  until it was read, or where the server reads none to the client, what the
+  row says of it: its name, organisation and people, and the last message,
+  which the server cuts at 120 characters. Starting a
+  conversation stays in the web app for now. Archived
+  conversations stand in the list like any other: the server does not mark
+  them.
+  The number beside the entry is that of the conversations with something
+  unread. It is "?" until a list was read, as the start asks for none; the
+  list of all organisations fills in all of them, but for one the token
+  reads no conversation in, which keeps its "?". From then on `R` in the
+  chooser reads them again with the inbox's (one request more). An unread message
+  counts under Inbox too, where the server also sends a notification of it;
+  reading the conversation clears both (below).
+  A conversation belongs to no project, so a token that reaches only some
+  projects of an organisation reads none there, and an empty list says so.
+  Every text of a conversation is foreign and cleaned where it is shown.
+  Conversations stay in memory for the session alone: nothing of them
+  reaches the disk cache.
+* **A conversation (N2a, N2b, N3, N4, N8).** Where `/me` also lists `conversations.show`
+  and `conversations.posts`, the object pane shows the conversation itself, in
+  two requests: what it is and its newest 30
+  entries. `Enter` (or `→`) goes into it. The pane carries the
+  conversation's name and opens at its end; `up`/`down` and `u`/`space`
+  scroll. Entries stand oldest first: who wrote it ("(you)" beside your
+  own, "Unknown user" for an account that is gone), the time in your zone,
+  the text, a line per file with its type and size, and a note where files
+  were taken back. Somebody joining or leaving is one faint sentence; the
+  server names who did it, not whom it is about, and the sentence says no
+  more. The organisation, the project if there is one and the people stand
+  in the bar on the right, or under the name in a narrow pane.
+  * **The preview (N8):** when the cursor rests on a row for 300 ms and the
+    pane is on the screen, its conversation is read as a ticket's preview is:
+    behind your own actions, within the previews' 30 starts a minute, canceled
+    when the cursor moves on. Of a conversation with nothing unread that you
+    were not in yet the entries
+    alone are read, one request; what it is follows when you go into it, and
+    with it the project, or at once when the entries tell of one the list did
+    not know. One seen before shows from memory at once ("Cached")
+    and is read again after the pause. `Enter` and `→` read again nothing the
+    preview has read, and make a preview still waiting your own read. The
+    preview stays as it is until the list tells of a newer entry or counts
+    other unread messages; one that
+    failed says so and is read again by `R`, with the list, or by `Enter`.
+    It marks nothing as read: that takes the focus (below).
+  * **What is new:** while the server counts unread messages, a line "2 new"
+    stands above the first message in the pane behind your read position that
+    somebody else wrote, and each such message from there on ends the line of
+    its writer in "new". The number is the server's. Where the unread ones
+    begin before the oldest message in the pane, the line stands at the top
+    of them and moves up as older ones come. It stays while you read, and
+    goes when `R` or the next open reads the conversation again.
+  * **The read mark (N3)** follows the focus. Where `/me` lists
+    `conversations.read` and the token may write, a conversation that has the
+    focus is marked as read up to its newest entry, once both reads have
+    landed and that entry was in sight. A row the cursor only rests on is
+    never marked, nor is a message that came below what is in sight before
+    you scroll to it, nor anything under a read-only token: there the counts
+    stay. Your `Enter`, `→` or `R` is the action: a newest entry is marked
+    once, one mark of a conversation is on its way at a time, and nothing is
+    sent when the server has you read that far already, or when all that
+    stands behind that is your own.
+    The number at the row and the total under "All organisations" come from
+    the server's answer. The number of the organisation is in no answer to a
+    mark, so the list of all is read again when the conversation counted as
+    unread or does now, and the inbox counts after every mark, as the server
+    reads the conversation's notification with it. A conversation read
+    elsewhere since the list was read says so once it is read, also in its
+    preview: its row and
+    the counts of messages follow, and no mark is sent.
+    A mark that was refused or never arrived says so in the pane ("Not marked
+    as read; …"); `R`, or going into the conversation again, sends it once
+    more with the same key. When no usable answer came back, or its numbers may
+    be older than others (a key used before, a read that landed meanwhile), the
+    conversation, the list and the counts are read again. Nothing is sent
+    again by itself, nor for a key pressed while the mark was out. The pane
+    says "Result of marking as read unknown" only while the server still has
+    you read less far. A server before API 1.30.1 keeps no key and marks once
+    more; a mark moves forward alone, so that changes nothing.
+  * **Older messages:** a line at the top says that there are some; `u` there
+    reads the 30 before, and what is in sight stays where it is. A read that
+    failed says so in that line, and `u` tries again.
+  * **Newer ones:** `R` in the pane reads what the conversation is and what
+    came after its newest entry, up to 100 a request and on until the server
+    has no more; entries in the pane are not read again. At its end the pane
+    follows; scrolled up it keeps its place and says "New messages below."
+  * **A reply (N4).** Where `/me` lists `conversations.post` and the token
+    may write, `k` on the conversation in the focused pane opens the box of a
+    comment (K3a): plain text of up to 10,000 characters, `ctrl+s` sends,
+    `Esc` keeps the text with its conversation, in memory alone. A
+    conversation with nobody else left in it takes no reply: there is no `k`,
+    and the pane says so. With the text goes the newest message you had seen
+    when the box opened, and the server marks the conversation as read up to
+    it; with messages below what is in sight, or after a read that failed, the
+    text goes alone.
+    * **Sent,** when the answer is a message behind the one you had seen: it
+      stands at the end of the pane from that answer, or, where somebody else
+      wrote in between, once what came since is read. Where it does not follow
+      the last message the conversation was known to have, what the
+      conversation is is read again too, before its mark. The pane goes to its
+      end, unless there were messages below that you had not seen: then it
+      keeps its place. The list and the counts of messages are read again,
+      the inbox when the server moved your read position, or may have while you
+      were in another conversation.
+    * **Refused or not sent:** the box says why, in the server's words where it
+      gave some, and keeps the text. After a refusal the client reads again
+      what the conversation is, so `k` goes when nobody is left in it.
+    * **When nobody knows,** nothing is sent again. The box holds, what came
+      after the newest entry in the pane is read, and you see whether your
+      message is there. `k` is back once that read has reached the end
+      (after a failed one `R` reads again), with the text as a draft: sending
+      it is a new message with a new key.
+  * **A file of a message (N5):** `Tab` puts the mark `>` on a file and
+    `Enter` opens the marked one in the browser (see "Opening a file").
+    `Tab` begins with the first file from the top of the pane on, or with the
+    last one above it, then goes to the next file, round those of the messages
+    in the pane; after you scrolled away from the mark it begins with what is in
+    sight again. `Enter` opens the marked file there too, and its notice names
+    it. Opening the conversation again and a reply at its end take the mark
+    away. Files in older messages come with `u`. `w` opens the page of the
+    conversation (see "Opening the page"). In a wide pane Actions ends the
+    bar as in a ticket, here with `w`, `k` and `R`.
+  * `Esc` goes back to the list, where the pane keeps the conversation while
+    its row is the selected one: `Enter` and `→` show it again without a
+    request, unless the list has learned of a newer entry since; `Enter` goes
+    to its end, with no file marked, and reads again what failed. While the pane has the focus it
+    keeps its conversation wherever a refreshed list moves the row, or without
+    one, and reads what is new when the list tells of an entry newer than it
+    holds; only a list the server answers as not found takes it away. After
+    another row the newest page as it was last read whole shows from memory
+    ("Cached"), and it is read whole again.
+  * A conversation the server answers as not found leaves the pane and the
+    memory; what the list says of it stands until `R` reads the list.
+* **The conversation of an inbox row (N5).** A row whose `notifiable` is of
+  the type `Conversation` is a door: `Enter` opens that conversation where the
+  server lists and reads conversations and the token reaches all of the row's
+  organisation (one that reaches some projects alone reads no conversation
+  there), else the row's details as for any other. The row names the
+  conversation by its id alone, and its details would say no more than the row
+  does. It opens in the messages of the same choice, of
+  all organisations or of one: both parts of it are read, whatever the memory
+  holds, and page 1 of the list beside it. `Esc` goes back to the inbox while the
+  focus stays in the pane (a look at the agents with `A` keeps it); once it was
+  in the list, `Esc` is the messages' own. It is marked as read as anywhere (N3),
+  and the server reads the row with it, so the row has left the inbox you come
+  back to; `r` on the row still marks it without opening anything.
 * **Meetings (K7a).** On a server whose `/me` lists `meetings.list` (the
   core's R8, REST API 1.10.0) every organisation has a Meetings entry under
   its tickets; without it there is none, and nothing else changes. It opens
@@ -313,7 +473,7 @@ navigation again.
   creator, last change); every section's heading is bold and ends in a
   rule; a comment is its author in bold, its time faint, and its text
   indented below; an attachment's type, size and text status are faint.
-* **Opening a file (C10, C12).** The client shows no images. In the section of
+* **Opening a file (C10, C12, N5).** The client shows no images. In the section of
   attachments (`Tab`) the arrows select a file and `Enter` opens it in the
   default browser, on the server's own address for the file: the client
   builds that address from the profile's server and the ids, sends no request
@@ -323,7 +483,10 @@ navigation again.
   a file opens it the same way and on a comment does nothing, `e` on a file
   expands its comment, and `b` and `x` act on the ticket from anywhere. A file
   that leaves the page (another page, the other order, a refresh without it)
-  gives way to its comment, or to the page's first. The client downloads
+  gives way to its comment, or to the page's first. In a conversation `Tab`
+  marks a file and `Enter` opens it, on an address below its message
+  (`/org/:org/conversations/:id/posts/:post/files/:file`), where the server
+  asks first whether you read the conversation. The client downloads
   nothing; the server lets the browser show images (not SVG) and PDFs, and the
   browser saves every other type. Logged out, the browser asks for the login and lands on
   the organisation's home, not on the file: `Enter` again opens it. Logged in
@@ -335,10 +498,13 @@ navigation again.
   before REST API 1.8.0 sends a comment's count without its files, and a page
   kept from one has no more: the comment says "2 files, not listed by this
   server", with nothing to select.
-* **Opening the page.** `w` opens the ticket or the meeting the pane shows,
-  with the pane in focus, in the default browser, on its page in the web app
-  (`/org/:org/projects/:project/tickets/:id`, or
-  `/org/:org/projects/:project/meetings/:id`). It stands
+* **Opening the page.** `w` opens the ticket, the meeting or the
+  conversation (N5) the pane shows, with the pane in focus, in the default
+  browser, on its page in the web app
+  (`/org/:org/projects/:project/tickets/:id`,
+  `/org/:org/projects/:project/meetings/:id` or
+  `/org/:org/conversations/:id`, a conversation belonging to no project). It
+  is offered once the pane has the conversation's messages. It stands
   under Actions in the bar on the right and in the help. As for a file the
   client builds the address from the profile's server and the ids it checked,
   never from an answer (a meeting's answer carries a path; it is not read),
@@ -348,7 +514,8 @@ navigation again.
   one launch at a time with `x` and the files: while one runs, `w` does
   nothing. The notices are a file's, with the ticket's number in place of
   the name ("Opening ticket #12 in the browser…", "Sent ticket #12 to the
-  browser"; for a meeting "the meeting"), and over SSH or without a program
+  browser"; for a meeting "the meeting", for a conversation "the
+  conversation"), and over SSH or without a program
   for the browser a notice that nothing started.
 * **Paging the ticket (C1d).** `Tab` moves between the description, the
   comments and the attachments and brings the section's heading into
@@ -430,7 +597,7 @@ navigation again.
   shows: the selected row of the inbox (a row without a ticket too), the
   row whose details are open, or the notification the ticket in the pane
   was opened from. One key, no confirmation; opening, previewing, paging
-  and expanding never mark. The permission comes from `/me` alone:
+  and expanding never mark (but a conversation does, N3). The permission comes from `/me` alone:
   `read_only` false offers the key, true hides and refuses it ("Read-only
   token"), a missing field hides it as "Write permission unknown", and a
   server without `mark_notification_read` as unsupported; the profile's
@@ -951,8 +1118,9 @@ navigation again.
   on disk shows as "Cached" and is reloaded once like a page from memory; a
   hit, a restart or a failed reload extends no lifetime. The start makes
   its five requests as before; the disk adds none and saves none. Meetings
-  never reach it (K7a, K7b): the memory keeps their pages and the meetings
-  read whole for the session, and no change of theirs is written or read back.
+  never reach it (K7a, K7b), nor do conversations (N1, N2): the memory keeps
+  their pages, the conversations and the meetings read whole for the session, and no change of
+  theirs is written or read back.
   * **Bounds:** 64 MiB per profile directory, 24 hours since the last
     successful network read (an entry stamped in the future is expired),
     2 MiB per payload, 2 MiB plus 64 KiB per file with its metadata, 1,024
@@ -1085,8 +1253,8 @@ a count), 3 in Handbuch, 5 in Archiv; the first organisation's rows name
 Website-Relaunch's tickets (row 6 names ticket #6), the second's name
 tickets the fixture does not have. It
 binds to 127.0.0.1 only, accepts one synthetic token (`inboxfixture.Token`)
-and refuses everything but the reads of C1, K7a and K7b and the writes of C1f,
-C2, K6 and K3a.
+and refuses everything but the reads of C1, K7a, K7b, N1 and N2 and the
+writes of C1f, C2, K6, K3a, N3 and N4.
 Meetings (K7a) are listed over REST (`/api/v1/projects/:id/meetings`)
 when R1's capabilities are on: 30 in Website-Relaunch (two pages of 25,
 newest first; #2 has no duration, #3 a creator who is gone, #4 a title
@@ -1101,6 +1269,25 @@ with nothing written, #4 with a transcript that tries to reach the terminal
 (a copy to the clipboard, a cleared screen, a right-to-left override), #5
 gone (404), #6 with a transcript of 500 KB and #7 with one above the
 client's bound of 8 MiB.
+Conversations (N1) are listed over REST (`/api/v1/conversations`) when R1's
+capabilities are on: 28 in the first organisation (two pages of 25, four of
+them unread), none in the second. #1 to #4 are the recorded ones: two unread
+messages, one the person is alone in, one without a title, one whose last
+writer is gone. #5 has a title, a person and a message that try to reach the
+terminal (a colour, a title change, a copy to the clipboard, a cleared
+screen, a right-to-left override), #6 a last message of two files (N5: two
+ids) without a word. Each can be read (N2, `/api/v1/conversations/:id` and its `/posts`, the
+newest page or the one `before` or `after` a position): #1 to #4 as recorded, with a file in #1 and a system entry
+in #2 and #4; #5 has a file whose name tries to reach the terminal too; #7
+has 70 messages, more than two pages. The read mark (N3, `POST …/read`) moves
+forward alone, and the conversation, the list and the counts follow it, and
+row 8 of the first organisation's inbox, which is about #1 (N5): it is read once
+#1 has nothing unread. A reply (N4,
+`POST …/posts`) is written behind the last entry, marks the conversation as
+read up to `seen_up_to` and no further, and is refused in the core's order: the
+conversation, a blank text, one nobody else is in (#2), an unknown
+`seen_up_to`. A test lets
+somebody write in one while the client runs (`Fixture.Say`).
 The ticket view is served on both ways (K1): its `/me` is the contract's,
 with R1's capabilities, so the client reads the list and the tickets over
 REST (`/api/v1/projects/:id/tickets`, `/api/v1/tickets/:id` with or
@@ -1162,7 +1349,8 @@ Website-Relaunch's tickets, #2 refuses a status and an assignment as
 `value_not_allowed`, a title as `validation_failed` and a comment as
 forbidden, #3 a status as `no_status_field`, #4 every write as forbidden,
 a booking too, #5 every write as vanished, #7 an assignment as
-`user_not_assignable`),
+`user_not_assignable`; a reply in conversation #3 as `alone`, though it was
+read as open),
 `lost` (every write is carried out and its answer is lost), `slow` (every
 write is answered after 1.5 s), `slow-reads` (every inbox page of one organisation
 and every ticket is answered after 1.5 s: what the disk cache shows

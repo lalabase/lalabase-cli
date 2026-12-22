@@ -21,12 +21,13 @@ import (
 // arguments it is refused.
 
 // Mutation is one change the fixture carried out: its kind (the Mutation
-// constants in writes.go), the notification or the ticket it changed, and
-// the key the request carried.
+// constants in writes.go), the notification, the ticket or the conversation it
+// changed, and the key the request carried.
 type Mutation struct {
 	Kind         string
 	Notification string
 	Ticket       string
+	Conversation string
 	Key          string
 }
 

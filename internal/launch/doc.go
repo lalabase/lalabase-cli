@@ -8,7 +8,8 @@
 // session). Since C10 it also hands the address of a ticket's file, and
 // since C12 of a comment's, to the system's opener, for the browser
 // (OpenFile), and since w the address of the ticket's or the meeting's
-// page (OpenPage).
+// page (OpenPage). Since N5 both reach a conversation too: its page, and a
+// file of one of its messages.
 //
 // Threat model. Foreign: everything the server sent (the ids and the number
 // are checked against a pattern before use, nothing else of the ticket is
@@ -17,7 +18,10 @@
 // What reaches the command line, the prompt, the launch script and the
 // AppleScript is fixed text plus values that passed a pattern or a check of
 // their characters (a pane's and a resumed session's id included); the
-// AppleScripts are constants and take their values as arguments only.
+// AppleScripts are constants and take their values as arguments only. An
+// address for the browser is the profile's server, words of the client's own
+// and ids that passed the pattern, every one of them: no path, name or address
+// of an answer is part of it.
 // What iTerm answers is read from its error's number alone: its texts are
 // localised. tmux gets its values as arguments, never through a shell:
 // a session's name is an agent's id (agents.ForeignID), the folder and the

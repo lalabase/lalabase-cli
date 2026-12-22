@@ -51,6 +51,9 @@ func (s *status) adoptCached(e cache.Entry) {
 // not a cached entry; a disk entry arriving later is not shown over it.
 func (s status) holdsServerData() bool { return s.known && !s.cached }
 
+// holds: the data came from the server and nothing failed since.
+func (s status) holds() bool { return s.holdsServerData() && !s.stale && s.err.String() == "" }
+
 // removed records that the server took the data away.
 func (s *status) removed() {
 	s.known, s.cached, s.stale, s.err = false, false, false, uitext.Inline(uitext.NotFoundRemoved)

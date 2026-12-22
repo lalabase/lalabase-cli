@@ -37,6 +37,8 @@ func TestEveryRequestOptionIsolates(t *testing.T) {
 	set("attachments page", func(k *Key) { k.AttachmentsPage = 2 })
 	set("full text", func(k *Key) { k.FullText = true })
 	set("one comment", func(k *Key) { k.Post = "c-1" })
+	set("posts before one", func(k *Key) { k.PostsBefore = 7 })
+	set("posts after one", func(k *Key) { k.PostsAfter = 7 })
 	set("plain", func(k *Key) { k.PostsPage, k.PostsPerPage, k.Newest, k.AttachmentsPage = 0, 0, false, 0 })
 	s := NewStore()
 	s.Apply(base, Replace, []byte(`base`), t0)
@@ -48,7 +50,7 @@ func TestEveryRequestOptionIsolates(t *testing.T) {
 			t.Errorf("%s: sees the base entry", name)
 		}
 	}
-	if len(variants) != 10 {
+	if len(variants) != 12 {
 		t.Fatalf("%d dimensions", len(variants))
 	}
 	// Two searches of one project are two entries; so are two pages of one
@@ -64,7 +66,7 @@ func TestEveryRequestOptionIsolates(t *testing.T) {
 }
 
 // A key is scoped by one organisation, explicitly by all of them, or by a
-// project (with or without a ticket); a key scoped by nothing, or by an
+// project, with or without one record of it; a key scoped by nothing, or by an
 // organisation and all of them at once, is never filed.
 func TestAKeyIsScopedByOrganisationAllOrProject(t *testing.T) {
 	ns := namespace(t, "default", "https://a.example", "tok")
@@ -73,6 +75,11 @@ func TestAKeyIsScopedByOrganisationAllOrProject(t *testing.T) {
 		"project":      ticketList(ns, "p-1", "", 1),
 		"ticket":       ticket(ns, "p-1", "t-1"),
 		"organisation": func() Key { k := ns.Key("GET /api/v1/projects"); k.Organisation = "org-1"; return k }(),
+		"one record of an organisation": func() Key {
+			k := ns.Key("GET /api/v1/conversations/:id")
+			k.Organisation, k.Ticket = "org-1", "c-1"
+			return k
+		}(),
 	} {
 		s.Apply(k, Replace, []byte(`x`), t0)
 		if _, ok := s.Get(k); !ok {
@@ -83,6 +90,7 @@ func TestAKeyIsScopedByOrganisationAllOrProject(t *testing.T) {
 		"nothing":          ns.Key("list_tickets"),
 		"org and all":      func() Key { k := ticketList(ns, "p-1", "", 1); k.Organisation, k.Global = "org-1", true; return k }(),
 		"ticket, no proj.": func() Key { k := ticket(ns, "", "t-1"); return k }(),
+		"one of all":       func() Key { k := ticket(ns, "", "t-1"); k.Global = true; return k }(),
 	} {
 		s.Apply(k, Replace, []byte(`x`), t0)
 		if _, ok := s.Get(k); ok {
@@ -105,6 +113,8 @@ func TestResourceStripsTheOptionsOfOneRecord(t *testing.T) {
 		"attachments page": func(k *Key) { k.AttachmentsPage = 2 },
 		"full text":        func(k *Key) { k.FullText = true },
 		"one comment":      func(k *Key) { k.Post = "c-9" },
+		"posts before one": func(k *Key) { k.PostsBefore = 7 },
+		"posts after one":  func(k *Key) { k.PostsAfter = 7 },
 		"plain":            func(k *Key) { *k = Key{ns: ns, Operation: "get_ticket", Project: "p-1", Ticket: "t-1"} },
 	} {
 		k := base

@@ -29,7 +29,9 @@ type Option func(*Fixture) error
 // r1Capabilities are what the core's R1 and the slices after it added to
 // /me: without them, /me is that of API 1.2.0.
 var r1Capabilities = []string{"tickets.paging", "tickets.by_number", "posts.show", "time_sessions.book", "posts.plain", "knowledge.search", "tickets.changes",
-	"meetings.create", "meetings.list", "meetings.show"}
+	"meetings.create", "meetings.list", "meetings.show",
+	"conversations.list", "conversations.show", "conversations.posts", "conversations.read", "conversations.post", "conversations.file",
+	"conversations.file_preview", "conversations.upload", "conversations.recipients", "conversations.create"}
 
 // BeforeR1 is a server whose REST API is older than the core's R1 (API
 // 1.2.0): its /me lists the capabilities of then. The client reads the
@@ -92,20 +94,31 @@ func restObject(w http.ResponseWriter, req Request, f *Fixture, body any) {
 	_, _ = w.Write(out)
 }
 
-// restCreated answers 201 with the row under data.
-func (f *Fixture) restCreated(w http.ResponseWriter, req Request, row map[string]any) {
-	req.Status = http.StatusCreated
+// restWritten answers a write with its status and the row under data.
+func (f *Fixture) restWritten(w http.ResponseWriter, req Request, status int, row map[string]any) {
+	req.Status = status
 	f.record(req)
 	out, _ := json.Marshal(map[string]any{"data": row})
-	w.WriteHeader(http.StatusCreated)
+	w.WriteHeader(status)
 	_, _ = w.Write(out)
 }
 
 // restRefusal answers a write the input or the model refuses.
 func (f *Fixture) restRefusal(w http.ResponseWriter, req Request, messages ...string) {
+	f.restUnprocessable(w, req, map[string]any{"error": "validation_failed", "code": "invalid_input", "errors": messages})
+}
+
+// restRefused answers 422 as the core refuses a write it cannot carry out:
+// its reason, and its sentence.
+func (f *Fixture) restRefused(w http.ResponseWriter, req Request, reason, sentence string) {
+	f.restUnprocessable(w, req, map[string]any{"error": reason, "code": "refused", "reason": reason, "errors": []string{sentence}})
+}
+
+// restUnprocessable answers 422 with body.
+func (f *Fixture) restUnprocessable(w http.ResponseWriter, req Request, body map[string]any) {
 	req.Status = http.StatusUnprocessableEntity
 	f.record(req)
-	out, _ := json.Marshal(map[string]any{"error": "validation_failed", "code": "invalid_input", "errors": messages})
+	out, _ := json.Marshal(body)
 	w.WriteHeader(http.StatusUnprocessableEntity)
 	_, _ = w.Write(out)
 }
@@ -113,8 +126,9 @@ func (f *Fixture) restRefusal(w http.ResponseWriter, req Request, messages ...st
 // restWriteGate is what every REST write meets first, in the core's order,
 // and says whether it answered: the key is logged; the token (a read-only one,
 // a revoked one, the rate limit at place); a key seen before gets its first
-// answer again, with other arguments the mismatch.
-func (f *Fixture) restWriteGate(w http.ResponseWriter, req Request, key, place string) bool {
+// answer again, with status, the write's success, and with other arguments the
+// mismatch.
+func (f *Fixture) restWriteGate(w http.ResponseWriter, req Request, key, place string, status int) bool {
 	f.mu.Lock()
 	f.keys = append(f.keys, key)
 	stored, seen := f.results[key]
@@ -135,14 +149,10 @@ func (f *Fixture) restWriteGate(w http.ResponseWriter, req Request, key, place s
 		return false
 	}
 	if stored.fingerprint != fingerprint(req.Args) {
-		req.Status = http.StatusUnprocessableEntity
-		f.record(req)
-		out, _ := json.Marshal(map[string]any{"error": "idempotency_key_reused", "code": "invalid_input", "message": textKeyMismatch})
-		w.WriteHeader(http.StatusUnprocessableEntity)
-		_, _ = w.Write(out)
+		f.restUnprocessable(w, req, map[string]any{"error": "idempotency_key_reused", "code": "invalid_input", "message": textKeyMismatch})
 		return true
 	}
-	f.restCreated(w, req, stored.result)
+	f.restWritten(w, req, status, stored.result)
 	return true
 }
 
@@ -166,9 +176,9 @@ func restArgs(r *http.Request, ids map[string]string) map[string]any {
 	return args
 }
 
-// rest serves the REST routes of the ticket view and the meetings; anything
-// else under /api/v1/projects/, /api/v1/tickets/ and /api/v1/meetings/ is
-// not here.
+// rest serves the REST routes of the ticket view, the meetings and the
+// conversations; anything else under /api/v1/projects/, /api/v1/tickets/,
+// /api/v1/meetings/ and /api/v1/conversations is not here.
 func (f *Fixture) rest(w http.ResponseWriter, r *http.Request, req Request) {
 	parts := strings.Split(strings.TrimPrefix(r.URL.Path, "/api/v1/"), "/")
 	switch {
@@ -181,6 +191,15 @@ func (f *Fixture) rest(w http.ResponseWriter, r *http.Request, req Request) {
 	case len(parts) == 2 && parts[0] == "meetings" && f.r1:
 		req.Route, req.Args = "meetings.show", restArgs(r, map[string]string{"id": parts[1]})
 		f.restMeeting(w, req, parts[1])
+	case len(parts) == 1 && parts[0] == "conversations" && f.r1:
+		req.Route, req.Args = "conversations.list", restArgs(r, nil)
+		f.restConversations(w, r, req)
+	case len(parts) == 2 && parts[0] == "conversations" && f.r1:
+		req.Route, req.Args = "conversations.show", restArgs(r, map[string]string{"id": parts[1]})
+		f.restConversation(w, req, parts[1])
+	case len(parts) == 3 && parts[0] == "conversations" && parts[2] == "posts" && f.r1:
+		req.Route, req.Args = "conversations.posts", restArgs(r, map[string]string{"id": parts[1]})
+		f.restConversationPosts(w, r, req, parts[1])
 	case len(parts) == 2 && parts[0] == "tickets":
 		req.Route, req.Args = "tickets.show", restArgs(r, map[string]string{"ticket_id": parts[1]})
 		project, n := ticketByID(parts[1])

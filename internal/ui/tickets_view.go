@@ -183,8 +183,7 @@ func (m Model) detailColumn() present.Column {
 	}
 	// The facts stand in the bar where the pane has room for it, else in
 	// the head; the width alone decides, as for wrappedLines.
-	g := layoutWith(m.width, m.height, 1, m.focus)
-	meta := view.MetaFits(view.InnerWidth(g, view.Object))
+	g, meta := m.objectLayout()
 	tc := ticketContext{paged: a.pagedOn(), origin: m.originLine(), when: a.when, me: a.ownID(), meta: meta}
 	if !meta {
 		// The agent's line stands in the head, or in the bar (C9b).

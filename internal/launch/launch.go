@@ -153,19 +153,21 @@ func (l *Launcher) Jump(ref uint64, t Ticket, agent, pane string) tea.Cmd {
 }
 
 // OpenFile is the command that opens a file of the ticket t or of one of its
-// comments in the browser (C10, C12); its message is a Done with the action
-// OpenFileAction, under the supervisor like Launch.
+// comments in the browser (C10, C12), or of a message, t then holding the
+// organisation and the id of its conversation (N5); its message is a Done with
+// the action OpenFileAction, under the supervisor like Launch.
 func (l *Launcher) OpenFile(ref uint64, t Ticket, f File) tea.Cmd {
 	return l.command(ref, t, OpenFileAction, func() tea.Msg { return l.openFile(ref, t, f) })
 }
 
-// OpenPage is the command that opens the page of a ticket or a meeting in
-// the browser (w); its message is a Done with the action OpenPageAction and
-// the page's ids as its Ticket, under the supervisor like Launch.
+// OpenPage is the command that opens the page of a ticket, a meeting or a
+// conversation in the browser (w); its message is a Done with the action
+// OpenPageAction, the page's kind and its ids as its Ticket, under the
+// supervisor like Launch.
 func (l *Launcher) OpenPage(ref uint64, p Page) tea.Cmd {
 	t := Ticket{Org: p.Org, Project: p.Project, ID: p.ID, Number: p.Number}
 	return l.command(ref, t, OpenPageAction, func() tea.Msg {
-		d := Done{Ref: ref, Ticket: t, Action: OpenPageAction}
+		d := Done{Ref: ref, Ticket: t, Action: OpenPageAction, Page: p.Kind}
 		address, ok := pageAddress(l.cfg.Server, p)
 		if !ok {
 			d.Kind = NotHandedOver
@@ -219,7 +221,7 @@ func (l *Launcher) jump(ref uint64, t Ticket, agent, pane string) Done {
 // answer: this says only that the address was handed over.
 func (l *Launcher) openFile(ref uint64, t Ticket, f File) Done {
 	d := Done{Ref: ref, Ticket: t, Action: OpenFileAction, Detail: f.Name}
-	address, ok := fileAddress(l.cfg.Server, t.Org, f.Kind, f.ID)
+	address, ok := fileAddress(l.cfg.Server, t, f)
 	if !ok {
 		d.Kind = NotHandedOver
 		return d

@@ -95,11 +95,6 @@ func (a *app) meetingKey(project, id string) cache.Key {
 	return k
 }
 
-// holds: the record came from the server and nothing failed since.
-func (d *meetingDetail) holds() bool {
-	return d.known && !d.cached && !d.stale && d.err.String() == ""
-}
-
 // texts are the meeting's sections, "" for one with nothing in it.
 func (d *meetingDetail) texts() [meetingAreas]string {
 	of := func(s *string) string {
@@ -185,14 +180,13 @@ func (a *app) personWaits(k cache.Key) bool {
 // one reload.
 func (m Model) scheduleMeetingPreview() tea.Cmd {
 	a := m.app
-	if !m.meetingPreviewable() || a.deps.Events == nil {
+	if !m.meetingPreviewable() {
 		return nil
 	}
 	if d := a.meeting; d != nil && (d.loading || !d.awaitingReload()) {
 		return nil
 	}
-	a.previewToken++
-	return a.deps.Events.Timer(previewDelay, a.previewToken)
+	return a.startPreviewTimer()
 }
 
 // meetingPreviewable: the state in which a meeting's preview may be read.
@@ -202,10 +196,11 @@ func (m Model) meetingPreviewable() bool {
 	return v != nil && !a.expired && m.mode == Navigate && v.index(v.selected) >= 0 && a.meetingOn() && m.objectVisible()
 }
 
-// meetingDue is the wake-up of a preview timer in the meetings section.
-func (m Model) meetingDue(msg gateway.Due) (Model, tea.Cmd) {
+// meetingDue is the wake-up of a current preview timer in the meetings
+// section.
+func (m Model) meetingDue() (Model, tea.Cmd) {
 	a := m.app
-	if a.expired || msg.Session != a.session || msg.Token != a.previewToken || !m.meetingPreviewable() {
+	if !m.meetingPreviewable() {
 		return m, nil
 	}
 	v := a.meetings
@@ -366,8 +361,7 @@ func (m Model) meetingColumn() present.Column {
 	}
 	d := a.meeting
 	c := present.Column{Title: uitext.Inline(uitext.Meeting), Cursor: -1}
-	g := layoutWith(m.width, m.height, 1, m.focus)
-	meta := view.MetaFits(view.InnerWidth(g, view.Object))
+	g, meta := m.objectLayout()
 	if meta {
 		c.Meta = append(a.meetingBar(d), m.actionsMeta(m.pageBinding())...)
 	}

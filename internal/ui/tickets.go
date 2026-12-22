@@ -298,13 +298,14 @@ func (m Model) openProjects(org string, s section) (Model, tea.Cmd) {
 	return m, cmd
 }
 
-// enterProjects leaves what is open in the list's place (an inbox, another
-// organisation's tickets), opens the projects of org there and loads
+// enterProjects leaves what is open in the list's place (an inbox, the
+// messages, another organisation's tickets), opens the projects of org there and loads
 // them. The selected project is the one selected when the person last
 // left them; openAgent selects the agent's project afterwards. The chooser
 // and an agent open the projects this one way.
 func (a *app) enterProjects(org string, s section) tea.Cmd {
 	a.leaveInbox()
+	a.leaveMessages()
 	a.leaveTickets()
 	name := ""
 	if o := a.organisation(org); o != nil {
@@ -505,6 +506,9 @@ func (m Model) selectionChanged() tea.Cmd {
 	if a.meetings != nil {
 		return m.meetingSelectionChanged()
 	}
+	if a.messages != nil {
+		return m.conversationSelectionChanged()
+	}
 	v := a.tickets
 	if v == nil || v.opened != "" {
 		return nil
@@ -533,6 +537,12 @@ func (m Model) schedulePreview() tea.Cmd {
 	if d := a.detail; d != nil && d.id == a.tickets.selected && (d.loading || !d.awaitingReload()) {
 		return nil
 	}
+	return a.startPreviewTimer()
+}
+
+// startPreviewTimer starts the pause after which the preview of what the cursor
+// rests on is due, in any section; a new one makes those before stale.
+func (a *app) startPreviewTimer() tea.Cmd {
 	if a.deps.Events == nil {
 		return nil
 	}
@@ -547,6 +557,13 @@ func (m Model) previewable() bool {
 	return v != nil && !a.expired && m.mode == Navigate && v.opened == "" && v.selected != "" && a.ticketOn() && m.objectVisible()
 }
 
+// objectLayout is the object pane's place with one row in the list, and whether
+// it has room for the bar: the width alone decides where the facts stand.
+func (m Model) objectLayout() (view.Geometry, bool) {
+	g := layoutWith(m.width, m.height, 1, m.focus)
+	return g, view.MetaFits(view.InnerWidth(g, view.Object))
+}
+
 // objectVisible: the object pane is on the screen in the current geometry;
 // a terminal too small to show anything shows no pane.
 func (m Model) objectVisible() bool {
@@ -554,17 +571,21 @@ func (m Model) objectVisible() bool {
 	return !g.Small && slices.Contains(view.Visible(g, m.focus), view.Object)
 }
 
-// holds: the record came from the server and nothing failed since.
-func (d *detailView) holds() bool { return d.known && !d.cached && !d.stale && d.err.String() == "" }
-
 // due is the wake-up of a preview timer: with the current token and the
 // state still previewable, the selected ticket is read as background work.
+// The section shown decides what the wake-up reads.
 func (m Model) due(msg gateway.Due) (Model, tea.Cmd) {
 	a := m.app
-	if a != nil && a.meetings != nil {
-		return m.meetingDue(msg)
+	if a == nil || a.expired || msg.Session != a.session || msg.Token != a.previewToken {
+		return m, nil
 	}
-	if a == nil || a.expired || msg.Session != a.session || msg.Token != a.previewToken || !m.previewable() {
+	if a.meetings != nil {
+		return m.meetingDue()
+	}
+	if a.messages != nil {
+		return m.conversationDue()
+	}
+	if !m.previewable() {
 		return m, nil
 	}
 	v := a.tickets

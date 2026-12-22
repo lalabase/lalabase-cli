@@ -115,6 +115,12 @@ func meCapabilities(t *testing.T, path string) []string {
 // ticket, its pages and its texts whole.
 var ticketView = []string{"tickets", "tickets_search", "ticket", "ticket_posts_paged", "ticket_full_text"}
 
+// ownWay are the other features that name capabilities, each with a test of
+// its own: the booking (K6), the comment (K3a), the meetings and the meeting
+// (K7a, K7b), the conversations, the conversation, its read mark and a reply
+// (N1 to N4).
+var ownWay = []string{bookFeature, commentFeature, meetingsFeature, meetingFeature, conversationsFeature, conversationFeature, conversationReadFeature, conversationReplyFeature}
+
 // K1: a server that lists the capabilities of the core's R1 gets the
 // ticket view over REST, feature by feature; one before R1 (its /me of
 // API 1.2.0 recorded beside the tests) or before R0 (no capabilities)
@@ -160,8 +166,8 @@ func TestTheTicketViewTakesTheRESTWayWithTheCapabilitiesOfR1(t *testing.T) {
 	for _, tc := range cases {
 		report := Detect(contractServer, tc.tools, tc.caps)
 		for _, f := range All {
-			if f.Name == bookFeature || f.Name == commentFeature || f.Name == meetingsFeature || f.Name == meetingFeature {
-				continue // TestABookingTakesTheRESTWayAlone, TestACommentTakesRESTOrTheToolWithItsFormat, TestMeetingsTakeTheRESTWayAlone
+			if slices.Contains(ownWay, f.Name) {
+				continue // each has a test of its own below
 			}
 			off := slices.Contains(tc.off, f.Name)
 			if report.Enabled[f.Name] == off {
@@ -264,6 +270,74 @@ func TestOneMeetingTakesTheRESTWayAlone(t *testing.T) {
 	}
 }
 
+// conversationsFeature is the feature of the person's conversations (N1).
+const conversationsFeature = "conversations"
+
+// conversationFeature is the feature of one conversation in the pane (N2).
+const conversationFeature = "conversation"
+
+// N2: one conversation needs its two reads; the list stays on without them.
+func TestAConversationNeedsBothItsReads(t *testing.T) {
+	tools, _ := contractTools(t)
+	caps := contractCapabilities(t)
+	if on := Detect(contractServer, tools, caps); !on.Enabled[conversationFeature] || on.Via[conversationFeature] != REST {
+		t.Fatalf("on %v via %v", on.Enabled[conversationFeature], on.Via[conversationFeature])
+	}
+	for _, capability := range []string{"conversations.show", "conversations.posts"} {
+		listed := slices.DeleteFunc(slices.Clone(caps), func(c string) bool { return c == capability })
+		report := Detect(contractServer, tools, listed)
+		if report.Enabled[conversationFeature] || !report.Enabled[conversationsFeature] || !slices.Equal(report.Missing[conversationFeature], []string{"capability " + capability}) {
+			t.Errorf("without %s: on %v, missing %v", capability, report.Enabled[conversationFeature], report.Missing[conversationFeature])
+		}
+	}
+}
+
+// The features of the read mark (N3) and of a reply (N4).
+const (
+	conversationReadFeature  = "conversation_read"
+	conversationReplyFeature = "conversation_reply"
+)
+
+// N3, N4: without the read mark or a reply a conversation is read as before,
+// and neither needs the other.
+func TestEveryWriteOnAConversationIsAFeatureOfItsOwn(t *testing.T) {
+	tools, _ := contractTools(t)
+	caps := contractCapabilities(t)
+	writes := map[string]string{conversationReadFeature: "conversations.read", conversationReplyFeature: "conversations.post"}
+	for feature, capability := range writes {
+		if on := Detect(contractServer, tools, caps); !on.Enabled[feature] || on.Via[feature] != REST {
+			t.Fatalf("%s: on %v via %v", feature, on.Enabled[feature], on.Via[feature])
+		}
+		report := Detect(contractServer, tools, slices.DeleteFunc(slices.Clone(caps), func(c string) bool { return c == capability }))
+		for name := range writes {
+			if report.Enabled[name] != (name != feature) {
+				t.Errorf("without %s: %s on %v", capability, name, report.Enabled[name])
+			}
+		}
+		if !report.Enabled[conversationFeature] {
+			t.Errorf("without %s: no conversation", capability)
+		}
+	}
+}
+
+// N1: conversations have the REST way alone; conversations.list turns the
+// list on, and nothing of theirs without it. A server before API 1.18
+// keeps everything else.
+func TestConversationsTakeTheRESTWayAlone(t *testing.T) {
+	tools, _ := contractTools(t)
+	caps := contractCapabilities(t)
+	if on := Detect(contractServer, tools, caps); !on.Enabled[conversationsFeature] || on.Via[conversationsFeature] != REST {
+		t.Fatalf("on %v via %v, missing %v", on.Enabled[conversationsFeature], on.Via[conversationsFeature], on.Missing[conversationsFeature])
+	}
+	without := slices.DeleteFunc(slices.Clone(caps), func(c string) bool { return c == "conversations.list" })
+	for name, listed := range map[string][]string{"without the capability": without, "no capabilities, before R0": nil} {
+		report := Detect(contractServer, tools, listed)
+		if report.Enabled[conversationsFeature] || !report.Enabled["inbox"] || !slices.Equal(report.Missing[conversationsFeature], []string{"capability conversations.list"}) {
+			t.Errorf("%s: on %v, missing %v", name, report.Enabled[conversationsFeature], report.Missing[conversationsFeature])
+		}
+	}
+}
+
 // A list and its search are one read: they need the same capabilities,
 // or a search would go over REST while the list stays on the tools.
 // Likewise a ticket and its pages.
@@ -308,14 +382,14 @@ func TestCapabilitiesChangeNothingForTheOtherFeatures(t *testing.T) {
 	a := Detect(contractServer, tools, contractCapabilities(t))
 	b := Detect(contractServer, tools, nil)
 	for _, f := range All {
-		if slices.Contains(ticketView, f.Name) || f.Name == bookFeature || f.Name == commentFeature || f.Name == meetingsFeature || f.Name == meetingFeature {
+		if slices.Contains(ticketView, f.Name) || slices.Contains(ownWay, f.Name) {
 			if len(f.Capabilities) == 0 {
 				t.Errorf("%s names no capability", f.Name)
 			}
 			continue
 		}
 		if len(f.Capabilities) > 0 {
-			t.Errorf("%s names capabilities %v; K1 switched the ticket view, K6 added the booking, K3a the comment, K7a the meetings, K7b the meeting, nothing else", f.Name, f.Capabilities)
+			t.Errorf("%s names capabilities %v and is in neither ticketView nor ownWay", f.Name, f.Capabilities)
 		}
 		if a.Enabled[f.Name] != b.Enabled[f.Name] || a.Via[f.Name] != b.Via[f.Name] || !slices.Equal(a.Missing[f.Name], b.Missing[f.Name]) {
 			t.Errorf("%s differs: %v/%v/%v and %v/%v/%v", f.Name, a.Enabled[f.Name], a.Via[f.Name], a.Missing[f.Name], b.Enabled[f.Name], b.Via[f.Name], b.Missing[f.Name])

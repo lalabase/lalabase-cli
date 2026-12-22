@@ -97,9 +97,10 @@ func cursorUnder(lines []string, heading, section string) bool {
 	// The headings start where "All organisations" does: two cells in,
 	// four while the chooser reserves an agent's glyph (C9b), which then
 	// stands before a heading. The sections are two cells further in.
+	// Inside the frame: the line above it may name all organisations too.
 	at := -1
-	for _, r := range rows {
-		if i := strings.Index(string(r), "All organisations"); i >= 0 {
+	for n, r := range rows {
+		if i := strings.Index(string(r), "All organisations"); i >= 0 && strings.HasPrefix(lines[n], "\u2502 ") {
 			at = len([]rune(string(r)[:i]))
 			break
 		}
@@ -139,18 +140,38 @@ func cursorUnder(lines []string, heading, section string) bool {
 	return false
 }
 
+// cursorAt names the leftmost pane's row with the cursor, by its place and its
+// first word (a pane that scrolls keeps the place), "" without one.
+func cursorAt(screen []string) string {
+	for i, row := range screen {
+		if marked, ok := strings.CutPrefix(strings.TrimPrefix(row, "\u2502 "), ">"); ok {
+			word, _, _ := strings.Cut(strings.TrimSpace(marked), " ")
+			return fmt.Sprint(i, word)
+		}
+	}
+	return ""
+}
+
 // moveTo presses keys until the chooser's cursor is on the section of the
-// organisation, at most n presses.
+// organisation, at most n presses. Each press waits until the cursor moved,
+// then a moment longer: a frame half drawn must not cost another press.
 func (c *terminalProcess) moveTo(t *testing.T, key string, width uint16, heading, section string, n int) {
 	t.Helper()
 	// The start's marker comes before the organisations and the features:
 	// a key then finds one entry and does nothing, and n presses fall short.
 	c.expect(t, "the entry to move to", width, heading, section)
 	for range n {
+		from := cursorAt(c.screen(24, int(width)))
 		if err := c.send(key); err != nil {
 			t.Fatal(err)
 		}
 		if err := c.until("the cursor", readyLimit, func() bool {
+			at := cursorAt(c.screen(24, int(width)))
+			return at != "" && at != from
+		}); err != nil {
+			break
+		}
+		if err := c.until("the entry", 300*time.Millisecond, func() bool {
 			return cursorUnder(c.screen(24, int(width)), heading, section)
 		}); err == nil {
 			return
@@ -162,7 +183,7 @@ func (c *terminalProcess) moveTo(t *testing.T, key string, width uint16, heading
 // openWebsite goes from the chooser to the tickets of Website-Relaunch.
 func openWebsite(t *testing.T, c *terminalProcess, width uint16) {
 	t.Helper()
-	c.moveTo(t, keyDown, width, "Nordlicht GmbH", "Tickets", 2)
+	c.moveTo(t, keyDown, width, "Nordlicht GmbH", "Tickets", 4)
 	c.act(t, keyEnter, width, "Projects", "Website-Relaunch", "Nordlicht GmbH › Tickets")
 	c.act(t, keyDown, width, "> Handbuch")
 	c.act(t, keyDown, width, "> Intern")

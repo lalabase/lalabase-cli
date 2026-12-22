@@ -63,17 +63,23 @@ func (f *fakes) bookFails(ans transport.Answer) {
 	f.setBook(func(bookCall) (api.TimeBooking, transport.Answer) { return api.TimeBooking{}, ans })
 }
 
-// recordedRefusal is a recorded refusal of a booking as an answer: its body
-// in Message, as the transport hands it on.
+// recordedRefusal is a recorded refusal of a booking as an answer.
 func recordedRefusal(t *testing.T, name string, class transport.Class) transport.Answer {
+	t.Helper()
+	return recordedWrite(t, "POST /api/v1/tickets/:ticket_id/time_sessions", name, class)
+}
+
+// recordedWrite is a recorded answer to a REST write: its body in Message, as
+// the transport hands it on.
+func recordedWrite(t *testing.T, group, name string, class transport.Class) transport.Answer {
 	t.Helper()
 	file, err := contract.Load()
 	if err != nil {
 		t.Fatal(err)
 	}
-	ex, ok := file.Contract.REST["POST /api/v1/tickets/:ticket_id/time_sessions"][name]
+	ex, ok := file.Contract.REST[group][name]
 	if !ok {
-		t.Fatalf("the contract has no booking case %s", name)
+		t.Fatalf("the contract has no case %q of %s", name, group)
 	}
 	return transport.Answer{Class: class, Message: string(ex.Response.Body), Status: ex.Response.Status, Sent: true}
 }

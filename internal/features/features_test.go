@@ -451,7 +451,8 @@ func TestOnTheServerBeforeS2TheWriteFeaturesAreOff(t *testing.T) {
 	report := Detect(transport.ServerInfo{Name: "lalabase", Version: "0.9.0"}, tools, nil)
 	on := 0
 	for _, f := range All {
-		want := f.Since != "S2" && f.Since != "S2b" && f.Since != "S6" && f.Since != "R6" && f.Since != "R8"
+		// What 0.9.0 has: the features of C1 and S1; whatever came later is off.
+		want := f.Since == "" || f.Since == "S1"
 		if report.Enabled[f.Name] != want {
 			t.Errorf("%s on %v on a 0.9.0 server (missing %v)", f.Name, report.Enabled[f.Name], report.Missing[f.Name])
 		}

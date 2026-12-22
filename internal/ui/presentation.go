@@ -40,22 +40,33 @@ func textOr(raw string, fallback uitext.ID) string {
 	return text
 }
 
+// labelLine is one fact of the object pane: its label, then its value.
+func labelLine(id uitext.ID, value string) string { return uitext.Inline(id).String() + ": " + value }
+
 // entry is one selectable row of the chooser: a section of all
-// organisations (the inbox alone) or of one.
+// organisations (the inbox or the messages) or of one.
 type entry struct {
 	org     string
 	section section
 	name    string // the organisation's name, for its heading row
 }
 
-// entries are the chooser's selectable rows: the inbox of all organisations
-// first, then per organisation, as the server listed them, the inbox and,
-// with the list tool, the tickets.
+// entries are the chooser's selectable rows: the inbox and the messages of
+// all organisations first, then per organisation, as the server listed them,
+// the inbox and what else the server offers: the messages, the tickets, the
+// meetings.
 func (a *app) entries() []entry {
-	out := []entry{{org: "", section: sectionInbox, name: uitext.Inline(uitext.AllOrganisations).String()}}
+	all := uitext.Inline(uitext.AllOrganisations).String()
+	out := []entry{{org: "", section: sectionInbox, name: all}}
+	if a.messagesOn() {
+		out = append(out, entry{org: "", section: sectionMessages, name: all})
+	}
 	for _, o := range a.directory {
 		name := textOr(o.Name, uitext.UnnamedOrganisation)
 		out = append(out, entry{org: o.ID, section: sectionInbox, name: name})
+		if a.messagesOn() {
+			out = append(out, entry{org: o.ID, section: sectionMessages, name: name})
+		}
 		if a.ticketsOn() {
 			out = append(out, entry{org: o.ID, section: sectionTickets, name: name})
 		}
@@ -72,6 +83,8 @@ func sectionName(s section) uitext.ID {
 		return uitext.Tickets
 	case sectionMeetings:
 		return uitext.Meetings
+	case sectionMessages:
+		return uitext.Messages
 	}
 	return uitext.Inbox
 }
@@ -161,6 +174,9 @@ func (m Model) crumbs() [3]present.Inline {
 	if a.meetingsSection() && !a.expired {
 		return [3]present.Inline{uitext.Inline(uitext.Organisations), uitext.Inline(uitext.Meetings), uitext.Inline(uitext.Meeting)}
 	}
+	if a.messages != nil && !a.expired {
+		return [3]present.Inline{uitext.Inline(uitext.Organisations), uitext.Inline(uitext.Messages), uitext.Inline(uitext.Conversation)}
+	}
 	if a.projects != nil && !a.expired {
 		return [3]present.Inline{uitext.Inline(uitext.Organisations), uitext.Inline(uitext.Tickets), uitext.Inline(uitext.Ticket)}
 	}
@@ -195,6 +211,13 @@ func (m Model) context() present.Inline {
 	step, detail := uitext.Inline(uitext.PathStep).String(), uitext.Inline(uitext.PathDetail).String()
 	if v := a.active; v != nil {
 		text := a.orgName(v.org, v.name) + step + uitext.Inline(uitext.Inbox).String()
+		if v.known {
+			text += detail + uitext.Fill(uitext.PageOf, v.page, lastPage(v.total, v.perPage)).String()
+		}
+		return present.NewInline(text)
+	}
+	if v := a.messages; v != nil {
+		text := a.orgName(v.org, v.name) + step + uitext.Inline(uitext.Messages).String()
 		if v.known {
 			text += detail + uitext.Fill(uitext.PageOf, v.page, lastPage(v.total, v.perPage)).String()
 		}
@@ -245,7 +268,7 @@ func (m Model) chooserColumn() present.Column {
 		return c
 	}
 	// Per organisation a heading row (not selectable) and its sections,
-	// indented; the unread count sits on the inbox row.
+	// indented; the unread counts sit on the inbox and messages rows.
 	c.Rows = []present.Row{}
 	heading := ""
 	first := true
@@ -268,24 +291,33 @@ func (m Model) chooserColumn() present.Column {
 			c.Cursor = len(c.Rows)
 		}
 		row := present.Row{Primary: present.NewInline("  " + uitext.Inline(sectionName(e.section)).String()), Marked: marked}
-		if e.section == sectionInbox {
-			cnt := a.countOf(e.org)
-			row.Trailing = uitext.Inline(uitext.UnknownCount)
-			if cnt.known {
-				row.Trailing = uitext.Fill(uitext.CountValue, cnt.value)
-				// Nothing unread is quiet; unread asks for attention.
-				row.Quiet = cnt.value == 0
-				if cnt.value > 0 {
-					row.TrailingStyle = present.Strong
-				}
-			}
+		switch e.section {
+		case sectionInbox:
+			countRow(&row, a.countOf(e.org))
 			row.Active = a.active != nil && a.active.org == e.org
-		} else {
+		case sectionMessages:
+			countRow(&row, a.messageCounts[e.org])
+			row.Active = a.messages != nil && a.messages.org == e.org
+		default:
 			row.Active = a.projects != nil && a.projects.org == e.org && a.projects.section == e.section
 		}
 		c.Rows = append(c.Rows, row)
 	}
 	return c
+}
+
+// countRow puts an unread count at the end of a chooser's row: "?" until it
+// is known; nothing unread is quiet, unread asks for attention.
+func countRow(row *present.Row, c count) {
+	row.Trailing = uitext.Inline(uitext.UnknownCount)
+	if !c.known {
+		return
+	}
+	row.Trailing = uitext.Fill(uitext.CountValue, c.value)
+	row.Quiet = c.value == 0
+	if c.value > 0 {
+		row.TrailingStyle = present.Strong
+	}
 }
 
 func (m Model) chooserNotice() present.Inline {
@@ -320,8 +352,8 @@ func (m Model) chooserNotice() present.Inline {
 	return present.Inline{}
 }
 
-// listColumn is the list pane: the inbox page, the projects or the ticket
-// page, whichever is open; the notice says what the data is (loading,
+// listColumn is the list pane: the inbox page, the messages, the projects or
+// the ticket page, whichever is open; the notice says what the data is (loading,
 // cached, stale, empty) or what went wrong.
 func (m Model) listColumn() present.Column {
 	a := m.app
@@ -331,6 +363,8 @@ func (m Model) listColumn() present.Column {
 	switch {
 	case a.active != nil:
 		return m.inboxColumn()
+	case a.messages != nil:
+		return m.messagesColumn()
 	case a.tickets != nil:
 		return m.ticketsColumn()
 	case a.meetings != nil:
@@ -429,12 +463,15 @@ func timeOf(raw string, now time.Time, loc *time.Location) string {
 // when is a server time as timeOf shows it, now and here.
 func (a *app) when(raw string) string { return timeOf(raw, a.now(), a.loc) }
 
-// objectColumn is the object pane: the opened notification, or the ticket
-// previewed or opened.
+// objectColumn is the object pane: the opened notification, the selected
+// conversation, or the ticket previewed or opened.
 func (m Model) objectColumn() present.Column {
 	a := m.app
 	if a.meetingsSection() && !a.expired {
 		return m.meetingColumn()
+	}
+	if a.messages != nil && !a.expired {
+		return m.conversationColumn()
 	}
 	if (a.projects != nil || a.origin != nil) && !a.expired {
 		return m.detailColumn()
@@ -451,7 +488,6 @@ func (m Model) objectColumn() present.Column {
 		return c
 	}
 	n := v.rows[i]
-	label := func(id uitext.ID, value string) string { return uitext.Inline(id).String() + ": " + value }
 	state := uitext.StateUnread
 	if n.Read {
 		state = uitext.StateRead
@@ -459,17 +495,17 @@ func (m Model) objectColumn() present.Column {
 	lines := []string{
 		messageBody(n),
 		"",
-		label(uitext.LabelActor, actorOf(n)),
-		label(uitext.LabelOrganisation, textOr(n.Organisation.Name, uitext.UnnamedOrganisation)),
-		label(uitext.LabelProject, projectOf(n)),
-		label(uitext.LabelTicket, ticketOf(n)),
-		label(uitext.LabelEvent, n.EventType),
-		label(uitext.LabelNotification, n.ID),
-		label(uitext.LabelState, uitext.Inline(state).String()),
-		label(uitext.LabelLastEvent, a.when(n.LastEventAt)),
+		labelLine(uitext.LabelActor, actorOf(n)),
+		labelLine(uitext.LabelOrganisation, textOr(n.Organisation.Name, uitext.UnnamedOrganisation)),
+		labelLine(uitext.LabelProject, projectOf(n)),
+		labelLine(uitext.LabelTicket, ticketOf(n)),
+		labelLine(uitext.LabelEvent, n.EventType),
+		labelLine(uitext.LabelNotification, n.ID),
+		labelLine(uitext.LabelState, uitext.Inline(state).String()),
+		labelLine(uitext.LabelLastEvent, a.when(n.LastEventAt)),
 	}
 	if text := a.markText(n.ID, !n.Read); text != "" {
-		lines = append(lines, label(uitext.LabelMarkRead, text))
+		lines = append(lines, labelLine(uitext.LabelMarkRead, text))
 	}
 	c.Text = present.NewBody(strings.Join(lines, "\n"))
 	c.Offset = v.detailOffset

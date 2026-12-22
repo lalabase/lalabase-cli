@@ -51,6 +51,11 @@ type Source interface {
 	BookedTimeAnswer(ctx context.Context, projectID, ticketID string) transport.Answer
 	MeetingsRESTAnswer(ctx context.Context, q api.MeetingQuery) transport.Answer
 	MeetingRESTAnswer(ctx context.Context, id string) transport.Answer
+	ConversationsRESTAnswer(ctx context.Context, q api.ConversationQuery) transport.Answer
+	ConversationRESTAnswer(ctx context.Context, id string) transport.Answer
+	ConversationPostsRESTAnswer(ctx context.Context, id string, q api.PostsQuery) transport.Answer
+	MarkConversationRead(ctx context.Context, id, upTo, key string) (api.ConversationMark, transport.Answer)
+	PostToConversation(ctx context.Context, id, body, seenUpTo, key string) (api.ConversationPost, transport.Answer)
 }
 
 // Gateway turns tickets into commands.
@@ -154,6 +159,12 @@ func (g *Gateway) Read(ctx context.Context, t Ticket) tea.Cmd {
 		return g.Meetings(ctx, t)
 	case api.MeetingRESTSpec.Name:
 		return g.Meeting(ctx, t)
+	case api.ConversationsRESTSpec.Name:
+		return g.Conversations(ctx, t)
+	case api.ConversationRESTSpec.Name:
+		return g.Conversation(ctx, t)
+	case api.ConversationPostsRESTSpec.Name:
+		return g.ConversationPosts(ctx, t)
 	}
 	return func() tea.Msg {
 		err := fmt.Errorf("gateway: no read of %q", t.Key.Operation)
@@ -437,6 +448,13 @@ const (
 	PostsPageSize  = 25
 	// MeetingPageSize is K7a's.
 	MeetingPageSize = 25
+	// ConversationPageSize is N1's.
+	ConversationPageSize = 25
+	// ConversationPostsSize is N2's, the server's own.
+	ConversationPostsSize = 30
+	// ConversationNewerSize is N2b's for the posts after the newest one held:
+	// the most the server sends, so catching up takes few reads.
+	ConversationNewerSize = 100
 )
 
 // CheckReadTicket says whether a ticket is one of the reads C1 sends, by
@@ -457,6 +475,12 @@ func CheckReadTicket(t Ticket) error {
 		return CheckMeetingsTicket(t)
 	case api.MeetingRESTSpec.Name:
 		return CheckMeetingTicket(t)
+	case api.ConversationsRESTSpec.Name:
+		return CheckConversationsTicket(t)
+	case api.ConversationRESTSpec.Name:
+		return checkConversationTicket(t, api.ConversationRESTSpec)
+	case api.ConversationPostsRESTSpec.Name:
+		return checkConversationTicket(t, api.ConversationPostsRESTSpec)
 	}
 	return fmt.Errorf("gateway: no read of %q", t.Key.Operation)
 }

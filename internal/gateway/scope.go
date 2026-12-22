@@ -42,6 +42,12 @@ const (
 	// find, its end or another ticket moves the area, so a late page
 	// changes nothing.
 	FindPages
+	// Conversations are the person's conversations (N1): one page, of one
+	// organisation or of all.
+	Conversations
+	// Conversation is the conversation in the object pane (N2): what it is
+	// and its posts, two reads that come and go together.
+	Conversation
 	areas
 )
 
@@ -232,7 +238,9 @@ func (s *Scope) Receive(store *cache.Store, received Received, now time.Time) (c
 		// reload begun since. It invalidates nothing again.
 		return d, true
 	}
-	store.Apply(r.Key, d, r.Answer.Payload, now)
+	if d != cache.Replace || !besidePage(r.Key) {
+		store.Apply(r.Key, d, r.Answer.Payload, now)
+	}
 	if d == cache.Remove {
 		// A removal is an invalidation: an older answer for another page
 		// of the resource must not bring back what the server took away.

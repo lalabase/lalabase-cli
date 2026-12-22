@@ -18,6 +18,7 @@ func fullKey(t *testing.T) Key {
 	k := namespace(t, "work", "https://b.example/base", "tok-9").Key("get_ticket")
 	k.Organisation, k.Global, k.Status, k.Page, k.PerPage, k.Project = "org-1", false, "unread", 3, 25, "p-1"
 	k.Query, k.Ticket, k.PostsPage, k.PostsPerPage, k.Newest, k.AttachmentsPage, k.FullText, k.Post = "login", "t-1", 2, 25, true, 4, true, "c-1"
+	k.PostsBefore, k.PostsAfter = 7, 9
 	return k
 }
 

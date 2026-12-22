@@ -77,6 +77,10 @@ const (
 	forMeeting
 	// forFindPage: a page of comments the find in the ticket reads (F2).
 	forFindPage
+	// forMessages: a page of the person's conversations (N1).
+	forMessages
+	// forConversation: the conversation in the object pane (N2).
+	forConversation
 )
 
 // waiter is one consumer of a read in flight: its ticket, how to cancel it,
@@ -97,6 +101,9 @@ const (
 	sectionTickets
 	// sectionMeetings: a project's meetings (K7a), read only.
 	sectionMeetings
+	// sectionMessages: the person's conversations (N1), of all
+	// organisations or of one.
+	sectionMessages
 )
 
 // position is where the person was in an organisation's inbox: remembered
@@ -206,6 +213,22 @@ type app struct {
 	// meeting is the meeting in the object pane (K7b), of the list's
 	// selected row.
 	meeting *meetingDetail
+	// messages is the open list of conversations (N1), never beside an open
+	// inbox or projects; rememberedMessages the page and row per
+	// organisation ("" for all); messageCounts how many conversations hold
+	// something unread, per organisation and for all, known once a list
+	// named it.
+	messages           *messagesView
+	rememberedMessages map[string]position
+	messageCounts      map[string]count
+	// conversation is the conversation in the object pane (N2), of the list's
+	// selected row or, with the focus there, the one opened.
+	conversation *conversationDetail
+	// conversationMarks are the read marks (N3), by conversation, each the
+	// last of its conversation.
+	conversationMarks map[string]*conversationMark
+	// replies are the replies on their way or unclear (N4), by conversation.
+	replies map[string]*ticketOp
 	// previewToken names the timer of the row the cursor rests on: only the
 	// wake-up with the current token reads a preview.
 	previewToken uint64
@@ -271,10 +294,12 @@ func (a *app) reset() {
 	a.projects, a.tickets, a.detail, a.meetings, a.meeting = nil, nil, nil, nil, nil
 	a.rememberedProject, a.rememberedTickets, a.previewToken = map[string]string{}, map[string]ticketPosition{}, 0
 	a.rememberedMeetings = map[string]meetingPosition{}
+	a.conversation, a.conversationMarks = nil, map[string]*conversationMark{}
+	a.messages, a.rememberedMessages, a.messageCounts = nil, map[string]position{}, map[string]count{}
 	a.titles = map[string]*title{}
 	a.marks, a.origin = map[string]*markOp{}, nil
 	a.bookings, a.bookNotices, a.groupNotice = map[string]*ticketOp{}, nil, bookNotice{}
-	a.comments, a.drafts = map[string]*ticketOp{}, map[string]string{}
+	a.comments, a.replies, a.drafts = map[string]*ticketOp{}, map[string]*ticketOp{}, map[string]string{}
 	a.pause = time.Time{}
 }
 
@@ -308,7 +333,8 @@ func (a *app) fullTextOn() bool { return a.on("ticket_full_text") }
 // canOpen says whether the entry of org ("" for all) and section can be
 // opened: the capabilities are known and allow it. Without the organisation
 // filter only the inbox of all organisations opens; the tickets open per
-// organisation only, with the list tool.
+// organisation only, with the list tool; the messages open for all of them
+// and for one.
 func (a *app) canOpen(org string, s section) bool {
 	if a.expired || a.scope == nil {
 		return false
@@ -318,6 +344,9 @@ func (a *app) canOpen(org string, s section) bool {
 	}
 	if s == sectionMeetings {
 		return org != "" && a.meetingsOn()
+	}
+	if s == sectionMessages {
+		return a.messagesOn()
 	}
 	return a.inboxOn() && (org == "" || a.byOrgOn())
 }

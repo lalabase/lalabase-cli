@@ -29,7 +29,7 @@ func TestMeetingsStandUnderEveryOrganisationWithTheirCapability(t *testing.T) {
 			sections = append(sections, e.section)
 		}
 	}
-	want := []section{sectionInbox, sectionTickets, sectionMeetings, sectionInbox, sectionTickets, sectionMeetings}
+	want := []section{sectionInbox, sectionMessages, sectionTickets, sectionMeetings, sectionInbox, sectionMessages, sectionTickets, sectionMeetings}
 	if len(sections) != len(want) {
 		t.Fatalf("sections %v", sections)
 	}

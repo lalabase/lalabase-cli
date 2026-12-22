@@ -59,6 +59,24 @@ func (inboxOnly) MeetingRESTAnswer(context.Context, string) transport.Answer {
 	return transport.Answer{Class: transport.Refused, Message: "not in this test"}
 }
 
+func (inboxOnly) ConversationsRESTAnswer(context.Context, api.ConversationQuery) transport.Answer {
+	return transport.Answer{Class: transport.Refused, Message: "not in this test"}
+}
+func (inboxOnly) ConversationRESTAnswer(context.Context, string) transport.Answer {
+	return transport.Answer{Class: transport.Refused, Message: "not in this test"}
+}
+func (inboxOnly) ConversationPostsRESTAnswer(context.Context, string, api.PostsQuery) transport.Answer {
+	return transport.Answer{Class: transport.Refused, Message: "not in this test"}
+}
+
+func (inboxOnly) PostToConversation(context.Context, string, string, string, string) (api.ConversationPost, transport.Answer) {
+	return api.ConversationPost{}, transport.Answer{Class: transport.Refused, Message: "not in this test"}
+}
+
+func (inboxOnly) MarkConversationRead(context.Context, string, string, string) (api.ConversationMark, transport.Answer) {
+	return api.ConversationMark{}, transport.Answer{Class: transport.Refused, Message: "not in this test"}
+}
+
 func (inboxOnly) TicketRESTAnswer(context.Context, string, api.TicketOptions) transport.Answer {
 	return transport.Answer{Class: transport.Refused, Message: "not in this test"}
 }

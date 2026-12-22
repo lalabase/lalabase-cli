@@ -11,7 +11,7 @@ import (
 )
 
 // w opens the ticket or the meeting the pane shows in the browser, its
-// page in the core. It shares the one launch at a time and the status
+// page in the core (a conversation: conversation_browser_test.go). It shares the one launch at a time and the status
 // line with x and the files, and stands under Actions in the bar on the
 // right and in the help, where it acts.
 

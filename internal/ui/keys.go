@@ -72,7 +72,8 @@ const (
 	ToggleGroups
 	// K3a: a comment on the ticket in the pane.
 	AddComment
-	// w: the ticket or the meeting in the pane, in the browser.
+	// w: the ticket, the meeting or the conversation in the pane, in the
+	// browser.
 	OpenPage
 	// F1: the next and the previous hit of the find in the pane.
 	NextHit
@@ -398,9 +399,9 @@ func (m Model) refreshBinding() []binding {
 	return []binding{{Refresh, uitext.RefreshKey, help}}
 }
 
-// shown: something is open in the list pane (an inbox or the tickets
-// section), so Esc from the chooser has somewhere to go.
-func (a *app) shown() bool { return a.active != nil || a.projects != nil }
+// shown: something is open in the list pane (an inbox, the messages or the
+// tickets section), so Esc from the chooser has somewhere to go.
+func (a *app) shown() bool { return a.active != nil || a.messages != nil || a.projects != nil }
 
 func (m Model) chooserBindings() []binding {
 	a := m.app
@@ -415,12 +416,16 @@ func (m Model) chooserBindings() []binding {
 			help = uitext.OpenTicketsHelp
 		case sectionMeetings:
 			help = uitext.OpenMeetingsHelp
+		case sectionMessages:
+			help = uitext.OpenMessagesHelp
 		}
 		out = append(out, binding{OpenList, uitext.EnterKey, help})
 	}
 	if a.shown() {
 		help := uitext.InboxHelp
 		switch {
+		case a.messages != nil:
+			help = uitext.MessagesHelp
 		case a.meetingsSection():
 			help = uitext.MeetingsHelp
 		case a.projects != nil:
@@ -445,13 +450,36 @@ func (m Model) listBindings() []binding {
 			out = append(out, binding{Up, uitext.UpDownKey, uitext.SelectHelp}, binding{PageUp, uitext.PageUpDownKey, uitext.MoveHelp})
 		}
 		if v.selected != "" {
-			out = append(out, binding{OpenList, uitext.EnterKey, uitext.DetailsHelp})
+			help := uitext.DetailsHelp
+			if _, ok := a.linkedConversation(); ok {
+				help = uitext.OpenTicketHelp
+			}
+			out = append(out, binding{OpenList, uitext.EnterKey, help})
 		}
 		if _, ok := m.markTarget(); ok {
 			out = append(out, binding{MarkRead, uitext.MarkReadKey, uitext.MarkReadHelp})
 		}
 		// The page keys one by one: each only where its page exists.
 		if a.pagingOn() && !v.loading {
+			if v.page > 1 {
+				out = append(out, binding{PrevPage, uitext.PrevPageKey, uitext.PrevPageHelp})
+			}
+			if v.known && v.page < lastPage(v.total, v.perPage) {
+				out = append(out, binding{NextPage, uitext.NextPageKey, uitext.NextPageHelp})
+			}
+		}
+		out = append(out, binding{Back, uitext.EscapeKey, uitext.OrganisationsHelp})
+	case a.messages != nil:
+		// N1, N2: the rows and the pages; the pane follows the row, Enter
+		// reads its conversation there.
+		v := a.messages
+		if len(v.rows) > 1 {
+			out = append(out, binding{Up, uitext.UpDownKey, uitext.SelectHelp}, binding{PageUp, uitext.PageUpDownKey, uitext.MoveHelp})
+		}
+		if v.index(v.selected) >= 0 && a.conversationOn() {
+			out = append(out, binding{OpenList, uitext.EnterKey, uitext.OpenTicketHelp})
+		}
+		if !v.loading {
 			if v.page > 1 {
 				out = append(out, binding{PrevPage, uitext.PrevPageKey, uitext.PrevPageHelp})
 			}
@@ -548,6 +576,24 @@ func (m Model) objectBindings() []binding {
 			out = append(out, binding{MarkRead, uitext.MarkReadKey, uitext.MarkReadHelp})
 		}
 		out = append(out, binding{Back, uitext.EscapeKey, uitext.CloseHelp})
+	case a.messages != nil:
+		// The conversation (N2), or the facts of the selected one (N1).
+		d := m.shownConversation()
+		if d != nil || a.messages.index(a.messages.selected) >= 0 {
+			out = append(out, binding{Up, uitext.UpDownKey, uitext.ScrollHelp}, binding{PageUp, uitext.PageUpDownKey, uitext.PageScrollHelp})
+		}
+		if d != nil && a.deps.Launcher != nil && d.hasFiles() {
+			out = append(out, binding{NextArea, uitext.TabKey, uitext.NextFileHelp})
+		}
+		if _, _, ok := m.fileTarget(); ok {
+			out = append(out, binding{OpenList, uitext.EnterKey, uitext.OpenFileHelp})
+		}
+		out = append(append(out, m.pageBinding()...), m.replyBinding()...)
+		help := uitext.ListHelp
+		if a.openedFromInbox() {
+			help = uitext.InboxHelp
+		}
+		out = append(out, binding{Back, uitext.EscapeKey, help})
 	case a.tickets != nil:
 		out = append(out, m.ticketBindings()...)
 		help := uitext.ListHelp
@@ -649,13 +695,21 @@ func (m Model) ticketBindings() []binding {
 	return append(out, binding{PageUp, uitext.PageUpDownKey, uitext.PageScrollHelp})
 }
 
-// pageBinding is w where it acts: the pane shows a ticket or a meeting
-// whose page can be opened (pageTarget).
+// pageBinding is w where it acts: the pane shows a ticket, a meeting or a
+// conversation whose page can be opened (pageTarget).
 func (m Model) pageBinding() []binding {
 	if _, ok := m.pageTarget(); !ok {
 		return nil
 	}
 	return []binding{{OpenPage, uitext.OpenPageKey, uitext.OpenPageHelp}}
+}
+
+// replyBinding is k on a conversation, where it acts (N4).
+func (m Model) replyBinding() []binding {
+	if _, ok := m.replyTarget(); !ok {
+		return nil
+	}
+	return []binding{{AddComment, uitext.AddCommentKey, uitext.ReplyHelp}}
 }
 
 // writeBindings are the keys that write on the ticket in the pane, each
@@ -672,7 +726,8 @@ func (m Model) writeBindings() []binding {
 }
 
 // withoutIdleScroll drops the scroll bindings of the details when their text
-// fits the pane. The pane is measured in the geometry of the help without
+// fits the pane, but page up where it reads a conversation's older posts.
+// The pane is measured in the geometry of the help without
 // them: if the text overflows there, it overflows the smaller pane the
 // bindings' own line leaves (a text's lines depend on the width alone),
 // and if it fits there, that is the pane the person gets. Help and dispatch
@@ -681,8 +736,10 @@ func (m Model) withoutIdleScroll(out []binding) []binding {
 	if m.focus != view.Object {
 		return out
 	}
+	d := m.shownConversation()
+	older := d != nil && d.olderPosts()
 	without := slices.DeleteFunc(slices.Clone(out), func(b binding) bool {
-		return b.kind == PageUp || b.help == uitext.ScrollHelp
+		return b.kind == PageUp && !older || b.help == uitext.ScrollHelp
 	})
 	if len(without) == len(out) {
 		return out

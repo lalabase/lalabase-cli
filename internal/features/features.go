@@ -117,6 +117,16 @@ var All = []Feature{
 	// K7b: one meeting, whole, in the object pane; without it the pane
 	// shows the row's facts as in K7a.
 	{Name: "meeting", Spec: api.MeetingRESTSpec, Since: "R8", Capabilities: []string{"meetings.show"}},
+	// N1: the person's conversations, the REST way alone.
+	{Name: "conversations", Spec: api.ConversationsRESTSpec, Since: "API 1.18", Capabilities: []string{"conversations.list"}},
+	// N2: one conversation and its posts in the object pane; without it the
+	// pane shows the row's facts as in N1.
+	{Name: "conversation", Spec: api.ConversationRESTSpec, Since: "API 1.18", Capabilities: []string{"conversations.show", "conversations.posts"}},
+	// N3: the read mark follows what the pane shows; without it the unread
+	// counts stay.
+	{Name: "conversation_read", Spec: api.MarkConversationSpec, Since: "API 1.18", Capabilities: []string{"conversations.read"}},
+	// N4: a reply; without it k does nothing there.
+	{Name: "conversation_reply", Spec: api.PostToConversationSpec, Since: "API 1.18", Capabilities: []string{"conversations.post"}},
 }
 
 // Report is what one server supports.

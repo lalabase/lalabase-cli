@@ -31,8 +31,8 @@ The picture shows the real program with invented data.
 * **Reading tickets quickly.** Move through a project's list and the ticket
   appears beside it, with its comments and attachments. Search, or group the
   list by status.
-* **Answering and booking without a context switch.** `k` writes a comment,
-  `b` books time on the ticket.
+* **Answering and booking without a context switch.** `k` writes a comment
+  or answers a message, `b` books time on the ticket.
 * **Handing a ticket to an agent.** `x` starts Claude Code beside the ticket,
   with the ticket as its task and the folder you assigned to that project.
 * **Keeping track of several agents.** The client shows which agent is
@@ -53,6 +53,10 @@ but the daily work on tickets.
 | Boards, time reports, exports | yes | no |
 | Meetings of a project: list and search | yes | yes |
 | Reading a meeting's summary, notes and transcript | yes | yes |
+| Your messages: the list of conversations with what is unread | yes | yes |
+| Reading a conversation, from the list or from its inbox row, marked as read as you go | yes | yes |
+| Answering in a conversation, in plain text | yes | yes |
+| Starting a conversation | yes | not yet |
 | Docs, the AI assistant | yes | no |
 | Clients, roles, settings, administration | yes | no |
 | Starting and watching Claude Code on a ticket | no | yes |
@@ -74,7 +78,8 @@ what it is doing.
 * **No offline mode.** Pages you have seen are shown at once from a cache,
   but every start needs the server.
 * **Meetings are read only**, and never written to disk: they are read
-  again in every session.
+  again in every session. Messages between people are never written to disk
+  either.
 * **Claude Code only.** `x` starts no other agent.
 * **No Windows.** Release builds cover macOS and Linux. Opening panes and
   jumping to them works in iTerm on macOS; elsewhere Claude Code takes over
@@ -142,13 +147,13 @@ The help line at the bottom always names the keys that work right now.
 | `n` `N` | next and previous hit of the find |
 | `g` | group the list by status |
 | `[` `]` | previous and next page |
-| `Tab` | description, comments, attachments of a ticket; summary, notes, transcript of a meeting |
+| `Tab` | description, comments, attachments of a ticket; summary, notes, transcript of a meeting; the next file of a conversation |
 | `e` | read a long text whole, or fold a group |
 | `R` | refresh what is shown |
 | `r` | mark a notification as read |
-| `k` | write a comment |
+| `k` | write a comment, or a reply in a conversation |
 | `b` | book time |
-| `w` | open the ticket or meeting in the browser |
+| `w` | open the ticket, meeting or conversation in the browser |
 | `x` | start Claude Code on the ticket, or jump back to its agent |
 | `A` | show the agents |
 | `d` | remove an agent |

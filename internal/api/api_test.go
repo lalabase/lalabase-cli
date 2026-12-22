@@ -181,9 +181,32 @@ func TestNotificationsReadsRowsAboutConversations(t *testing.T) {
 		if row.Ticket != nil || row.Project != nil || row.Organisation.ID != org || row.Message == "" || row.Actor == nil {
 			t.Errorf("row %d: %+v", i, row)
 		}
+		// Its type and its id name the conversation, and no title does (N5).
+		if want := (Subject{Type: SubjectConversation, ID: "00000000-0000-4000-8000-000000000" + []string{"121", "122", "124"}[i]}); row.Notifiable == nil || *row.Notifiable != want {
+			t.Errorf("row %d is about %+v, want %+v", i, row.Notifiable, want)
+		}
 	}
 	if gone := page.Data[2].Actor; gone.ID == "" || gone.Name != "" {
 		t.Errorf("the writer who is gone: %+v", gone)
+	}
+	// A row may be about nothing, and what it is about has a type and an id.
+	raw := api.NotificationsAnswer(context.Background(), NotificationQuery{Status: "unread", Page: 1, PerPage: 25})
+	for about, class := range map[string]transport.Class{
+		`null`:                    transport.Object,
+		`{"type":"Conversation"}`: transport.Protocol,
+		`{"id":"121"}`:            transport.Protocol,
+		`{"type":null,"id":null}`: transport.Protocol,
+	} {
+		var body map[string]any
+		if err := json.Unmarshal(raw.Payload, &body); err != nil {
+			t.Fatal(err)
+		}
+		body["data"].([]any)[1].(map[string]any)["notifiable"] = json.RawMessage(about)
+		edited := raw
+		edited.Payload, _ = json.Marshal(body)
+		if _, ans := DecodeNotifications(edited); ans.Class != class {
+			t.Errorf("about %s: %v %s", about, ans.Class, ans.Message)
+		}
 	}
 }
 

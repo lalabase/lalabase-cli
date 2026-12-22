@@ -1,6 +1,7 @@
 // Package inboxfixture is a loopback stand-in for a Lalabase server, for the
 // automated and the manual runs of the interface: the start, the inbox and
-// (C1c) the projects and tickets. One handler serves both: a PTY test
+// (C1c) the projects and tickets, a project's meetings (K7a) and the person's
+// conversations (N1, N2). One handler serves both: a PTY test
 // mounts it on a test server, the tool tools/inbox-fixture listens on
 // 127.0.0.1 for a person at a terminal.
 //
@@ -123,6 +124,8 @@ const (
 	// RowsA and RowsB are the unread rows of each: two pages for A.
 	RowsA = 30
 	RowsB = 3
+	// RowConversation is A's row about its first conversation (N5).
+	RowConversation = 8
 )
 
 // Request is one request the fixture saw, for a test's assertions. The
@@ -133,7 +136,9 @@ type Request struct {
 	RPC    string // the JSON-RPC method, for /api/mcp
 	Tool   string // the tool of a tools/call
 	// Route is the capability of a REST read of the ticket view (K1):
-	// tickets.list, tickets.show, tickets.by_number, posts.show; or of a
+	// tickets.list, tickets.show, tickets.by_number, posts.show; of the
+	// meetings, meetings.list and meetings.show; of the conversations,
+	// conversations.list, conversations.show and conversations.posts; or of a
 	// booking (K6), time_sessions.book.
 	Route string
 	// Args are the tool's arguments, or a REST read's path ids and query
@@ -158,6 +163,10 @@ type Fixture struct {
 	ticketTmpl  map[string]any
 	// filePost is the recorded comment with a file (C12).
 	filePost map[string]any
+	// conversations are the person's, the newest first (N1).
+	conversations []map[string]any
+	// talks are the same conversations opened, by id (N2).
+	talks map[string]*talk
 
 	// dropped names what a scenario took out of tools/list: a tool by its
 	// name, an argument as "tool:argument". A dropped tool is unknown to
@@ -334,7 +343,11 @@ func New(scenario Scenario, contractJSON []byte, opts ...Option) (*Fixture, erro
 	}
 	b["id"], b["name"], b["subdomain"] = OrgB, "Südwind AG", "suedwind"
 	f.orgs = []map[string]any{a, b}
-	template, err := recordedRow(file)
+	template, err := recordedRow(file, "list_notifications")
+	if err != nil {
+		return nil, err
+	}
+	aboutTalk, err := recordedRow(file, "conversation_notifications")
 	if err != nil {
 		return nil, err
 	}
@@ -342,6 +355,7 @@ func New(scenario Scenario, contractJSON []byte, opts ...Option) (*Fixture, erro
 	// ticket a notification names can be opened (C1f); B has no projects,
 	// its rows name tickets the fixture does not have.
 	f.rows[OrgA] = synthesise(template, a, 1, RowsA, websiteTicket)
+	aboutConversation(f.rows[OrgA][RowConversation-1], aboutTalk)
 	f.rows[OrgB] = synthesise(template, b, 101, RowsB, func(number int) (string, string) {
 		return fmt.Sprintf("00000000-0000-4000-8000-%012d", 200000+number), fmt.Sprintf("Ticket %d of %s", number, b["name"])
 	})
@@ -349,6 +363,14 @@ func New(scenario Scenario, contractJSON []byte, opts ...Option) (*Fixture, erro
 		return nil, err
 	}
 	if f.filePost, err = recordedFilePost(file); err != nil {
+		return nil, err
+	}
+	recorded, err := recordedConversations(file)
+	if err != nil {
+		return nil, err
+	}
+	f.conversations = conversationRows(recorded)
+	if f.talks, err = conversationTalks(file, f.conversations); err != nil {
 		return nil, err
 	}
 	if f.people, f.meID, err = recordedPeople(f.me, f.ticketRow, f.ticketTmpl); err != nil {
@@ -378,12 +400,12 @@ func websiteTicket(number int) (string, string) {
 	return TicketID(ProjectWebsite, number), title
 }
 
-// recordedRow is the one notification the contract records, as the
-// template of every synthetic row.
-func recordedRow(file contractFile) (map[string]any, error) {
-	ex, ok := file.Contract.MCP.Calls["list_notifications"]["ok"]
+// recordedRow is the first notification the contract records in a group: the
+// one of a ticket is the template of every synthetic row.
+func recordedRow(file contractFile, group string) (map[string]any, error) {
+	ex, ok := file.Contract.MCP.Calls[group]["ok"]
 	if !ok {
-		return nil, errors.New("inbox fixture: the contract copy records no list_notifications")
+		return nil, errors.New("inbox fixture: the contract copy records no " + group)
 	}
 	var body struct {
 		Result struct {
@@ -393,13 +415,13 @@ func recordedRow(file contractFile) (map[string]any, error) {
 		} `json:"result"`
 	}
 	if err := json.Unmarshal(ex.Response.Body, &body); err != nil || len(body.Result.Content) == 0 {
-		return nil, errors.New("inbox fixture: the recorded list_notifications has no text")
+		return nil, errors.New("inbox fixture: the recorded " + group + " has no text")
 	}
 	var page struct {
 		Data []map[string]any `json:"data"`
 	}
 	if err := json.Unmarshal([]byte(body.Result.Content[0].Text), &page); err != nil || len(page.Data) == 0 {
-		return nil, errors.New("inbox fixture: the recorded list_notifications has no row")
+		return nil, errors.New("inbox fixture: the recorded " + group + " has no row")
 	}
 	return page.Data[0], nil
 }
@@ -446,6 +468,16 @@ func synthesise(template, org map[string]any, first, n int, ticketOf func(number
 		rows = append(rows, row)
 	}
 	return rows
+}
+
+// aboutConversation makes row the recorded one about a conversation, with the id
+// and the time it has here.
+func aboutConversation(row, recorded map[string]any) {
+	for k, v := range recorded {
+		if k != "id" && !strings.HasSuffix(k, "_at") {
+			row[k] = v
+		}
+	}
 }
 
 // withServerVersion is the recorded initialize with another server
@@ -532,12 +564,16 @@ func (f *Fixture) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write(out)
 	case r.Method == http.MethodGet && r.URL.Path == "/api/v1/projects":
 		f.projects(w, r, req)
-	case r.Method == http.MethodGet && (strings.HasPrefix(r.URL.Path, "/api/v1/projects/") || strings.HasPrefix(r.URL.Path, "/api/v1/tickets/") || strings.HasPrefix(r.URL.Path, "/api/v1/meetings/")):
+	case r.Method == http.MethodGet && (strings.HasPrefix(r.URL.Path, "/api/v1/projects/") || strings.HasPrefix(r.URL.Path, "/api/v1/tickets/") || strings.HasPrefix(r.URL.Path, "/api/v1/meetings/") || strings.HasPrefix(r.URL.Path+"/", "/api/v1/conversations/")):
 		f.rest(w, r, req)
 	case r.Method == http.MethodPost && r.URL.Path == "/api/mcp":
 		f.rpc(w, r, req)
 	case r.Method == http.MethodPost && ticketWrite(r.URL.Path, "posts") != "":
 		f.createComment(w, r, req)
+	case r.Method == http.MethodPost && recordWrite(r.URL.Path, "conversations", "read") != "":
+		f.markConversation(w, r, req)
+	case r.Method == http.MethodPost && recordWrite(r.URL.Path, "conversations", "posts") != "":
+		f.replyInConversation(w, r, req)
 	case r.Method == http.MethodPost && strings.HasPrefix(r.URL.Path, "/api/v1/tickets/"):
 		f.bookTime(w, r, req)
 	default:

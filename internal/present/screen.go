@@ -151,6 +151,8 @@ const (
 	// same without colour.
 	Own
 	Author
+	// New is a message the person has not read (N8). The word says it too.
+	New
 	// The tones of an agent's state (C9a), in its order of urgency:
 	// waiting for an approval, waiting for the person, lost, working,
 	// starting, ended. The two waits alone share the authors' violet. A glyph and a

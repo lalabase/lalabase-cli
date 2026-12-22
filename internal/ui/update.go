@@ -22,6 +22,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	next.fitDialog()
 	next.settleFind()
 	if a := next.app; a != nil {
+		if mark := next.markShown(); mark != nil {
+			cmd = tea.Batch(cmd, mark)
+		}
 		// The find's page out goes on before the flush sends what it asks
 		// of the disk (F2).
 		if pages := a.settleFindPages(); pages != nil {
@@ -82,6 +85,12 @@ func (m Model) update(msg tea.Msg) (Model, tea.Cmd) {
 		return m.receiveMeetings(msg)
 	case gateway.MeetingResult:
 		return m.receiveMeeting(msg)
+	case gateway.ConversationsResult:
+		return m.receiveMessages(msg)
+	case gateway.ConversationResult:
+		return m.receiveConversation(msg)
+	case gateway.ConversationPostsResult:
+		return m.receiveConversationPosts(msg)
 	case gateway.TicketResult:
 		switch msg.Area {
 		case gateway.Expansion:
@@ -98,8 +107,15 @@ func (m Model) update(msg tea.Msg) (Model, tea.Cmd) {
 	case gateway.MarkReadResult:
 		return m.receiveMark(msg)
 	case gateway.WriteResult:
-		if msg.Kind == gateway.Comment && m.app != nil {
-			return m.endOnTicket(m.app.commentWrites(), msg)
+		if m.app != nil {
+			switch msg.Kind {
+			case gateway.Comment:
+				return m.endOnTicket(m.app.commentWrites(), msg)
+			case gateway.Reply:
+				return m.endOnTicket(m.app.replyWrites(), msg)
+			case gateway.MarkConversation:
+				return m.receiveConversationMark(msg)
+			}
 		}
 		return m.receiveBooking(msg)
 	case launch.Done:
@@ -271,6 +287,7 @@ func (m Model) sessionKey(kind Action) (Model, tea.Cmd) {
 			m.focus++
 			if m.focus == view.Object {
 				cmd := m.selectionChanged()
+				a.markAgain()
 				return m, tea.Batch(cmd, a.timeOnFocus())
 			}
 		}
@@ -303,6 +320,8 @@ func (m Model) sessionKey(kind Action) (Model, tea.Cmd) {
 			return m.turnTicketPage(delta)
 		case a.meetings != nil:
 			return m.turnMeetingPage(delta)
+		case a.messages != nil:
+			return m.turnMessagesPage(delta)
 		}
 		return m.turnPage(delta)
 	case Refresh:
@@ -319,6 +338,9 @@ func (m Model) sessionKey(kind Action) (Model, tea.Cmd) {
 	case NextArea:
 		if a.meetingsSection() {
 			return m.nextMeetingArea(), nil
+		}
+		if a.messages != nil {
+			return m.nextFile(), nil
 		}
 		return m.nextArea(), nil
 	case Order:
@@ -350,6 +372,9 @@ func (m Model) sessionKey(kind Action) (Model, tea.Cmd) {
 	case BookTime:
 		return m.pressB(), nil
 	case AddComment:
+		if a.messages != nil {
+			return m.pressReply(), nil
+		}
 		return m.pressK(), nil
 	case OpenPage:
 		if p, ok := m.pageTarget(); ok {
@@ -388,6 +413,9 @@ func (m Model) move(delta int) (Model, tea.Cmd) {
 		switch {
 		case a.active != nil:
 			a.active.moveSelection(delta)
+		case a.messages != nil:
+			a.messages.moveSelection(delta)
+			return m, m.selectionChanged()
 		case a.tickets != nil:
 			a.tickets.moveSelection(delta)
 			return m, m.selectionChanged()
@@ -412,6 +440,9 @@ func (m Model) movePage(delta int) (Model, tea.Cmd) {
 		switch {
 		case a.active != nil:
 			a.active.moveSelection(rows)
+		case a.messages != nil:
+			a.messages.moveSelection(rows)
+			return m, m.selectionChanged()
 		case a.tickets != nil:
 			a.tickets.moveSelection(rows)
 			return m, m.selectionChanged()
@@ -422,6 +453,9 @@ func (m Model) movePage(delta int) (Model, tea.Cmd) {
 			a.projects.moveSelection(rows)
 		}
 	case view.Object:
+		if d := m.shownConversation(); d != nil && delta < 0 && m.paneTop() == 0 {
+			return m, a.readOlder(d)
+		}
 		m.scrollObject(g, delta*max(1, view.Capacity(m.objectColumn(), g)))
 	}
 	return m, nil
@@ -487,18 +521,29 @@ func (m Model) scrollObject(g view.Geometry, lines int) {
 		a.detail.follow = anchorNone
 	case a.active != nil:
 		a.active.detailOffset = max(0, min(top, a.active.detailOffset+lines))
+	case m.shownConversation() != nil:
+		d := a.conversation
+		d.offset = max(0, min(top, min(top, c.Offset)+lines))
+		d.atEnd = d.offset == top
+		d.markLeft = !m.markInSight()
+		d.below = d.below && !d.atEnd
+	case a.messages != nil:
+		a.messages.offset = max(0, min(top, a.messages.offset+lines))
 	}
 }
 
 // open is Enter: in the chooser the highlighted entry, in the list the
-// selected row (the details of a notification, the tickets of a project,
-// the ticket).
+// selected row (the details of a notification or the conversation it is about,
+// the tickets of a project, the ticket).
 func (m Model) open() (Model, tea.Cmd) {
 	a := m.app
 	switch m.focus {
 	case view.Navigation:
-		if a.highlightSection == sectionTickets || a.highlightSection == sectionMeetings {
+		switch a.highlightSection {
+		case sectionTickets, sectionMeetings:
 			return m.openProjects(a.highlight, a.highlightSection)
+		case sectionMessages:
+			return m.openMessages(a.highlight)
 		}
 		return m.activate(a.highlight)
 	case view.Agents:
@@ -507,6 +552,9 @@ func (m Model) open() (Model, tea.Cmd) {
 		switch {
 		case a.active != nil:
 			v := a.active
+			if n, ok := a.linkedConversation(); ok {
+				return m.openLinkedConversation(n)
+			}
 			if v.selected != "" {
 				// The details of another row: a ticket opened from a
 				// notification goes with them.
@@ -521,6 +569,8 @@ func (m Model) open() (Model, tea.Cmd) {
 			return m.openTicket()
 		case a.meetings != nil:
 			return m.openMeeting()
+		case a.messages != nil:
+			return m.openConversation()
 		case a.projects != nil:
 			if a.projects.section == sectionMeetings {
 				return m.openMeetings(a.projects.selected)
@@ -536,7 +586,8 @@ func (m Model) open() (Model, tea.Cmd) {
 }
 
 // back is Esc: from the chooser to the list, from the list one level up
-// (the chooser; from the tickets the projects), from the pane to the list.
+// (the chooser; from the tickets the projects), from the pane to the list, or to
+// the inbox a conversation was opened from.
 func (m Model) back() (Model, tea.Cmd) {
 	a := m.app
 	switch m.focus {
@@ -599,6 +650,12 @@ func (m Model) back() (Model, tea.Cmd) {
 				return m, nil
 			}
 			m.focus = view.List
+		case a.messages != nil:
+			if a.openedFromInbox() {
+				return m.activate(a.messages.org)
+			}
+			m.focus = view.List
+			return m, m.selectionChanged()
 		default:
 			m.focus = view.List
 		}

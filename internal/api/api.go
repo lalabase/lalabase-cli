@@ -122,6 +122,7 @@ var NotificationsSpec = Spec{
 		"data[].organisation.id", "data[].organisation.name",
 		"data[].ticket?.id", "data[].ticket?.number", "data[].ticket?.title", "data[].ticket?.project_id",
 		"data[].project?.id", "data[].project?.name?", "data[].actor?.id", "data[].actor?.name?",
+		"data[].notifiable?.type", "data[].notifiable?.id",
 		"meta.page", "meta.per_page", "meta.total", "meta.unread_total",
 		"meta.by_organisation[].id", "meta.by_organisation[].name", "meta.by_organisation[].unread",
 	},
@@ -152,6 +153,16 @@ type TicketRef struct {
 	ProjectID string `json:"project_id"`
 }
 
+// Subject is what a notification is about, by its type and its id. A row about
+// a conversation says no more of it than this: no title, no project, no ticket.
+type Subject struct {
+	Type string `json:"type"`
+	ID   string `json:"id"`
+}
+
+// SubjectConversation is the type of a conversation.
+const SubjectConversation = "Conversation"
+
 type Notification struct {
 	ID           string     `json:"id"`
 	Read         bool       `json:"read"`
@@ -162,6 +173,7 @@ type Notification struct {
 	Project      *Ref       `json:"project"`
 	Ticket       *TicketRef `json:"ticket"`
 	Actor        *Ref       `json:"actor"`
+	Notifiable   *Subject   `json:"notifiable"`
 }
 
 type OrganisationCount struct {
@@ -1277,7 +1289,14 @@ var MeSpec = Spec{
 	Required: []string{"data.user.id", "data.user.display_name", "data.token.id", "data.token.prefix",
 		"data.scoped_organisations[].id", "data.scoped_organisations[].name"},
 	// Since the core's R0: the REST API's version and what it offers.
-	Newer: []string{"data.api_version", "data.capabilities[]"},
+	Newer: []string{"data.api_version", "data.capabilities[]", "data.scoped_organisations[].all_projects"},
+}
+
+// Reach is an organisation the token reaches: with every project, or with
+// some alone (AllProjects false). Nil: the server does not say.
+type Reach struct {
+	Ref
+	AllProjects *bool `json:"all_projects"`
 }
 
 // Me is who the token belongs to. Token.ReadOnly is nil on a server before
@@ -1295,7 +1314,7 @@ type Me struct {
 		Prefix   string `json:"prefix"`
 		ReadOnly *bool  `json:"read_only"`
 	} `json:"token"`
-	ScopedOrganisations []Ref `json:"scoped_organisations"`
+	ScopedOrganisations []Reach `json:"scoped_organisations"`
 	// APIVersion and Capabilities are empty and nil on a server before
 	// R0, which does not say: the features then take the MCP way
 	// (internal/features).

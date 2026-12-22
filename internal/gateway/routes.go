@@ -41,8 +41,10 @@ func (r Routes) way(k cache.Key) features.Way {
 			return r.Whole
 		}
 		return r.Ticket
-	case api.MeetingsRESTSpec.Name, api.MeetingRESTSpec.Name:
-		// The meetings have no tool (K7a, K7b): REST is their one way.
+	case api.MeetingsRESTSpec.Name, api.MeetingRESTSpec.Name,
+		api.ConversationsRESTSpec.Name, api.ConversationRESTSpec.Name, api.ConversationPostsRESTSpec.Name:
+		// The meetings (K7a, K7b) and the conversations (N1, N2) have no tool:
+		// REST is their one way.
 		return features.REST
 	}
 	return features.MCP

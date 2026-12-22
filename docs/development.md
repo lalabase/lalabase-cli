@@ -79,14 +79,17 @@ go-licenses check ./... --include_tests --allowed_licenses=MIT,Apache-2.0,BSD-2-
   The gateway confirms a success only when the answer carries the write:
   the notification asked for as read, the ticket asked for with the status
   or the title sent, the person among its assignees, a comment of that
-  ticket, a booking of that ticket with an id and minutes above zero;
+  ticket, a booking of that ticket with an id and minutes above zero, the
+  conversation marked as read at least as far as asked for, a message behind
+  the one the person had seen;
   anything else after a request that left is an unknown outcome.
   `update_ticket` sends exactly one change (a status key, a title, or
   `"me"` to add; nobody is ever removed) and refuses a change of none or
   two before sending; `post_comment` sends `format: plain` only when asked
   (feature `comment_plain`), so an older server gets the request it knows.
   A REST write (K0; the booking of K6 is the first, the comment of K3a the
-  second, in plain text alone) is a POST or
+  second, in plain text alone, the read mark of N3 the third, the reply of N4
+  the fourth) is a POST or
   PATCH under `/api/` with a JSON body and the key as its `Idempotency-Key`
   header; one with another method, no usable key or a body that is no JSON
   object is refused before sending, and its success is a JSON object
@@ -151,7 +154,8 @@ go-licenses check ./... --include_tests --allowed_licenses=MIT,Apache-2.0,BSD-2-
   broke off, was too large or the caller left; a window not in the future
   pauses 5 seconds. A job is
   retried at most once: a read on a temporary failure, a write only after a
-  429 or when nothing was sent. Previews (and the one reload of a cached
+  429 or when nothing was sent. Previews (a ticket's, a meeting's, a
+  conversation's, and the one reload of a cached
   ticket shown) start at most 30 times per rolling minute and go before
   other background work, which is counted apart, at most six times. The
   core allows 60 requests a minute per IP address under `/api/`

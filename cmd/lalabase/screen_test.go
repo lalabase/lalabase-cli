@@ -2,6 +2,7 @@ package main
 
 import (
 	"strings"
+	"testing"
 
 	"github.com/charmbracelet/x/ansi"
 )
@@ -261,4 +262,37 @@ func screenHas(lines []string, markers ...string) bool {
 		}
 	}
 	return true
+}
+
+// screenFits reports whether the panes were drawn for this width: their lower
+// border, the last of them to be drawn, ends in the last column.
+func screenFits(lines []string, cols int) bool {
+	for _, line := range lines {
+		if strings.HasSuffix(line, "╯") && ansi.StringWidth(line) == cols {
+			return true
+		}
+	}
+	return false
+}
+
+// The frame of another width passes for none of this one, wider or narrower.
+func TestTheFrameOfAnotherWidthDoesNotFit(t *testing.T) {
+	frame := func(cols int) string {
+		line := strings.Repeat("─", cols-2)
+		return "\x1b[H\x1b[2J╭" + line + "╮\r\n╰" + line + "╯\r\nesc back"
+	}
+	for _, drawn := range []int{80, 120} {
+		for _, cols := range []int{80, 120} {
+			lines := renderScreen(frame(drawn), 24, cols)
+			if !screenHas(lines, "esc back") {
+				t.Fatalf("drawn for %d, played at %d: the marker is gone", drawn, cols)
+			}
+			if got := screenFits(lines, cols); got != (drawn == cols) {
+				t.Errorf("drawn for %d, played at %d: fits %v", drawn, cols, got)
+			}
+		}
+	}
+	if screenFits(renderScreen("\x1b[H\x1b[2J╭"+strings.Repeat("─", 78)+"╮", 24, 80), 80) {
+		t.Error("a frame without its lower border fits")
+	}
 }

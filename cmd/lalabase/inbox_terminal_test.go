@@ -82,6 +82,9 @@ func (c *terminalProcess) act(t *testing.T, input string, width uint16, markers 
 	c.expect(t, fmt.Sprintf("after %q", input), width, markers...)
 }
 
+// resize gives the terminal another width and waits for a frame of it. The
+// markers a test waits for next stand in the old frame too, and a key sent on
+// them could reach the client before the new width did (the CI of #23).
 func (c *terminalProcess) resize(t *testing.T, width uint16) {
 	t.Helper()
 	if err := pty.Setsize(c.master, &pty.Winsize{Rows: 24, Cols: width}); err != nil {
@@ -89,6 +92,11 @@ func (c *terminalProcess) resize(t *testing.T, width uint16) {
 	}
 	if err := c.cmd.Process.Signal(syscall.SIGWINCH); err != nil {
 		t.Fatal(err)
+	}
+	if err := c.until("a frame of the new width", readyLimit, func() bool {
+		return screenFits(c.screen(24, int(width)), int(width))
+	}); err != nil {
+		t.Fatalf("%v\n%s", err, strings.Join(c.screen(24, int(width)), "\n"))
 	}
 }
 
@@ -120,14 +128,15 @@ func TestPTYInboxFlow(t *testing.T) {
 		t.Run(fmt.Sprintf("%d", width), func(t *testing.T) {
 			c, f := startInbox(t, inboxfixture.Temporary, width)
 			c.expect(t, "the directory and the counters", width, "All organisations", "Nordlicht GmbH", "Südwind AG", "33", "30")
-			c.moveTo(t, keyDown, width, "Nordlicht GmbH", "Inbox", 1)
+			c.moveTo(t, keyDown, width, "Nordlicht GmbH", "Inbox", 2)
 			c.act(t, keyEnter, width, "#1 Benachrichtigung", "Nordlicht GmbH › Inbox · page 1 of 2")
 			if width == 120 {
 				// Highlighting another organisation relabels nothing: the
 				// heading is the open inbox's, not the cursor's.
 				c.act(t, keyEsc, width, "esc inbox")
-				// Tickets and Meetings (K7a) lie between the two inboxes.
-				c.moveTo(t, keyDown, width, "Südwind AG", "Inbox", 3)
+				// Messages (N1), Tickets and Meetings (K7a) lie between the
+				// two inboxes.
+				c.moveTo(t, keyDown, width, "Südwind AG", "Inbox", 4)
 				if !c.screenShows(width, "Nordlicht GmbH › Inbox · page 1 of 2") {
 					t.Fatalf("the heading followed the cursor:\n%s", strings.Join(c.screen(24, int(width)), "\n"))
 				}
@@ -185,7 +194,7 @@ func TestPTYInboxExpiresOn401(t *testing.T) {
 	t.Parallel()
 
 	c, _ := startInbox(t, inboxfixture.Unauthorized, 80)
-	c.moveTo(t, keyDown, 80, "Nordlicht GmbH", "Inbox", 1)
+	c.moveTo(t, keyDown, 80, "Nordlicht GmbH", "Inbox", 2)
 	c.act(t, keyEnter, 80, "#1 Benachrichtigung", "Nordlicht GmbH › Inbox")
 	c.act(t, "]", 80, "Session expired. Restart lalabase.")
 	if c.screenShows(80, "Benachrichtigung") || c.screenShows(80, "Nordlicht") || c.screenShows(80, "Anna Albers") {
@@ -214,7 +223,7 @@ func TestPTYInboxShowsTheRateLimitPause(t *testing.T) {
 	t.Parallel()
 
 	c, f := startInbox(t, inboxfixture.RateLimited, 80)
-	c.moveTo(t, keyDown, 80, "Nordlicht GmbH", "Inbox", 1)
+	c.moveTo(t, keyDown, 80, "Nordlicht GmbH", "Inbox", 2)
 	c.act(t, keyEnter, 80, "#1 Benachrichtigung", "Nordlicht GmbH › Inbox")
 	c.act(t, "]", 80, "Rate limited until")
 	c.expect(t, "the retry after the window", 80, "#26 Benachrichtigung")
@@ -238,7 +247,7 @@ func TestPTYInboxWithoutTheOrganisationFilter(t *testing.T) {
 
 	c, f := startInbox(t, inboxfixture.Older, 80)
 	c.expect(t, "the limitation", 80, "first page only")
-	c.moveTo(t, keyDown, 80, "Nordlicht GmbH", "Inbox", 1)
+	c.moveTo(t, keyDown, 80, "Nordlicht GmbH", "Inbox", 2)
 	before := len(f.Requests())
 	if err := c.send(keyEnter); err != nil {
 		t.Fatal(err)
@@ -272,7 +281,7 @@ func TestPTYInboxInterrupt(t *testing.T) {
 	t.Parallel()
 
 	c, _ := startInbox(t, inboxfixture.Normal, 80)
-	c.moveTo(t, keyDown, 80, "Nordlicht GmbH", "Inbox", 1)
+	c.moveTo(t, keyDown, 80, "Nordlicht GmbH", "Inbox", 2)
 	c.act(t, keyEnter, 80, "#1 Benachrichtigung", "Nordlicht GmbH › Inbox")
 	if err := c.send("\x03"); err != nil {
 		t.Fatal(err)

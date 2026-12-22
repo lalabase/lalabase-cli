@@ -10,7 +10,6 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/gboyke/lalabase-cli/internal/api"
 	"github.com/gboyke/lalabase-cli/internal/cache"
-	"github.com/gboyke/lalabase-cli/internal/contract"
 	"github.com/gboyke/lalabase-cli/internal/gateway"
 	"github.com/gboyke/lalabase-cli/internal/transport"
 	"github.com/gboyke/lalabase-cli/internal/ui/view"
@@ -69,15 +68,10 @@ var (
 	commentLost = transport.Answer{Class: transport.Temporary, Message: "connection lost", Sent: true}
 )
 
-// recordedPost is a recorded refusal, as the transport hands it on.
+// recordedPost is a recorded refusal of a comment as an answer.
 func recordedPost(t *testing.T, name string, class transport.Class) transport.Answer {
 	t.Helper()
-	file, err := contract.Load()
-	if err != nil {
-		t.Fatal(err)
-	}
-	ex := file.Contract.REST["POST /api/v1/tickets/:ticket_id/posts"][name]
-	return transport.Answer{Class: class, Message: string(ex.Response.Body), Status: ex.Response.Status, Sent: true}
+	return recordedWrite(t, "POST /api/v1/tickets/:ticket_id/posts", name, class)
 }
 
 // fillComment opens the box and pastes text.

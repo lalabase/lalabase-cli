@@ -35,36 +35,7 @@ type meetingsServer struct {
 
 func serveMeetings(t *testing.T, name string, edit func(body map[string]any)) *meetingsServer {
 	t.Helper()
-	file, err := contract.Load()
-	if err != nil {
-		t.Fatal(err)
-	}
-	ex, ok := file.Contract.REST[meetingsGroup][name]
-	if !ok {
-		t.Fatalf("the contract has no %s", name)
-	}
-	s := &meetingsServer{}
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		s.mu.Lock()
-		s.sent = append(s.sent, r.Method+" "+r.URL.RequestURI())
-		s.mu.Unlock()
-		out := []byte(ex.Response.Body)
-		if edit != nil {
-			var body map[string]any
-			_ = json.Unmarshal(out, &body)
-			edit(body)
-			out, _ = json.Marshal(body)
-		}
-		w.WriteHeader(ex.Response.Status)
-		_, _ = w.Write(out)
-	}))
-	t.Cleanup(srv.Close)
-	c, err := transport.New(srv.URL, "lalab_pat_synthetic")
-	if err != nil {
-		t.Fatal(err)
-	}
-	s.api = api.New(c)
-	return s
+	return serveRecorded(t, meetingsGroup, name, edit)
 }
 
 func (s *meetingsServer) requests() []string {
