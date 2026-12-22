@@ -600,11 +600,11 @@ func TestRInTheChooserReadsTheMessageCountsAgain(t *testing.T) {
 		t.Fatalf("page 2 took page 1's rows: page %d, %d rows", v.page, len(v.rows))
 	}
 	// After an outage the first R that succeeds brings them too.
-	orgs := h.f.organisations
-	h.f.organisations = func() ([]api.Ref, transport.Answer) { return nil, failing(transport.Temporary, 503) }
+	orgs := h.f.orgs
+	h.f.orgs = func() ([]api.Ref, transport.Answer) { return nil, failing(transport.Temporary, 503) }
 	h.f.setConversations(func(api.ConversationQuery) transport.Answer { return failing(transport.Temporary, 503) })
 	h.drive(h.press("R"))
-	h.f.organisations = orgs
+	h.f.orgs = orgs
 	h.serveConversations(map[string][]api.ConversationRow{orgA: conversationRows(t, orgA), orgB: conversationRows(t, orgB)})
 	h.drive(h.press("R"))
 	if got := messageCountShown(h.m, orgA); got != "3" {
