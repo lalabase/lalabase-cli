@@ -153,6 +153,12 @@ func (h *harness) chooseMessages(org string) tea.Cmd {
 	return h.press("enter")
 }
 
+// messageCountShown is the count at the messages entry of an organisation
+// ("" for all), as countShown is the inbox's.
+func messageCountShown(m Model, org string) string {
+	return chooserRow(m, org, sectionMessages).Trailing.String()
+}
+
 // openMessages runs the start and opens the messages of an organisation.
 func (h *harness) openMessages(org string) {
 	h.t.Helper()

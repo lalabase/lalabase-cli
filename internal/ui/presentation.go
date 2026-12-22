@@ -268,7 +268,7 @@ func (m Model) chooserColumn() present.Column {
 		return c
 	}
 	// Per organisation a heading row (not selectable) and its sections,
-	// indented; the unread count sits on the inbox row.
+	// indented; the unread counts sit on the inbox and messages rows.
 	c.Rows = []present.Row{}
 	heading := ""
 	first := true

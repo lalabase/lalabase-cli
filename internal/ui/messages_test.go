@@ -432,7 +432,7 @@ func TestAMessagePagePastTheEndGoesToTheLast(t *testing.T) {
 	}
 	h.serveConversations(map[string][]api.ConversationRow{orgA: {}})
 	h.drive(h.press("R"))
-	if got := h.m.listColumn().Notice.String(); got != "No conversations." || chooserRow(h.m, orgA, sectionMessages).Trailing.String() != "0" {
+	if got := h.m.listColumn().Notice.String(); got != "No conversations." || messageCountShown(h.m, orgA) != "0" {
 		t.Fatalf("notice %q", got)
 	}
 }
@@ -477,7 +477,6 @@ func TestAnEmptyListNamesTheReachOfTheToken(t *testing.T) {
 	const why = "No conversations. Where the token reaches only some projects, it reads none."
 	h := newMessagesHarness(t)
 	some := false
-	h.setToken(h.d.me.Token.ReadOnly)
 	limited := h.f.me
 	h.f.me = func() (api.Me, transport.Answer) {
 		me, ans := limited()
@@ -511,7 +510,7 @@ func TestTheMessageCountsFollowTheNewestAnswer(t *testing.T) {
 	rows[0].Unread = 0
 	h.serveConversations(map[string][]api.ConversationRow{orgA: rows})
 	h.drive(h.chooseMessages(orgA))
-	count := func(org string) string { return chooserRow(h.m, org, sectionMessages).Trailing.String() }
+	count := func(org string) string { return messageCountShown(h.m, org) }
 	if count(orgA) != "2" || count(orgB) != "1" || count("") != "4" {
 		t.Fatalf("A %s, B %s, all %s", count(orgA), count(orgB), count(""))
 	}
@@ -547,7 +546,7 @@ func TestAMessagePageIsShownOnlyAfterTheScopeAcceptedIt(t *testing.T) {
 	forged.Page.Meta.Page, forged.Page.Meta.PerPage, forged.Page.Meta.Total, forged.Page.Meta.Unread = 1, 25, 1, 99
 	forged.Answer = objectAnswer(forged.Page)
 	h.feed(forged)
-	if len(v.rows) != 25 || chooserRow(h.m, orgA, sectionMessages).Trailing.String() != "3" {
+	if len(v.rows) != 25 || messageCountShown(h.m, orgA) != "3" {
 		t.Fatal("a page no waiter asked for was shown or counted")
 	}
 }

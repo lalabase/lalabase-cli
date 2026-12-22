@@ -214,10 +214,11 @@ func (m Model) receiveMessages(r gateway.ConversationsResult) (Model, tea.Cmd) {
 		v.rows, v.total, v.perPage = r.Page.Data, r.Page.Meta.Total, r.Page.Meta.PerPage
 		v.fresh(a.now())
 		v.reselect()
+		m, cmd := m.correctMessagesPage()
 		if len(v.rows) == 0 && m.focus == view.Object {
 			m.focus = view.List
 		}
-		return m.correctMessagesPage()
+		return m, cmd
 	case cache.Remove:
 		v.rows, v.total, v.selected = nil, 0, ""
 		v.removed()
@@ -249,9 +250,6 @@ func (m Model) correctMessagesPage() (Model, tea.Cmd) {
 	a.store.Apply(v.key, cache.Remove, nil, a.now())
 	a.scope.Invalidate(v.key)
 	v.rows, v.selected, v.offset = nil, "", 0
-	if m.focus == view.Object {
-		m.focus = view.List
-	}
 	if v.total == 0 {
 		v.page, v.key.Page = 1, 1
 		a.rememberMessages()
