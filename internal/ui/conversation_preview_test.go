@@ -373,6 +373,21 @@ func TestThePostsTellMoreThanTheirRow(t *testing.T) {
 	}
 }
 
+// lateEntry is the time of an entry after every message of the recorded talk.
+const lateEntry = "2026-01-04T08:00:00Z"
+
+// laterHead answers the head of the recorded talk naming lateEntry as its last.
+func laterHead(t *testing.T) func(string) transport.Answer {
+	return func(string) transport.Answer {
+		head := recordedTalk(t).head("ok")
+		head.LastPostAt = lateEntry
+		return headAnswer(head)
+	}
+}
+
+// stillCounting is the answer to a mark that counts one message unread behind it.
+func stillCounting(m api.ConversationMark) api.ConversationMark { m.Unread = 1; return m }
+
 // Somebody writes after the preview, and the list knows nothing of it. Going in,
 // what the client then learns brings the message into the pane: the head names a
 // later entry than the posts end with, or, where the head was read too, the
@@ -380,7 +395,7 @@ func TestThePostsTellMoreThanTheirRow(t *testing.T) {
 func TestGoingInShowsWhatCameSinceThePreview(t *testing.T) {
 	t.Parallel()
 
-	const old, late = "2026-01-02T09:03:00Z", "2026-01-04T08:00:00Z" // old is the row's
+	const old = "2026-01-02T09:03:00Z" // the row's
 	talk := func(n int) func(string) transport.Answer {
 		return func(id string) transport.Answer {
 			page, _ := api.DecodeConversationPostsREST(longTalk(n)(id))
@@ -388,7 +403,7 @@ func TestGoingInShowsWhatCameSinceThePreview(t *testing.T) {
 				page.Data[i].CreatedAt = old
 			}
 			if n > 5 {
-				page.Data[5].CreatedAt = late
+				page.Data[5].CreatedAt = lateEntry
 			}
 			return objectAnswer(page)
 		}
@@ -398,8 +413,8 @@ func TestGoingInShowsWhatCameSinceThePreview(t *testing.T) {
 		marks       int
 		first, then []string // the reads of the preview, and of going in
 	}{
-		"nothing unread": {5, 1, onlyPosts(talkOffer), []string{"head " + talkOffer, "posts " + talkOffer + " 100 after 5"}},
-		"one unread":     {4, 2, opened(talkOffer), []string{"posts " + talkOffer + " 100 after 5"}},
+		"nothing unread": {5, 1, onlyPosts(talkOffer), refreshed(talkOffer, 5)},
+		"one unread":     {4, 2, opened(talkOffer), []string{postsAfter(talkOffer, 5)}},
 	} {
 		for _, key := range []string{"enter", "right"} {
 			h := newReadingHarness(t)
@@ -414,7 +429,7 @@ func TestGoingInShowsWhatCameSinceThePreview(t *testing.T) {
 			heads := h.f.conversation
 			h.f.setTalk(func(id string) transport.Answer {
 				head, _ := api.DecodeConversationREST(heads(id))
-				head.LastPostAt, head.LastPostPosition = late, 6
+				head.LastPostAt, head.LastPostPosition = lateEntry, 6
 				return headAnswer(head)
 			}, talk(6))
 			h.drive(h.press(key))
@@ -436,13 +451,8 @@ func TestGoingInShowsWhatCameSinceThePreview(t *testing.T) {
 func TestALaterEntryIsLookedForOnce(t *testing.T) {
 	t.Parallel()
 
-	const late = "2026-01-04T08:00:00Z"
 	h := newMessagesHarness(t)
-	h.f.setTalk(func(string) transport.Answer {
-		head := recordedTalk(t).head("ok")
-		head.LastPostAt = late
-		return headAnswer(head)
-	}, nil)
+	h.f.setTalk(laterHead(t), nil)
 	rows := conversationRows(t, orgA)
 	rows[0].Unread = 0
 	h.serveConversations(map[string][]api.ConversationRow{orgA: rows})
@@ -450,12 +460,12 @@ func TestALaterEntryIsLookedForOnce(t *testing.T) {
 	seen, lists := []string{}, len(h.f.conversationReads())
 	h.previewDue()
 	h.drive(h.press("enter"))
-	want := append(opened(talkOffer), "posts "+talkOffer+" 100 after 4")
+	want := append(opened(talkOffer), postsAfter(talkOffer, 4))
 	if got := h.newReads(&seen); !slices.Equal(got, slices.Sorted(slices.Values(want))) || len(h.f.conversationReads()) != lists+1 {
 		t.Errorf("read %q and %d times the list", got, len(h.f.conversationReads())-lists)
 	}
 	h.drive(h.press("esc"))
-	rows[0].LastPostAt, rows[0].Unread = late, 2
+	rows[0].LastPostAt, rows[0].Unread = lateEntry, 2
 	h.drive(h.press("R"))
 	h.previewDue()
 	if got := h.newReads(&seen); len(got) != 0 {
@@ -468,11 +478,7 @@ func TestWhatIsLearnedReadsNoPostsUnasked(t *testing.T) {
 	t.Parallel()
 
 	h := newMessagesHarness(t)
-	h.f.setTalk(func(string) transport.Answer {
-		head := recordedTalk(t).head("ok")
-		head.LastPostAt = "2026-01-04T08:00:00Z"
-		return headAnswer(head)
-	}, func(string) transport.Answer { return failing(transport.Refused, 422) }) // which the queue does not retry
+	h.f.setTalk(laterHead(t), func(string) transport.Answer { return failing(transport.Refused, 422) }) // which the queue does not retry
 	h.openMessages(orgA)
 	batch, _ := h.feed(gateway.Due{Session: h.m.app.session, Token: h.m.app.previewToken})[0]().(tea.BatchMsg)
 	for _, cmd := range slices.Backward(batch) { // the posts fail first
@@ -483,7 +489,7 @@ func TestWhatIsLearnedReadsNoPostsUnasked(t *testing.T) {
 	}
 
 	h = newReadingHarness(t)
-	h.f.editMark(func(m api.ConversationMark) api.ConversationMark { m.Unread = 1; return m })
+	h.f.editMark(stillCounting)
 	h.feed(tea.WindowSizeMsg{Width: 60, Height: 30})
 	landed, open := h.openWithMarkHeld(talkOffer)
 	h.drive(h.press("esc"))
@@ -495,7 +501,7 @@ func TestWhatIsLearnedReadsNoPostsUnasked(t *testing.T) {
 	// Going in looks for it.
 	seen := h.f.talkReads()
 	h.drive(h.press("enter"))
-	if got := h.newReads(&seen); !slices.Contains(got, "posts "+talkOffer+" 100 after 4") {
+	if got := h.newReads(&seen); !slices.Contains(got, postsAfter(talkOffer, 4)) {
 		t.Errorf("one column, going in: read %q", got)
 	}
 }
@@ -506,18 +512,10 @@ func TestWhatIsLearnedReadsNoPostsUnasked(t *testing.T) {
 func TestALaterEntryIsNotForgotten(t *testing.T) {
 	t.Parallel()
 
-	const late = "2026-01-04T08:00:00Z"
-	later := func(h *harness) {
-		h.f.setTalk(func(string) transport.Answer {
-			head := recordedTalk(t).head("ok")
-			head.LastPostAt = late
-			return headAnswer(head)
-		}, nil)
-	}
-	on := "posts " + talkOffer + " 100 after 4"
+	on := postsAfter(talkOffer, 4)
 
 	h := newMessagesHarness(t)
-	later(h)
+	h.f.setTalk(laterHead(t), nil)
 	h.openMessages(orgA)
 	batch, _ := h.feed(gateway.Due{Session: h.m.app.session, Token: h.m.app.previewToken})[0]().(tea.BatchMsg)
 	h.drive(batch...) // the head first
@@ -528,7 +526,7 @@ func TestALaterEntryIsNotForgotten(t *testing.T) {
 	h = newMessagesHarness(t)
 	h.feed(tea.WindowSizeMsg{Width: 60, Height: 30})
 	h.openTalk(orgA, talkOffer)
-	later(h)
+	h.f.setTalk(laterHead(t), nil)
 	seen := h.f.talkReads()
 	refresh, _ := h.press("R")().(tea.BatchMsg)
 	h.press("esc")
@@ -580,7 +578,7 @@ func TestAMarkOfAnotherConversationReadsNothing(t *testing.T) {
 	t.Parallel()
 
 	h := newReadingHarness(t)
-	h.f.editMark(func(m api.ConversationMark) api.ConversationMark { m.Unread = 1; return m })
+	h.f.editMark(stillCounting)
 	landed, open := h.openWithMarkHeld(talkOffer)
 	h.drive(h.press("esc"))
 	h.press("down")
@@ -599,9 +597,9 @@ func TestAMarkThatStillCountsReadsOnce(t *testing.T) {
 	t.Parallel()
 
 	h := newReadingHarness(t)
-	h.f.editMark(func(m api.ConversationMark) api.ConversationMark { m.Unread = 1; return m })
+	h.f.editMark(stillCounting)
 	h.openTalk(orgA, talkOffer)
-	want := append(opened(talkOffer), "posts "+talkOffer+" 100 after 4")
+	want := append(opened(talkOffer), postsAfter(talkOffer, 4))
 	if got := h.f.talkReads(); !slices.Equal(got, slices.Sorted(slices.Values(want))) || len(h.f.readMarks()) != 1 {
 		t.Errorf("read %q, %d marks", got, len(h.f.readMarks()))
 	}

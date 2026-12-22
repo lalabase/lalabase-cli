@@ -181,7 +181,7 @@ func (m Model) openConversation() (Model, tea.Cmd) {
 func (m Model) conversationSelectionChanged() tea.Cmd {
 	a := m.app
 	d := a.conversation
-	if m.focus == view.Agents && m.agentsFrom == view.Object {
+	if m.inConversation() && m.focus != view.Object {
 		// The focus comes back to the pane (closeAgents).
 		return nil
 	}

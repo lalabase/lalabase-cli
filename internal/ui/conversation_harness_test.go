@@ -103,9 +103,10 @@ func (f *fakes) setTalk(head, posts func(id string) transport.Answer) {
 // post held at position last.
 func opened(id string) []string { return []string{"head " + id, "posts " + id + " 30"} }
 
-func refreshed(id string, last int) []string {
-	return []string{"head " + id, fmt.Sprintf("posts %s 100 after %d", id, last)}
-}
+func refreshed(id string, last int) []string { return []string{"head " + id, postsAfter(id, last)} }
+
+// postsAfter is the read of the posts that follow the one at position last.
+func postsAfter(id string, last int) string { return fmt.Sprintf("posts %s 100 after %d", id, last) }
 
 // longTalk are n messages, "message 1" to "message n", every fourth one the
 // person's own.
