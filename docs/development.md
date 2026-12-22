@@ -80,14 +80,16 @@ go-licenses check ./... --include_tests --allowed_licenses=MIT,Apache-2.0,BSD-2-
   the notification asked for as read, the ticket asked for with the status
   or the title sent, the person among its assignees, a comment of that
   ticket, a booking of that ticket with an id and minutes above zero, the
-  conversation marked as read at least as far as asked for;
+  conversation marked as read at least as far as asked for, a message behind
+  the one the person had seen;
   anything else after a request that left is an unknown outcome.
   `update_ticket` sends exactly one change (a status key, a title, or
   `"me"` to add; nobody is ever removed) and refuses a change of none or
   two before sending; `post_comment` sends `format: plain` only when asked
   (feature `comment_plain`), so an older server gets the request it knows.
   A REST write (K0; the booking of K6 is the first, the comment of K3a the
-  second, in plain text alone, the read mark of N3 the third) is a POST or
+  second, in plain text alone, the read mark of N3 the third, the reply of N4
+  the fourth) is a POST or
   PATCH under `/api/` with a JSON body and the key as its `Idempotency-Key`
   header; one with another method, no usable key or a body that is no JSON
   object is refused before sending, and its success is a JSON object

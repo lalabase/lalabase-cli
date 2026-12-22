@@ -125,6 +125,8 @@ var All = []Feature{
 	// N3: the read mark follows what the pane shows; without it the unread
 	// counts stay.
 	{Name: "conversation_read", Spec: api.MarkConversationSpec, Since: "API 1.18", Capabilities: []string{"conversations.read"}},
+	// N4: a reply; without it k does nothing there.
+	{Name: "conversation_reply", Spec: api.PostToConversationSpec, Since: "API 1.18", Capabilities: []string{"conversations.post"}},
 }
 
 // Report is what one server supports.

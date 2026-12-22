@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -47,6 +48,12 @@ func recordedConversations(file contractFile) ([]map[string]any, error) {
 // ConversationID is the id of conversation n of the list, from 1.
 func ConversationID(n int) string {
 	return fmt.Sprintf("00000000-0000-4000-8000-%012d", 120+n)
+}
+
+// conversationNumber is the n of a ConversationID.
+func conversationNumber(id string) int {
+	n, _ := strconv.Atoi(id[strings.LastIndex(id, "-")+1:])
+	return n - 120
 }
 
 // conversationRows makes the list from the recorded rows.

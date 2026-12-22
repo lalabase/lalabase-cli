@@ -69,6 +69,10 @@ func (inboxOnly) ConversationPostsRESTAnswer(context.Context, string, api.PostsQ
 	return transport.Answer{Class: transport.Refused, Message: "not in this test"}
 }
 
+func (inboxOnly) PostToConversation(context.Context, string, string, string, string) (api.ConversationPost, transport.Answer) {
+	return api.ConversationPost{}, transport.Answer{Class: transport.Refused, Message: "not in this test"}
+}
+
 func (inboxOnly) MarkConversationRead(context.Context, string, string, string) (api.ConversationMark, transport.Answer) {
 	return api.ConversationMark{}, transport.Answer{Class: transport.Refused, Message: "not in this test"}
 }

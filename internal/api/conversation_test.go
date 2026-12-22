@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"maps"
 	"net/http"
 	"slices"
 	"strconv"
@@ -327,6 +328,58 @@ func TestEveryRecordedAnswerToAReadMark(t *testing.T) {
 	}
 	for _, in := range [][2]string{{talk, ""}, {talk, "short"}, {"", "key-0003"}, {"..", "key-0003"}, {"a/b", "key-0003"}} {
 		if _, ans := api.MarkConversationRead(context.Background(), in[0], "post-1", in[1]); ans.Class != transport.InvalidInput || ans.Sent {
+			t.Errorf("%q: %v sent %v", in, ans.Class, ans.Sent)
+		}
+	}
+}
+
+// N4: a reply. Every recorded answer reaches the caller sent: the message as
+// the server keeps it from a 201 alone. What the pane showed goes with it only
+// when there is something to name.
+func TestEveryRecordedAnswerToAReply(t *testing.T) {
+	const group = "POST /api/v1/conversations/:conversation_id/posts"
+	file, err := contract.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, ex := range file.Contract.REST[group] {
+		api, _ := restWriteCase(t, group, name)
+		post, ans := api.PostToConversation(context.Background(), talk, "text", "", "key-0001")
+		if ans.Status != ex.Response.Status || !ans.Sent || ans.OK() != (ex.Response.Status == http.StatusCreated) || (post.ID != "") != ans.OK() {
+			t.Errorf("%s: %v %d sent %v, %+v", name, ans.Class, ans.Status, ans.Sent, post)
+		}
+	}
+	text := "Donnerstag passt.\n\nBis dann <Anna> &"
+	for seen, want := range map[string]map[string]string{
+		"":       {"body": text},
+		"post-4": {"body": text, "seen_up_to": "post-4"},
+	} {
+		api, sent := restWriteCase(t, group, "ok")
+		post, _ := api.PostToConversation(context.Background(), talk, text, seen, "key-0002")
+		if post.Position != 5 || post.Kind != PostMessage || *post.Text != text || post.Author.ID != "00000000-0000-4000-8000-000000000011" || post.Files == nil {
+			t.Errorf("%+v", post)
+		}
+		if len(*sent) != 1 {
+			t.Fatalf("sent %+v", *sent)
+		}
+		var body map[string]string
+		if w := (*sent)[0]; json.Unmarshal([]byte(w.body), &body) != nil || !maps.Equal(body, want) || w.method != http.MethodPost || w.path != "/api/v1/conversations/"+talk+"/posts" || w.key != "key-0002" {
+			t.Errorf("sent %+v, want %v", w, want)
+		}
+	}
+	// Since API 1.29: the files, never null where they are sent.
+	for payload, want := range map[string]int{
+		`{"data":{"id":"p","position":5,"kind":"message","system_event":null,"author":null,"created_at":"x","text":"t"}}`:                                     0,
+		`{"data":{"id":"p","position":5,"kind":"message","system_event":null,"author":null,"created_at":"x","text":"t","files":null,"withdrawn_files":null}}`: 2,
+		`{"data":{"id":"p","position":null,"kind":"message","system_event":null,"author":{"id":"a","name":null},"created_at":"x","text":null,"files":[]}}`:    1,
+	} {
+		if missing, err := PostToConversationSpec.Missing([]byte(payload)); err != nil || len(missing) != want {
+			t.Errorf("%s: missing %q %v", payload, missing, err)
+		}
+	}
+	api, _ := restWriteCase(t, group, "ok")
+	for _, in := range [][2]string{{talk, ""}, {talk, "short"}, {"", "key-0003"}, {"..", "key-0003"}, {"a/b", "key-0003"}} {
+		if _, ans := api.PostToConversation(context.Background(), in[0], "text", "", in[1]); ans.Class != transport.InvalidInput || ans.Sent {
 			t.Errorf("%q: %v sent %v", in, ans.Class, ans.Sent)
 		}
 	}

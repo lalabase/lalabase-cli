@@ -63,7 +63,7 @@ type (
 		record api.Conversation
 		// readTo and unread are the record's as the person's last look read
 		// it: what the line "n new" stands on. A read mark moves the
-		// record's, not these, nor does ownRead, the read a mark asked for.
+		// record's, not these, nor does ownRead, the read a write asked for.
 		readTo, unread int
 		ownRead        bool
 	}
@@ -75,7 +75,7 @@ type (
 	}
 )
 
-// take puts a head that was read into the pane. A read a mark asked for leaves
+// take puts a head that was read into the pane. A read a write asked for leaves
 // the line "n new" as the person's last look read it.
 func (h *conversationHead) take(record api.Conversation) {
 	h.record = record
@@ -242,16 +242,20 @@ func (a *app) readConversation(d *conversationDetail, again func(status) bool) t
 		cmds = append(cmds, a.issue(gateway.Conversation, d.head.key, forConversation, queue.User))
 	}
 	if wanted(d.posts.status, &d.posts.asOf, a.postsOut(d)) {
-		// What the server gave in this look is added to; a page the memory
-		// kept, or none, is read whole.
-		k := d.posts.key
-		if d.posts.holdsServerData() {
-			k = d.newerKey()
-		}
-		d.posts.loading = true
-		cmds = append(cmds, a.issue(gateway.Conversation, k, forConversation, queue.User))
+		cmds = append(cmds, a.readPosts(d))
 	}
 	return tea.Batch(cmds...)
+}
+
+// readPosts reads what came after the posts held. What the server gave in this
+// look is added to; a page the memory kept, or none, is read whole.
+func (a *app) readPosts(d *conversationDetail) tea.Cmd {
+	k := d.posts.key
+	if d.posts.holdsServerData() {
+		k = d.newerKey()
+	}
+	d.posts.loading = true
+	return a.issue(gateway.Conversation, k, forConversation, queue.User)
 }
 
 // later: the server's time a is after b. One that is no time, "" for none yet,
@@ -381,6 +385,9 @@ func (m Model) receiveConversationPosts(r gateway.ConversationPostsResult) (Mode
 		return m, nil
 	}
 	s.fresh(a.now())
+	if s == &d.posts.status && !r.Posts.Meta.Newer {
+		a.readBack(d.id)
+	}
 	held := d.posts.page
 	d.atEnd = d.atEnd || m.endInSight() // a larger terminal shows it unasked
 	switch r.Key {
@@ -425,6 +432,25 @@ func (d *conversationDetail) show(page api.ConversationPosts) {
 	d.posts.page = page
 	d.gen++
 	d.heard()
+}
+
+// join puts the person's own message behind the posts held, unless somebody
+// else's may lie between. Who had the end in sight goes on to it. The head
+// knows of it either way, so a list that names it is no news.
+func (d *conversationDetail) join(post api.ConversationPost) bool {
+	d.atEnd = !d.below
+	if head := &d.head.record; post.Position > head.LastPostPosition {
+		head.LastPostAt, head.LastPostPosition = post.CreatedAt, post.Position
+		d.heard()
+	}
+	page := d.posts.page
+	n := len(page.Data)
+	if !d.posts.holdsServerData() || n == 0 || page.Data[n-1].Position+1 != post.Position {
+		return false
+	}
+	page.Data = append(page.Data, post)
+	d.show(page)
+	return true
 }
 
 // overHeld is the newest page over the posts held: the older ones stay where
@@ -487,11 +513,11 @@ func (m Model) conversationColumn() present.Column {
 			return m.conversationFactsColumn(a.messages.selected)
 		}
 		c := m.conversationFactsColumn(d.id)
-		c.Notice = d.notice(a.markNotice(d))
+		c.Notice = d.notice(a.standing(d))
 		return c
 	}
 	head := d.head.record
-	c := present.Column{Title: present.NewInline(a.conversationName(head.ConversationHead)), Cursor: -1, Notice: d.notice(a.markNotice(d))}
+	c := present.Column{Title: present.NewInline(a.conversationName(head.ConversationHead)), Cursor: -1, Notice: d.notice(a.standing(d))}
 	g := layoutWith(m.width, m.height, 1, m.focus)
 	meta := view.MetaFits(view.InnerWidth(g, view.Object))
 	if meta {
@@ -505,10 +531,19 @@ func (m Model) conversationColumn() present.Column {
 	return c
 }
 
+// standing is what the pane says of the conversation while its reads say
+// nothing: what became of the read mark, else that it takes no reply.
+func (a *app) standing(d *conversationDetail) present.Inline {
+	if mark := a.markNotice(d); mark.String() != "" {
+		return mark
+	}
+	return a.noReply(d)
+}
+
 // notice says what the reads of the two parts brought: an error first, the
 // posts' before the head's, then what the posts are, then the head, then that
-// there is more below, then what became of the read mark.
-func (d *conversationDetail) notice(mark present.Inline) present.Inline {
+// there is more below, then standing.
+func (d *conversationDetail) notice(standing present.Inline) present.Inline {
 	posts, head := d.posts.notice(uitext.NoMessages, len(d.posts.page.Data) == 0), d.head.notice(uitext.NoItem, false)
 	switch {
 	case d.posts.err.String() != "":
@@ -518,7 +553,7 @@ func (d *conversationDetail) notice(mark present.Inline) present.Inline {
 	case posts.String() == "" && d.below:
 		return uitext.Inline(uitext.NewBelow)
 	case posts.String() == "":
-		return mark
+		return standing
 	}
 	return posts
 }

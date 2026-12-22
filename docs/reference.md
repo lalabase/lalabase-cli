@@ -211,8 +211,8 @@ navigation again.
   again, `Esc` goes back, and a return finds the remembered page and row.
   The object pane shows the selected row's facts (title,
   people, organisation, unread messages, last activity, the last message,
-  which the server cuts at 120 characters) from the row alone; answering and
-  starting a conversation stay in the web app for now. Archived
+  which the server cuts at 120 characters) from the row alone; starting a
+  conversation stays in the web app for now. Archived
   conversations stand in the list like any other: the server does not mark
   them.
   The number beside the entry is that of the conversations with something
@@ -227,7 +227,7 @@ navigation again.
   Every text of a conversation is foreign and cleaned where it is shown.
   Conversations stay in memory for the session alone: nothing of them
   reaches the disk cache.
-* **A conversation (N2a, N2b, N3).** Where `/me` also lists `conversations.show`
+* **A conversation (N2a, N2b, N3, N4).** Where `/me` also lists `conversations.show`
   and `conversations.posts`, `Enter` (or `→`) on a row reads that conversation
   into the object pane, in two requests: what it is and its newest 30
   entries. A row the cursor only rests on is not read. The pane carries the
@@ -253,7 +253,8 @@ navigation again.
     you scroll to it, nor anything under a read-only token: there the counts
     stay. Your `Enter`, `→` or `R` is the action: a newest entry is marked
     once, one mark of a conversation is on its way at a time, and nothing is
-    sent when the server has you read that far already.
+    sent when the server has you read that far already, or when all that
+    stands behind that is your own.
     The number at the row and the total under "All organisations" come from
     the server's answer. The number of the organisation is in no answer to a
     mark, so the list of all is read again when the conversation counted as
@@ -277,6 +278,32 @@ navigation again.
     came after its newest entry, up to 100 a request and on until the server
     has no more; entries in the pane are not read again. At its end the pane
     follows; scrolled up it keeps its place and says "New messages below."
+  * **A reply (N4).** Where `/me` lists `conversations.post` and the token
+    may write, `k` on the conversation in the focused pane opens the box of a
+    comment (K3a): plain text of up to 10,000 characters, `ctrl+s` sends,
+    `Esc` keeps the text with its conversation, in memory alone. A
+    conversation with nobody else left in it takes no reply: there is no `k`,
+    and the pane says so. With the text goes the newest message you had seen
+    when the box opened, and the server marks the conversation as read up to
+    it; with messages below what is in sight, or after a read that failed, the
+    text goes alone.
+    * **Sent,** when the answer is a message behind the one you had seen: it
+      stands at the end of the pane from that answer, or, where somebody else
+      wrote in between, once what came since is read. Where it does not follow
+      the last message the conversation was known to have, what the
+      conversation is is read again too, before its mark. The pane goes to its
+      end, unless there were messages below that you had not seen: then it
+      keeps its place. The list and the counts of messages are read again,
+      the inbox when the server moved your read position, or may have while you
+      were in another conversation.
+    * **Refused or not sent:** the box says why, in the server's words where it
+      gave some, and keeps the text. After a refusal the client reads again
+      what the conversation is, so `k` goes when nobody is left in it.
+    * **When nobody knows,** nothing is sent again. The box holds, what came
+      after the newest entry in the pane is read, and you see whether your
+      message is there. `k` is back once that read has reached the end
+      (after a failed one `R` reads again), with the text as a draft: sending
+      it is a new message with a new key.
   * `Esc` goes back to the list, where the pane keeps the conversation while
     its row is the selected one: `Enter` and `→` show it again without a
     request, unless the list has learned of a newer entry since; `Enter` goes
@@ -1179,7 +1206,7 @@ Website-Relaunch's tickets (row 6 names ticket #6), the second's name
 tickets the fixture does not have. It
 binds to 127.0.0.1 only, accepts one synthetic token (`inboxfixture.Token`)
 and refuses everything but the reads of C1, K7a, K7b, N1 and N2 and the
-writes of C1f, C2, K6, K3a and N3.
+writes of C1f, C2, K6, K3a, N3 and N4.
 Meetings (K7a) are listed over REST (`/api/v1/projects/:id/meetings`)
 when R1's capabilities are on: 30 in Website-Relaunch (two pages of 25,
 newest first; #2 has no duration, #3 a creator who is gone, #4 a title
@@ -1206,7 +1233,11 @@ newest page or the one `before` or `after` a position): #1 to #4 as recorded, wi
 in #2 and #4; #5 has a file whose name tries to reach the terminal too; #7
 has 70 messages, more than two pages. The read mark (N3, `POST …/read`) moves
 forward alone, and the conversation, the list and the counts follow it; the
-inbox here has no row about a conversation, so its counts stay. A test lets
+inbox here has no row about a conversation, so its counts stay. A reply (N4,
+`POST …/posts`) is written behind the last entry, marks the conversation as
+read up to `seen_up_to` and no further, and is refused in the core's order: the
+conversation, a blank text, one nobody else is in (#2), an unknown
+`seen_up_to`. A test lets
 somebody write in one while the client runs (`Fixture.Say`).
 The ticket view is served on both ways (K1): its `/me` is the contract's,
 with R1's capabilities, so the client reads the list and the tickets over
@@ -1269,7 +1300,8 @@ Website-Relaunch's tickets, #2 refuses a status and an assignment as
 `value_not_allowed`, a title as `validation_failed` and a comment as
 forbidden, #3 a status as `no_status_field`, #4 every write as forbidden,
 a booking too, #5 every write as vanished, #7 an assignment as
-`user_not_assignable`),
+`user_not_assignable`; a reply in conversation #3 as `alone`, though it was
+read as open),
 `lost` (every write is carried out and its answer is lost), `slow` (every
 write is answered after 1.5 s), `slow-reads` (every inbox page of one organisation
 and every ticket is answered after 1.5 s: what the disk cache shows

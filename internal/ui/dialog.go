@@ -12,8 +12,8 @@ import (
 // (K6) is its first user, the comment (K3a) its second, the title its next.
 // It is one component in two sizes and knows nothing of what it is for: its
 // user names the fields, the target and what a send does (DialogSpec). It
-// sends nothing by itself; b opens one (book.go), k a large one (comment.go),
-// and a test or a fixture may (WithDialog).
+// sends nothing by itself; b opens one (book.go), k a large one (comment.go,
+// conversation_reply.go), and a test or a fixture may (WithDialog).
 //
 // While it is open a key does one thing, inside the box (routeDialog): the
 // screen behind it goes on showing what arrives, and nothing there moves by a
@@ -27,7 +27,8 @@ import (
 
 // DialogTarget is what a dialog acts on, taken when it opens and never read
 // again from the selection. Title is the ticket's, foreign text, for the
-// box's title alone; Organisation the one the ticket was reached through.
+// box's title alone; Organisation the one the ticket was reached through. A
+// conversation (N4) stands in Ticket by its id, with its name and no Number.
 type DialogTarget struct {
 	Project, Ticket, Organisation string
 	Number                        int
@@ -146,6 +147,9 @@ func (d *dialog) insert(field int, text string) {
 func (s DialogSpec) title() present.Inline {
 	if s.Target.Ticket == "" {
 		return s.Action
+	}
+	if s.Target.Number == 0 {
+		return uitext.Fill(uitext.DialogTitleNamed, s.Action.String(), s.Target.Title)
 	}
 	return uitext.Fill(uitext.DialogTitle, s.Action.String(), s.Target.Number, textOr(s.Target.Title, uitext.UntitledTicket))
 }

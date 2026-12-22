@@ -55,6 +55,7 @@ type Source interface {
 	ConversationRESTAnswer(ctx context.Context, id string) transport.Answer
 	ConversationPostsRESTAnswer(ctx context.Context, id string, q api.PostsQuery) transport.Answer
 	MarkConversationRead(ctx context.Context, id, upTo, key string) (api.ConversationMark, transport.Answer)
+	PostToConversation(ctx context.Context, id, body, seenUpTo, key string) (api.ConversationPost, transport.Answer)
 }
 
 // Gateway turns tickets into commands.

@@ -123,12 +123,22 @@ func conversationPostID(n, p int) string {
 }
 
 // Say is somebody else writing in conversation n (from 1) while a client runs:
-// the newest post of all, one unread message more. What was served before is
-// not changed under its reader: the maps are copies.
+// the newest post of all, one unread message more.
 func (f *Fixture) Say(n int, text string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	id := ConversationID(n)
+	f.write(ConversationID(n), text, false)
+}
+
+// write puts a message at the end of a conversation, the newest of all: the
+// person's own, or Ben's, which is one unread more. What was served before is
+// not changed under its reader: the maps are copies. Called with f.mu held.
+func (f *Fixture) write(id, text string, own bool) map[string]any {
+	recorded, unread := f.talks[ConversationID(1)].posts, 1
+	post := maps.Clone(recorded[0])
+	if own {
+		post, unread = maps.Clone(recorded[1]), 0
+	}
 	newest, err := time.Parse(time.RFC3339, f.conversations[0]["last_post_at"].(string))
 	if err != nil {
 		panic(err) // the fixture's own time
@@ -138,18 +148,18 @@ func (f *Fixture) Say(n int, text string) {
 	t := &talk{head: maps.Clone(old.head), posts: slices.Clone(old.posts)}
 	last := t.posts[len(t.posts)-1]
 	position := intOf(last["position"]) + 1
-	post := maps.Clone(f.talks[ConversationID(1)].posts[0]) // Ben's
-	post["id"], post["position"], post["text"], post["created_at"] = conversationPostID(n, position), position, text, at
+	post["id"], post["position"], post["text"], post["created_at"] = conversationPostID(conversationNumber(id), position), position, text, at
 	t.posts = append(t.posts, post)
-	t.head["last_post_position"], t.head["last_post_at"], t.head["unread"] = position, at, intOf(t.head["unread"])+1
+	t.head["last_post_position"], t.head["last_post_at"], t.head["unread"] = position, at, intOf(t.head["unread"])+unread
 	f.talks[id] = t
 
 	i := slices.IndexFunc(f.conversations, func(row map[string]any) bool { return row["id"] == id })
 	row := maps.Clone(f.conversations[i])
 	message := maps.Clone(row["last_message"].(map[string]any))
-	message["text"], message["author"], message["own"], message["files_count"] = text, post["author"], false, 0
+	message["text"], message["author"], message["own"], message["files_count"] = text, post["author"], own, 0
 	row["last_post_at"], row["unread"], row["last_message"] = at, t.head["unread"], message
 	f.conversations = append([]map[string]any{row}, slices.Delete(slices.Clone(f.conversations), i, i+1)...)
+	return post
 }
 
 // intOf is a number of the fixture's or of the decoded contract.
@@ -258,7 +268,7 @@ func (f *Fixture) markConversation(w http.ResponseWriter, r *http.Request, req R
 	i := slices.IndexFunc(t.posts, func(p map[string]any) bool { return p["id"] == body.UpTo })
 	if i < 0 {
 		f.mu.Unlock()
-		f.restUnprocessable(w, req, map[string]any{"error": "invalid_post", "code": "refused", "reason": "invalid_post", "errors": []string{textInvalidPost}})
+		f.restRefused(w, req, "invalid_post", textInvalidPost)
 		return
 	}
 	mark := f.readTo(id, intOf(t.posts[i]["position"]))
@@ -297,4 +307,71 @@ func (f *Fixture) readTo(id string, position int) map[string]any {
 	}
 	f.conversations = rows
 	return map[string]any{"id": id, "read_position": position, "unread": unread, "unread_conversations": left}
+}
+
+// The core's sentences for a reply it refuses, as recorded.
+const (
+	textBlankBody = "Bitte schreibe eine Nachricht."
+	textAlone     = "In dieser Unterhaltung ist sonst niemand mehr."
+)
+
+// refusedReply is the conversation whose other reader leaves while the person
+// writes, in the Refusals scenario: it says that it is open, and refuses.
+const refusedReply = 3
+
+// replyInConversation is POST /api/v1/conversations/:id/posts (N4), in the
+// core's order: the conversation, a text, somebody else who reads, and the post
+// seen, up to which the person has read then. The message itself is behind the
+// mark and counts for nobody here.
+func (f *Fixture) replyInConversation(w http.ResponseWriter, r *http.Request, req Request) {
+	id := recordWrite(r.URL.Path, "conversations", "posts")
+	var body struct {
+		Body     string `json:"body"`
+		SeenUpTo string `json:"seen_up_to"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBody)).Decode(&body); err != nil || !f.r1 {
+		restError(w, req, f, http.StatusNotFound, "not_found", "")
+		return
+	}
+	req.Route, req.Args = "conversations.post", map[string]any{"conversation_id": id, "body": body.Body, "seen_up_to": body.SeenUpTo}
+	key := r.Header.Get("Idempotency-Key")
+	if f.restWriteGate(w, req, key, "reply:"+id, http.StatusCreated) {
+		return
+	}
+	f.mu.Lock()
+	t := f.talks[id]
+	if t == nil {
+		f.mu.Unlock()
+		restError(w, req, f, http.StatusNotFound, "not_found", "")
+		return
+	}
+	if f.scenario == Refusals && id == ConversationID(refusedReply) {
+		t = &talk{head: maps.Clone(t.head), posts: t.posts}
+		t.head["state"], f.talks[id] = "alone", t
+	}
+	seen := slices.IndexFunc(t.posts, func(p map[string]any) bool { return p["id"] == body.SeenUpTo })
+	reason, sentence := "", ""
+	switch text := plainText(body.Body); {
+	case text == "":
+		reason, sentence = "blank_body", textBlankBody
+	case t.head["state"] == "alone":
+		reason, sentence = "alone", textAlone
+	case body.SeenUpTo != "" && seen < 0:
+		reason, sentence = "invalid_post", textInvalidPost
+	}
+	if reason != "" {
+		f.mu.Unlock()
+		f.restRefused(w, req, reason, sentence)
+		return
+	}
+	post := f.write(id, plainText(body.Body), true)
+	if seen >= 0 {
+		f.readTo(id, intOf(t.posts[seen]["position"]))
+	}
+	f.mutations = append(f.mutations, Mutation{Kind: MutationReply, Conversation: id, Key: key})
+	f.remember(key, req.Args, post)
+	f.mu.Unlock()
+	if f.answerDue(w, r, req) {
+		f.restWritten(w, req, http.StatusCreated, post)
+	}
 }

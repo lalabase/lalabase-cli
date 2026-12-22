@@ -111,6 +111,8 @@ func (m Model) update(msg tea.Msg) (Model, tea.Cmd) {
 			switch msg.Kind {
 			case gateway.Comment:
 				return m.endOnTicket(m.app.commentWrites(), msg)
+			case gateway.Reply:
+				return m.endOnTicket(m.app.replyWrites(), msg)
 			case gateway.MarkConversation:
 				return m.receiveConversationMark(msg)
 			}
@@ -367,6 +369,9 @@ func (m Model) sessionKey(kind Action) (Model, tea.Cmd) {
 	case BookTime:
 		return m.pressB(), nil
 	case AddComment:
+		if a.messages != nil {
+			return m.pressReply(), nil
+		}
 		return m.pressK(), nil
 	case OpenPage:
 		if p, ok := m.pageTarget(); ok {

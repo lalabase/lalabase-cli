@@ -466,8 +466,8 @@ func TestAMarkRefusedAsUnauthenticatedEndsTheSession(t *testing.T) {
 	}
 }
 
-// A conversation that counted nothing unread is marked too: its last entry is
-// the person's own or a system entry, and the server may hold a notification of
+// A conversation that counted nothing unread is marked too: its last entry may
+// be a system entry, and the server may hold a notification of
 // it. No count of conversations changed, so none is read again, unless a read
 // of them was out, or nobody knows the end.
 func TestAMarkOfAConversationWithoutUnreadMessages(t *testing.T) {

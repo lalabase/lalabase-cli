@@ -615,7 +615,7 @@ func TestAPartOfAConversationThatFails(t *testing.T) {
 	}
 	h.f.setTalk(nil, posts)
 	h.drive(h.press("R"))
-	if h.m.shownConversation() == nil || h.paneNotice() != "" {
+	if h.m.shownConversation() == nil || !strings.HasPrefix(h.paneNotice(), "No reply possible") {
 		t.Fatalf("after the outage: %q", h.paneNotice())
 	}
 }

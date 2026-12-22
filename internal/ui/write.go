@@ -17,7 +17,8 @@ import (
 
 // What every write of the interface shares: who may, the key of an action,
 // and the one reading of what the answer says of it; and what a write on a
-// ticket through a dialog shares, the booking (K6) and the comment (K3a): its
+// ticket through a dialog shares, the booking (K6) and the comment (K3a), and
+// the reply in a conversation (N4), whose id stands in the ticket's place: its
 // lock, per ticket and kind, its ends and the status line that tells them.
 
 // writeEnd is what an answer says became of a write.
@@ -87,6 +88,8 @@ const (
 	// maxRefusal bounds a server's text in the box or on the status line,
 	// whose three lines it is wrapped into at every frame.
 	maxRefusal = 240
+	// maxCalled bounds a conversation's name on that line.
+	maxCalled = 60
 	// problemFor is how long a problem with a write stands on the status
 	// line: a hint's hintFor is too short to come back to.
 	problemFor = 30 * time.Second
@@ -97,8 +100,8 @@ const (
 type ticketOp struct {
 	id uint64
 	// The target, taken from the dialog: it does not move with the pane.
-	project, ticket, org string
-	number               int
+	project, ticket, org, title string
+	number                      int
 	// dialog is the box it was sent from, which may be gone by the end.
 	dialog uint64
 	cancel context.CancelFunc
@@ -107,6 +110,17 @@ type ticketOp struct {
 	// clarifiers are the reads issued for an end nobody knows, where the
 	// kind goes by them.
 	clarifiers []gateway.Waiter
+	// readBack: the conversation of a reply was read to its end since then.
+	readBack bool
+}
+
+// called is what an end calls the target: a ticket's number, a conversation's
+// name.
+func (op *ticketOp) called() any {
+	if op.number == 0 {
+		return bounded(op.title, maxCalled)
+	}
+	return op.number
 }
 
 // ticketWrites is what tells one kind of write on a ticket from another.
@@ -125,9 +139,12 @@ type ticketWrites struct {
 	// nobody knows, held is the line of a box held on it.
 	done    func(op *ticketOp, r gateway.WriteResult) (present.Inline, tea.Cmd)
 	unclear func(op *ticketOp) tea.Cmd
+	// refused, where the kind has one, acts on a server's no.
+	refused func(op *ticketOp) tea.Cmd
 	held    func(op *ticketOp) (present.Inline, present.Style)
 	// why says what kept a write from happening; notDone (the number, why)
-	// and unclearNotice (the number) tell an end on the status line.
+	// and unclearNotice (the number) tell an end on the status line. The
+	// number is a conversation's name (called).
 	why                    func(end writeEnd, r gateway.WriteResult) present.Inline
 	notDone, unclearNotice uitext.ID
 }
@@ -159,9 +176,10 @@ func (a *app) sendOnTicket(w ticketWrites, s Submission, t gateway.WriteTicket) 
 	a.forgetNotice(w.kind, target.Ticket)
 	a.nextOp++
 	ctx, cancel := context.WithCancel(a.base)
-	op := &ticketOp{id: a.nextOp, project: target.Project, ticket: target.Ticket, org: target.Organisation, number: target.Number, dialog: s.Dialog, cancel: cancel}
+	op := &ticketOp{id: a.nextOp, project: target.Project, ticket: target.Ticket, org: target.Organisation, title: target.Title, number: target.Number, dialog: s.Dialog, cancel: cancel}
 	w.ops[target.Ticket] = op
-	t.Session, t.Op, t.Kind, t.Key, t.Project, t.Ticket = a.session, op.id, w.kind, a.idempotencyKey(w.name, op.id), op.project, op.ticket
+	t.Session, t.Op, t.Kind, t.Key = a.session, op.id, w.kind, a.idempotencyKey(w.name, op.id)
+	t.SetTarget(op.project, op.ticket)
 	return a.deps.Gateway.Write(ctx, t)
 }
 
@@ -177,7 +195,7 @@ func (m Model) endOnTicket(w ticketWrites, r gateway.WriteResult) (Model, tea.Cm
 		m.expire()
 		return m, nil
 	}
-	op := w.ops[r.Ticket]
+	op := w.ops[r.Target()]
 	if op == nil || op.id != r.Op || op.unclear {
 		return m, nil
 	}
@@ -198,14 +216,19 @@ func (m Model) endOnTicket(w ticketWrites, r gateway.WriteResult) (Model, tea.Cm
 			m, _ = m.receiveOutcome(DialogOutcome{Dialog: op.dialog, Held: func() (present.Inline, present.Style) { return w.held(op) }})
 			return m, read
 		}
-		return m, tea.Batch(read, a.tell(w.kind, op.ticket, uitext.Fill(w.unclearNotice, op.number), present.NoticeProblem, problemFor))
+		return m, tea.Batch(read, a.tell(w.kind, op.ticket, uitext.Fill(w.unclearNotice, op.called()), present.NoticeProblem, problemFor))
 	default:
 		delete(w.ops, op.ticket)
 		why := w.why(end, r)
-		if inBox {
-			return m.receiveOutcome(DialogOutcome{Dialog: op.dialog, Refusal: why})
+		var read tea.Cmd
+		if end == writeRefused && w.refused != nil {
+			read = w.refused(op)
 		}
-		return m, a.tell(w.kind, op.ticket, uitext.Fill(w.notDone, op.number, why.String()), present.NoticeProblem, problemFor)
+		if inBox {
+			m, _ = m.receiveOutcome(DialogOutcome{Dialog: op.dialog, Refusal: why})
+			return m, read
+		}
+		return m, tea.Batch(read, a.tell(w.kind, op.ticket, uitext.Fill(w.notDone, op.called(), why.String()), present.NoticeProblem, problemFor))
 	}
 }
 

@@ -108,6 +108,12 @@ func (f *Fixture) restRefusal(w http.ResponseWriter, req Request, messages ...st
 	f.restUnprocessable(w, req, map[string]any{"error": "validation_failed", "code": "invalid_input", "errors": messages})
 }
 
+// restRefused answers 422 as the core refuses a write it cannot carry out:
+// its reason, and its sentence.
+func (f *Fixture) restRefused(w http.ResponseWriter, req Request, reason, sentence string) {
+	f.restUnprocessable(w, req, map[string]any{"error": reason, "code": "refused", "reason": reason, "errors": []string{sentence}})
+}
+
 // restUnprocessable answers 422 with body.
 func (f *Fixture) restUnprocessable(w http.ResponseWriter, req Request, body map[string]any) {
 	req.Status = http.StatusUnprocessableEntity

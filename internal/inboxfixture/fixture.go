@@ -555,6 +555,8 @@ func (f *Fixture) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		f.createComment(w, r, req)
 	case r.Method == http.MethodPost && recordWrite(r.URL.Path, "conversations", "read") != "":
 		f.markConversation(w, r, req)
+	case r.Method == http.MethodPost && recordWrite(r.URL.Path, "conversations", "posts") != "":
+		f.replyInConversation(w, r, req)
 	case r.Method == http.MethodPost && strings.HasPrefix(r.URL.Path, "/api/v1/tickets/"):
 		f.bookTime(w, r, req)
 	default:

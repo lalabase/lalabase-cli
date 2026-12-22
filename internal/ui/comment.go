@@ -24,7 +24,7 @@ import (
 // The draft is what esc leaves, in memory alone, per ticket; a confirmed comment
 // takes it.
 
-// commentLimit is the field's limit, in runes (C2's decision).
+// commentLimit is the field's limit, in runes (C2's decision), a reply's too.
 const commentLimit = 10000
 
 // commentAllowed: the token may write and the server takes plain text, on
@@ -73,20 +73,26 @@ func (m Model) commentTarget() (DialogTarget, bool) {
 }
 
 // pressK is k: the dialog on the ticket in the pane, which it holds from here
-// on, with the ticket's draft in it.
+// on, with the ticket's draft in it. In the messages k is a reply (N4).
 func (m Model) pressK() Model {
 	t, ok := m.commentTarget()
 	if !ok {
 		return m
 	}
 	a := m.app
-	return m.openTicketDialog(DialogSpec{
-		Action: uitext.Inline(uitext.CommentAction),
+	return m.openTicketDialog(a.textDialog(uitext.CommentAction, t, a.sendComment))
+}
+
+// textDialog is the large box of a text to t, with its draft in it.
+func (a *app) textDialog(action uitext.ID, t DialogTarget, send func(Submission) tea.Cmd) DialogSpec {
+	return DialogSpec{
+		Action: uitext.Inline(action),
+		Target: t,
 		Large:  true,
 		Fields: []DialogField{{Label: uitext.Inline(uitext.CommentText), Hint: uitext.Inline(uitext.CommentHint), Limit: commentLimit, Value: a.drafts[t.Ticket], Required: true, Tidy: withoutBlankEdges}},
-		Send:   a.sendComment,
+		Send:   send,
 		Left:   func(s Submission) { a.drafts[s.Target.Ticket] = s.Values[0] },
-	})
+	}
 }
 
 // sendComment is one press of Ctrl-S.

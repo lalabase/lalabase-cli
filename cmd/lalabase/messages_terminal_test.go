@@ -206,6 +206,108 @@ func TestPTYConversationFlow(t *testing.T) {
 	}
 }
 
+// A reply (N4) through a real terminal, at 80 and 120 columns: k, a draft left
+// with esc and brought back, Ctrl-S, the message at the end of the pane. One
+// message, as written, with the newest one seen; neither it nor a draft is on
+// the disk.
+func TestPTYReply(t *testing.T) {
+	t.Parallel()
+
+	for _, width := range []uint16{80, 120} {
+		t.Run(fmt.Sprint(width), func(t *testing.T) {
+			f, url := fixtureServer(t, inboxfixture.Normal)
+			home := t.TempDir()
+			c := startDisk(t, inboxfixture.Normal, width, url, home)
+			openOffer(t, c, width)
+			c.act(t, "k", width, "Reply", "Angebot Relaunch", "ctrl+s", "send", "esc", "cancel")
+			c.act(t, "Ja, das", width, "Ja, das"+boxCaret)
+			c.act(t, keyEsc, width, offerReply)
+			c.act(t, "k", width, "Ja, das"+boxCaret)
+			c.act(t, keyEnter+pasteStart+"passt gut."+pasteEnd, width, "passt gut."+boxCaret)
+			if err := c.send("\x13"); err != nil {
+				t.Fatal(err)
+			}
+			c.expect(t, "the message in the pane", width, "Reply sent in Angebot Relaunch", "Ja, das", "passt gut.", offerReply)
+			c.act(t, "k", width, boxCaret)
+			c.act(t, "UNSENT", width, "UNSENT"+boxCaret)
+			c.act(t, keyEsc, width, offerReply)
+			c.act(t, keyEsc, width, "> Angebot Relaunch", "You: Ja, das", "enter open")
+			// The mark and the reply take the inbox out of the memory; q before
+			// it is read again would leave none on the disk.
+			if err := c.until("the inbox read after the reply", readyLimit, func() bool { return inboxReadAfterMarks(f, 1) }); err != nil {
+				t.Fatal(err)
+			}
+			c.act(t, keyEsc, width, "enter open messages", "33", "30")
+			c.quit(t)
+			sent := repliesOf(f)
+			if len(sent) != 1 || sent[0].Status != 201 || sent[0].Args["body"] != "Ja, das\npasst gut." || sent[0].Args["seen_up_to"] != lastOfRecorded {
+				t.Fatalf("sent %+v", sent)
+			}
+			if err := terminalOutputError(c.bytes()); err != nil {
+				t.Fatal(err)
+			}
+			noConversationOnDisk(t, home, "Ja, das", "passt gut", "UNSENT")
+		})
+	}
+}
+
+// The answer to a reply is lost: the box holds with its text, the conversation
+// is read and shows the message, and nothing sends it a second time.
+func TestPTYReplyWithoutAnAnswer(t *testing.T) {
+	t.Parallel()
+
+	f, url := fixtureServer(t, inboxfixture.Lost)
+	c := startDisk(t, inboxfixture.Lost, 120, url, t.TempDir())
+	openOffer(t, c, 120)
+	c.act(t, "k", 120, "Reply", boxCaret)
+	c.act(t, "Nur einmal.", 120, "Nur einmal."+boxCaret)
+	c.act(t, "\x13", 120, "Not clear whether it was sent; check the conversation behind this box")
+	c.act(t, keyEsc, 120, "Nur einmal.", offerReply)
+	if err := c.send("\x13"); err != nil {
+		t.Fatal(err)
+	}
+	c.act(t, "k", 120, "Nur einmal."+boxCaret)
+	c.act(t, keyEsc, 120, offerReply)
+	c.quit(t)
+	if sent := repliesOf(f); len(sent) != 1 || sent[0].Status != 0 {
+		t.Fatalf("sent %+v", sent)
+	}
+	written := 0
+	for _, m := range f.Mutations() {
+		if m.Kind == inboxfixture.MutationReply {
+			written++
+		}
+	}
+	if written != 1 {
+		t.Fatalf("%d messages written", written)
+	}
+}
+
+const (
+	offerReply = "k reply"
+	// lastOfRecorded is the newest message of the first conversation.
+	lastOfRecorded = "00000000-0000-4000-8000-000000000134"
+)
+
+// openOffer goes into the first conversation.
+func openOffer(t *testing.T, c *terminalProcess, width uint16) {
+	t.Helper()
+	c.moveTo(t, keyDown, width, "All organisations", "Messages", 1)
+	c.act(t, keyEnter, width, "> Angebot Relaunch", "enter open")
+	c.act(t, keyEnter, width, "Hier ist es.", offerReply)
+}
+
+// repliesOf are the replies the fixture was asked to write.
+func repliesOf(f *inboxfixture.Fixture) []inboxfixture.Request {
+	var out []inboxfixture.Request
+	for _, r := range f.Requests() {
+		if r.Route == "conversations.post" {
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
 // unreadCount is the chooser's entry of the messages with n unread
 // conversations.
 func unreadCount(width uint16, n int) string {
