@@ -32,22 +32,22 @@ var fileWords = map[FileKind]string{TicketFile: "ticket_document", CommentFile: 
 // to a file or another program. A token has no place in it: the browser has its
 // own login.
 func fileAddress(server string, t Ticket, f File) (string, bool) {
-	base, ok := serverBase(server)
-	if !ok || !agents.ForeignID(t.Org) || !agents.ForeignID(f.ID) {
+	if !agents.ForeignID(f.ID) {
 		return "", false
 	}
-	org := base + "/org/" + t.Org
 	if f.Kind == MessageFile {
-		if !agents.ForeignID(t.ID) || !agents.ForeignID(f.Post) {
+		talk, ok := pageAddress(server, Page{Kind: ConversationPage, Org: t.Org, ID: t.ID})
+		if !ok || !agents.ForeignID(f.Post) {
 			return "", false
 		}
-		return org + "/conversations/" + t.ID + "/posts/" + f.Post + "/files/" + f.ID, true
+		return talk + "/posts/" + f.Post + "/files/" + f.ID, true
 	}
+	base, ok := serverBase(server)
 	word, known := fileWords[f.Kind]
-	if !known {
+	if !ok || !known || !agents.ForeignID(t.Org) {
 		return "", false
 	}
-	return org + "/files/" + word + "/" + f.ID, true
+	return base + "/org/" + t.Org + "/files/" + word + "/" + f.ID, true
 }
 
 // pageWords are the core's words for the kinds of page of a project.

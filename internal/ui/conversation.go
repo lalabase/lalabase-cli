@@ -433,8 +433,8 @@ func (m Model) receiveConversationPosts(r gateway.ConversationPostsResult) (Mode
 
 // endInSight: the object pane shows the last line of its text.
 func (m Model) endInSight() bool {
-	c, g := m.objectColumn(), m.geometry()
-	return m.paneTop()+view.Capacity(c, g) >= view.Extent(c, g, view.Object, m.widthMethod)
+	_, end := m.linesInSight()
+	return end >= view.Extent(m.objectColumn(), m.geometry(), view.Object, m.widthMethod)
 }
 
 // show puts the posts into the pane. Who is not at its end is told of posts
@@ -735,14 +735,13 @@ func (a *app) addPost(t *ticketLines, p api.ConversationPost, marked talkFile) (
 	if words {
 		t.add(bodyLine, *p.Text)
 	}
-	stops := selectable(p.Files)
+	stops, selected := selectable(p.Files), ""
+	if p.ID == marked.post {
+		selected = marked.id
+	}
 	for _, f := range p.Files {
-		selected := ""
 		if n := len(files); n < len(stops) && f.ID != nil && *f.ID == *stops[n].ID {
 			files = append(files, talkFilePlace{talkFile{p.ID, *f.ID}, len(t.lines)})
-			if files[n].talkFile == marked {
-				selected = marked.id
-			}
 		}
 		name, rest := fileLine(f)
 		t.addFile(f, name, rest, selected)

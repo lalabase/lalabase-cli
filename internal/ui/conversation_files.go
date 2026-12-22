@@ -23,14 +23,21 @@ type talkFilePlace struct {
 	line int
 }
 
-// hasFiles: a message held has a file that can be opened.
+// hasFiles: a message held has a file that can be opened (addPost: one with an
+// id, a system entry has none). It is asked for every frame, so it copies
+// nothing.
 func (d *conversationDetail) hasFiles() bool {
-	return slices.ContainsFunc(d.posts.page.Data, func(p api.ConversationPost) bool { return len(selectable(p.Files)) > 0 })
+	return slices.ContainsFunc(d.posts.page.Data, func(p api.ConversationPost) bool {
+		return p.Kind != api.PostSystem && slices.ContainsFunc(p.Files, func(f api.Attachment) bool { return f.ID != nil && *f.ID != "" })
+	})
 }
 
 // markedFile is the one answer to which file is marked, what the mark shows and
 // Enter opens: from the posts held, so none once the file is not among them.
 func (d *conversationDetail) markedFile() (launch.File, bool) {
+	if d.file == (talkFile{}) {
+		return launch.File{}, false
+	}
 	i := slices.IndexFunc(d.posts.page.Data, func(p api.ConversationPost) bool { return p.ID == d.file.post })
 	if i < 0 {
 		return launch.File{}, false

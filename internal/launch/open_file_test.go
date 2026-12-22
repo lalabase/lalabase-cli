@@ -137,9 +137,15 @@ func openLauncher(t *testing.T, cfg Config, err error) (*Launcher, *[]openCall) 
 
 func openDone(t *testing.T, l *Launcher, f File) Done {
 	t.Helper()
+	return openDoneFor(t, l, Ticket{Org: fileOrg, ID: "tid", Number: 4}, f)
+}
+
+// openDoneFor is openDone with the ticket, or the conversation, it is for.
+func openDoneFor(t *testing.T, l *Launcher, ticket Ticket, f File) Done {
+	t.Helper()
 	done := make(chan Done, 1)
 	go func() {
-		d, _ := l.OpenFile(7, Ticket{Org: fileOrg, ID: "tid", Number: 4}, f)().(Done)
+		d, _ := l.OpenFile(7, ticket, f)().(Done)
 		done <- d
 	}()
 	select {
@@ -184,7 +190,7 @@ func TestOpenFileHandsTheOpenerACommentsFile(t *testing.T) {
 func TestOpenFileHandsTheOpenerAMessagesFile(t *testing.T) {
 	l, calls := openLauncher(t, Config{}, nil)
 	talk := Ticket{Org: fileOrg, ID: fileTalk}
-	d, _ := l.OpenFile(7, talk, File{Kind: MessageFile, Post: filePost, ID: fileDoc, Name: "offer.pdf"})().(Done)
+	d := openDoneFor(t, l, talk, File{Kind: MessageFile, Post: filePost, ID: fileDoc, Name: "offer.pdf"})
 	if d.Kind != FileOpened || d.Action != OpenFileAction || d.Ref != 7 || d.Detail != "offer.pdf" || d.Ticket != talk {
 		t.Fatalf("done = %+v", d)
 	}

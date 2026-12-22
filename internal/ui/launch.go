@@ -81,7 +81,7 @@ func (a *app) launcherFree() bool { return a.deps.Launcher != nil && !a.launch.b
 // reads the pane's record, never the list's cursor. The name is only for the
 // notice.
 func (m Model) fileTarget() (launch.Ticket, launch.File, bool) {
-	if d, ok := m.conversationTarget(); ok {
+	if d := m.conversationTarget(); d != nil {
 		f, ok := d.markedFile()
 		return launch.Ticket{Org: d.head.key.Organisation, ID: d.id}, f, ok
 	}
@@ -109,13 +109,12 @@ func (m Model) openFile(t launch.Ticket, f launch.File) tea.Cmd {
 }
 
 // conversationTarget is the conversation the pane shows (N5), its messages
-// read, with the pane in focus and no launch running.
-func (m Model) conversationTarget() (*conversationDetail, bool) {
+// read, with the pane in focus and no launch running; nil for none.
+func (m Model) conversationTarget() *conversationDetail {
 	if m.focus != view.Object || !m.app.launcherFree() {
-		return nil, false
+		return nil
 	}
-	d := m.shownConversation()
-	return d, d != nil
+	return m.shownConversation()
 }
 
 // pageTarget is what w opens: the ticket the pane shows, when x's
@@ -128,7 +127,7 @@ func (m Model) pageTarget() (launch.Page, bool) {
 	if m.focus != view.Object || !a.launcherFree() {
 		return launch.Page{}, false
 	}
-	if d, ok := m.conversationTarget(); ok {
+	if d := m.shownConversation(); d != nil {
 		return launch.Page{Kind: launch.ConversationPage, Org: d.head.key.Organisation, ID: d.id}, true
 	}
 	if a.meetingsSection() {
@@ -151,12 +150,14 @@ func (m Model) openPage(p launch.Page) tea.Cmd {
 	a := m.app
 	a.launch.ref++
 	a.launch.busy, a.launch.ticket, a.launch.everywhere = true, p.ID, false
-	a.launch.notice, a.launch.tone = uitext.Inline(uitext.OpeningMeetingPage), present.NoticeWaiting
+	a.launch.tone = present.NoticeWaiting
 	switch p.Kind {
 	case launch.TicketPage:
 		a.launch.notice = uitext.Fill(uitext.OpeningTicketPage, p.Number)
 	case launch.ConversationPage:
 		a.launch.notice = uitext.Inline(uitext.OpeningConversationPage)
+	default:
+		a.launch.notice = uitext.Inline(uitext.OpeningMeetingPage)
 	}
 	a.clearAgentsNotice()
 	a.launch.until = time.Time{}
