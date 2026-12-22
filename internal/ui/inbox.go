@@ -248,7 +248,7 @@ func (m Model) correctPage() (Model, tea.Cmd) {
 		return m, nil
 	}
 	if v.corrected {
-		v.err = uitext.Inline(uitext.InboxShrank)
+		v.err = uitext.Inline(uitext.ListShrank)
 		return m, nil
 	}
 	v.corrected = true

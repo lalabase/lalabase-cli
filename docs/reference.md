@@ -41,7 +41,7 @@ navigation again.
   then the counts from the least urgent; the app and the profile stay
   whole. The navigation then keeps two cells before each entry for a
   glyph: an organisation shows its most urgent agent's, "All
-  organisations" and the inbox and tickets entries none. Under the
+  organisations" and the notifications and tickets entries none. Under the
   organisations stands the Agents area in a frame of its own, at most half
   the column high (all but a quarter while it has the focus), its rows
   scrolling beyond that: per agent its glyph,
@@ -50,7 +50,7 @@ navigation again.
   under the header is a path to where you are: the places parted by `›`,
   the search and the page by `·`, as in
   `Nordlicht GmbH › Tickets › Website · search "login" · page 1 of 3` or
-  `Nordlicht GmbH › Inbox · page 1 of 2`; in one column it names the panes
+  `Nordlicht GmbH › Notifications · page 1 of 2`; in one column it names the panes
   (`Organisations › Tickets › Ticket`). A short hint (what `x` did: Claude
   Code opened or ended) takes the path's place for 5 seconds, then the path
   is back. A notice of a problem or a wait (an expired session, a
@@ -65,8 +65,8 @@ navigation again.
   unusable), yellow while the client waits (a launch running, a rate-limit
   pause), plain for a hint; the text says the same without colour. Lists
   keep their values (a status, a count) in one right-aligned column, and
-  the second line of an entry is faint; an inbox without unread
-  notifications is faint, an unread count bold. Ticket numbers stand
+  the second line of an entry is faint; a Notifications entry with
+  nothing unread is faint, an unread count bold. Ticket numbers stand
   right-aligned as wide as the page's widest, so the titles and the lines
   under them start in one column. Every ticket list keeps two cells
   between the marker and the number for an agent's glyph (C9a), empty
@@ -145,10 +145,10 @@ navigation again.
   repeats that step alone (and what waited for it); a 401 anywhere ends
   the session for good ("Session expired. Restart lalabase.").
 * **Keys.** Nothing is loaded by moving the cursor: `↑`/`↓` highlight an
-  entry of the chooser (per organisation its inbox, with the unread count,
+  entry of the chooser (per organisation its notifications, with the unread count,
   on a server that lists `conversations.list` its messages, its tickets and,
   on a server that lists `meetings.list`, its meetings),
-  `Enter` opens it. In the inbox (25 rows a page; on a
+  `Enter` opens it. In the notifications (25 rows a page; on a
   return the remembered page and row) `[`/`]` turn the server pages and
   `Enter` on a row shows its details from the row itself (no request), or,
   on a row about a conversation, that conversation (N5, below). In
@@ -199,7 +199,7 @@ navigation again.
   without statuses stays chronological with a short hint. The mode is not
   kept: every project opens chronological.
 * **Messages (N1).** On a server whose `/me` lists `conversations.list`
-  (REST API 1.18.0) a Messages entry stands under the inbox of all
+  (REST API 1.18.0) a Messages entry stands under the notifications of all
   organisations and of each one; without it there is none. `Enter` shows
   your conversations over REST, the one with the newest entry first, 25
   a page: the title, or for one without a title the names of the other
@@ -221,8 +221,8 @@ navigation again.
   unread. It is "?" until a list was read, as the start asks for none; the
   list of all organisations fills in all of them, but for one the token
   reads no conversation in, which keeps its "?". From then on `R` in the
-  chooser reads them again with the inbox's (one request more). An unread message
-  counts under Inbox too, where the server also sends a notification of it;
+  chooser reads them again with those of the notifications (one request more). An unread message
+  counts under Notifications too, where the server also sends a notification of it;
   reading the conversation clears both (below).
   A conversation belongs to no project, so a token that reaches only some
   projects of an organisation reads none there, and an empty list says so.
@@ -278,7 +278,7 @@ navigation again.
     The number at the row and the total under "All organisations" come from
     the server's answer. The number of the organisation is in no answer to a
     mark, so the list of all is read again when the conversation counted as
-    unread or does now, and the inbox counts after every mark, as the server
+    unread or does now, and the notification counts after every mark, as the server
     reads the conversation's notification with it. A conversation read
     elsewhere since the list was read says so once it is read, also in its
     preview: its row and
@@ -315,7 +315,7 @@ navigation again.
       conversation is is read again too, before its mark. The pane goes to its
       end, unless there were messages below that you had not seen: then it
       keeps its place. The list and the counts of messages are read again,
-      the inbox when the server moved your read position, or may have while you
+      the notifications when the server moved your read position, or may have while you
       were in another conversation.
     * **Refused or not sent:** the box says why, in the server's words where it
       gave some, and keeps the text. After a refusal the client reads again
@@ -346,7 +346,7 @@ navigation again.
     ("Cached"), and it is read whole again.
   * A conversation the server answers as not found leaves the pane and the
     memory; what the list says of it stands until `R` reads the list.
-* **The conversation of an inbox row (N5).** A row whose `notifiable` is of
+* **The conversation of a notification (N5).** A row whose `notifiable` is of
   the type `Conversation` is a door: `Enter` opens that conversation where the
   server lists and reads conversations and the token reaches all of the row's
   organisation (one that reaches some projects alone reads no conversation
@@ -354,11 +354,11 @@ navigation again.
   conversation by its id alone, and its details would say no more than the row
   does. It opens in the messages of the same choice, of
   all organisations or of one: both parts of it are read, whatever the memory
-  holds, and page 1 of the list beside it. `Esc` goes back to the inbox while the
+  holds, and page 1 of the list beside it. `Esc` goes back to the notifications while the
   focus stays in the pane (a look at the agents with `A` keeps it); once it was
   in the list, `Esc` is the messages' own. It is marked as read as anywhere (N3),
-  and the server reads the row with it, so the row has left the inbox you come
-  back to; `r` on the row still marks it without opening anything.
+  and the server reads the row with it, so the row has left the notifications you
+  come back to; `r` on the row still marks it without opening anything.
 * **Meetings (K7a).** On a server whose `/me` lists `meetings.list` (the
   core's R8, REST API 1.10.0) every organisation has a Meetings entry under
   its tickets; without it there is none, and nothing else changes. It opens
@@ -594,10 +594,10 @@ navigation again.
   for the order, `e`, the comment selection, `R` for the ticket). `Esc`
   closes the ticket and returns to the details, or to the list when the row
   has left meanwhile. The origin is navigation state only: the same ticket
-  opened from the tickets section has none, whatever an inbox visit cached,
-  and `Enter` on another row, a page turn or another inbox drop the ticket.
+  opened from the tickets section has none, whatever a visit to the notifications cached,
+  and `Enter` on another row, a page turn or another list of notifications drop the ticket.
 * **Mark as read (C1f).** `r` marks the notification the focused pane
-  shows: the selected row of the inbox (a row without a ticket too), the
+  shows: the selected row of the notifications (a row without a ticket too), the
   row whose details are open, or the notification the ticket in the pane
   was opened from. One key, no confirmation; opening, previewing, paging
   and expanding never mark (but a conversation does, N3). The permission comes from `/me` alone:
@@ -619,7 +619,7 @@ navigation again.
   ("Result unknown; refreshing", then "Result unknown"): the request left
   and no usable answer came back, so the server may have acted. A confirmed
   success and an unknown outcome drop every cached page of the
-  organisation's inbox and of "All organisations", move their epochs on (a
+  organisation's notifications and of "All organisations", move their epochs on (a
   read begun before brings nothing old back), make their counters unknown
   and read the counters and the page shown once more; the counts are the
   server's, never counted down by the client, and a row missing from the
@@ -683,7 +683,7 @@ navigation again.
     the ends told on the status line after `Esc`. Confirmed, when the answer
     names the ticket and an id: the box and the draft go, the ticket shows its
     first page of comments, newest first, with the comment selected, and the
-    ticket, the project's list and both inboxes leave the cache and are read
+    ticket, the project's list and both lists of notifications leave the cache and are read
     again, the counters unknown until then, since the server marks your rows
     of the ticket read. A refusal or an unsent comment stands in the box, the
     text kept; a refusal drops nothing from the cache.
@@ -1090,7 +1090,7 @@ navigation again.
     included.
 * **What the server supports** comes from its tool schemas, never from its
   version: without `organisation_id` only "All organisations" opens, first
-  page only; without `list_notifications` the inbox is off and the counts
+  page only; without `list_notifications` the notifications are off and the counts
   are unknown ("?"); without `list_tickets` there are no tickets entries;
   without its `q` there is no search; without `get_ticket` the list opens
   nothing. Since K1 the ticket view's features also come from `/me`'s
@@ -1284,7 +1284,7 @@ newest page or the one `before` or `after` a position): #1 to #4 as recorded, wi
 in #2 and #4; #5 has a file whose name tries to reach the terminal too; #7
 has 70 messages, more than two pages. The read mark (N3, `POST …/read`) moves
 forward alone, and the conversation, the list and the counts follow it, and
-row 8 of the first organisation's inbox, which is about #1 (N5): it is read once
+row 8 of the first organisation's notifications, which is about #1 (N5): it is read once
 #1 has nothing unread. A reply (N4,
 `POST …/posts`) is written behind the last entry, marks the conversation as
 read up to `seen_up_to` and no further, and is refused in the core's order: the
@@ -1338,7 +1338,7 @@ comments, no expansion, no `update_ticket`, no `format`, no booked
 time), `s1-only` (a 0.9.0 server: no `update_ticket`, no `format`, no
 booked time), `s2-only` (a 0.10.0 server: no `format`, so a comment is
 HTML to it, no booked time), `statuses` (Website-Relaunch's tickets in several statuses, one of them over
-a page, for the grouped list), `temporary` (page 2 of the first organisation's inbox and of
+a page, for the grouped list), `temporary` (page 2 of the first organisation's notifications and of
 Website-Relaunch's tickets fails twice, `R` succeeds; so does page 2 of
 ticket #6's comments), `429` (one short pause, on page 2 and on the first
 attempt of every write), `401` (the session expires, also on a preview of
@@ -1355,7 +1355,7 @@ a booking too, #5 every write as vanished, #7 an assignment as
 `user_not_assignable`; a reply in conversation #3 as `alone`, though it was
 read as open),
 `lost` (every write is carried out and its answer is lost), `slow` (every
-write is answered after 1.5 s), `slow-reads` (every inbox page of one organisation
+write is answered after 1.5 s), `slow-reads` (every page of notifications of one organisation
 and every ticket is answered after 1.5 s: what the disk cache shows
 meanwhile after a restart). Ticket #6 of Website-Relaunch has a description and
 two comments the server shortened, 30 comments and twelve attachments with
@@ -1378,11 +1378,11 @@ rm -r "$fixture_dir"
 
 The PTY tests of `cmd/lalabase` run the same flow against the same handler
 at 80 and 120 columns, the whole C1 run included (start, organisation,
-inbox, details, the ticket a notification names, its pages, `r`, back to
-the updated inbox), the ticket's pages on both ways (over the tools with
+notifications, details, the ticket a notification names, its pages, `r`, back to
+the updated list), the ticket's pages on both ways (over the tools with
 the server's cuts and `e`, over REST with whole texts, #8 cut by the pane
 and read whole), and the disk cache across two
-runs on one home (`slow-reads`: the inbox and the ticket "Cached" while
+runs on one home (`slow-reads`: the notifications and the ticket "Cached" while
 the reload is out, then fresh; `temporary`: "Cached, possibly stale" and
 `R`; `401`: the directory cleared and nothing refilled; an unusable
 directory and a busy lock). The shipped binary does not carry the fixture
@@ -1400,5 +1400,5 @@ go run ./tools/dialog-fixture -large    # the large one
 To see the disk cache by hand, run the fixture with `-scenario slow-reads`,
 start the client as above with a `$fixture_dir` of its own and
 `XDG_CACHE_HOME="$fixture_dir/cache"` added to its environment, open an
-inbox and a ticket, quit, and start it again: the pages show as "Cached"
+organisation's notifications and a ticket, quit, and start it again: the pages show as "Cached"
 for 1.5 s. The entries lie in `$fixture_dir/cache/lalabase/cli/default/`.

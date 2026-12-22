@@ -17,7 +17,7 @@
 `lalabase` is a full-screen terminal client for
 [Lalabase](https://github.com/lalabase/lalabase), the self-hosted project
 tool for software teams and their clients. It is for developers who live in
-the terminal: read your inbox, go through tickets, answer, book your time,
+the terminal: read your notifications, go through tickets, answer, book your time,
 and hand a ticket to [Claude Code](https://claude.com/claude-code) without
 opening the browser.
 
@@ -25,7 +25,7 @@ The picture shows the real program with invented data.
 
 ## What it is good for
 
-* **Working through your inbox.** The unread notifications of all your
+* **Working through your notifications.** The unread ones of all your
   organisations, with counts. Open the ticket a notification names, mark it
   as read with one key.
 * **Reading tickets quickly.** Move through a project's list and the ticket
@@ -47,14 +47,14 @@ but the daily work on tickets.
 
 | | Web app | CLI |
 |---|---|---|
-| Inbox, reading tickets, comments | yes | yes |
+| Notifications, reading tickets, comments | yes | yes |
 | Booking time on a ticket | yes | yes, for today |
 | Creating tickets, changing status, title or assignee | yes | not yet |
 | Boards, time reports, exports | yes | no |
 | Meetings of a project: list and search | yes | yes |
 | Reading a meeting's summary, notes and transcript | yes | yes |
 | Your messages: the list of conversations with what is unread | yes | yes |
-| Reading a conversation, from the list or from its inbox row, marked as read as you go | yes | yes |
+| Reading a conversation, from the list or from its notification, marked as read as you go | yes | yes |
 | Answering in a conversation, in plain text | yes | yes |
 | Starting a conversation | yes | not yet |
 | Docs, the AI assistant | yes | no |

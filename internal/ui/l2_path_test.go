@@ -30,7 +30,7 @@ func TestTheSecondLineIsAPath(t *testing.T) {
 		h.start()
 		h.drive(h.choose(orgA))
 		h.m.focus = view.List
-		if got, want := line2(h), "Nordlicht GmbH › Inbox · page 1 of 2"; got != want {
+		if got, want := line2(h), "Nordlicht GmbH › Notifications · page 1 of 2"; got != want {
 			t.Fatalf("width %d, inbox: %q, want %q", width, got, want)
 		}
 		h.drive(h.chooseTickets(orgA))

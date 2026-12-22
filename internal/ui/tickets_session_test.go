@@ -78,7 +78,7 @@ func TestTheChooserHasSectionsAndEnterOpensProjectsThenTickets(t *testing.T) {
 	for _, r := range rows {
 		seen = append(seen, r.Primary.String()+"|"+r.Trailing.String())
 	}
-	want := []string{"All organisations|", "  Inbox|33", "Nordlicht GmbH|", "  Inbox|30", "  Tickets|", "Südwind AG|", "  Inbox|3", "  Tickets|"}
+	want := []string{"All organisations|", "  Notifications|33", "Nordlicht GmbH|", "  Notifications|30", "  Tickets|", "Südwind AG|", "  Notifications|3", "  Tickets|"}
 	if !slices.Equal(seen, want) {
 		t.Fatalf("chooser %v", seen)
 	}
