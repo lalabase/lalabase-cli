@@ -255,6 +255,22 @@ func TestRReadsWhatIsNew(t *testing.T) {
 	if got := h.sight(); got[len(got)-1] != "message 275" {
 		t.Fatalf("shows\n%s", strings.Join(got, "\n"))
 	}
+	// The memory keeps the newest page alone: a page beside a post is joined,
+	// never read from there, and takes no place in it.
+	a := h.m.app
+	if _, ok := a.store.Get(a.conversationPostsKey(orgA, talkOffer)); !ok {
+		t.Error("the newest page left the memory")
+	}
+	for _, beside := range [][2]int{{41, 0}, {0, 70}, {0, 170}, {0, 270}} {
+		k := a.conversationPostsKey(orgA, talkOffer)
+		k.PostsBefore, k.PostsAfter = beside[0], beside[1]
+		if beside[1] > 0 {
+			k.PostsPerPage = 100
+		}
+		if _, ok := a.store.Get(k); ok {
+			t.Errorf("the page beside %v stayed in memory", beside)
+		}
+	}
 	// A read on that fails keeps what came before it, and R goes on from there.
 	h.f.setTalk(nil, func(string) transport.Answer { return failing(transport.Temporary, 503) })
 	h.drive(h.press("R"))

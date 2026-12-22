@@ -396,11 +396,7 @@ func TestTheConversationOpensAtTheNewestPost(t *testing.T) {
 	h.openMessages(orgA)
 	h.feed(tea.WindowSizeMsg{Width: 120, Height: 20})
 	h.drive(h.press("enter"))
-	sight := func() string {
-		top, capacity := h.paneTop()
-		c := h.m.objectColumn()
-		return strings.Join(c.Wrapped[top:min(len(c.Wrapped), top+capacity)], "\n")
-	}
+	sight := func() string { return strings.Join(h.sight(), "\n") }
 	if got := sight(); !strings.HasSuffix(got, "message T") || !strings.Contains(h.rendered(), "message T") {
 		t.Fatalf("opened at\n%s", got)
 	}

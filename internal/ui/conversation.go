@@ -303,6 +303,11 @@ func (m Model) receiveConversation(r gateway.ConversationResult) (Model, tea.Cmd
 func (m Model) receiveConversationPosts(r gateway.ConversationPostsResult) (Model, tea.Cmd) {
 	a := m.app
 	dec, ok := m.receive(r)
+	if ok && (r.Key.PostsBefore > 0 || r.Key.PostsAfter > 0) {
+		// A page beside a post is joined to the pane or dropped, never read
+		// from the memory: it takes no place there.
+		a.forget(r.Key)
+	}
 	d := a.conversation
 	if !ok || d == nil || r.Key.Resource() != d.posts.key.Resource() {
 		return m, nil
@@ -311,39 +316,38 @@ func (m Model) receiveConversationPosts(r gateway.ConversationPostsResult) (Mode
 		a.conversationGone()
 		return m, nil
 	}
+	s := &d.posts.status
+	switch r.Key {
+	case d.posts.key, d.newerKey():
+	case d.olderKey():
+		s = &d.older
+	default:
+		// It answers for a pane that begins or ends elsewhere by now.
+		return m, nil
+	}
+	if dec != cache.Replace {
+		s.failed(dec, r.Answer)
+		return m, nil
+	}
+	s.fresh(a.now())
 	held := d.posts.page
 	switch r.Key {
 	case d.posts.key:
-		if dec != cache.Replace {
-			d.posts.failed(dec, r.Answer)
-			return m, nil
-		}
-		d.posts.fresh(a.now())
 		d.show(overHeld(held, r.Posts))
 	case d.newerKey():
-		if dec != cache.Replace {
-			d.posts.failed(dec, r.Answer)
-			return m, nil
-		}
-		d.posts.fresh(a.now())
 		if len(r.Posts.Data) == 0 {
 			return m, nil
 		}
-		held.Data = append(slices.Clone(held.Data), r.Posts.Data...)
+		held.Data = slices.Concat(held.Data, r.Posts.Data)
 		d.show(held)
 		if r.Posts.Meta.Newer {
 			d.posts.loading = true
 			return m, a.issue(gateway.Conversation, d.newerKey(), forConversation, queue.User)
 		}
-	case d.olderKey():
-		if dec != cache.Replace {
-			d.older.failed(dec, r.Answer)
-			return m, nil
-		}
-		held.Data, held.Meta.Older = append(slices.Clone(r.Posts.Data), held.Data...), r.Posts.Meta.Older
+	default:
+		held.Data, held.Meta.Older = slices.Concat(r.Posts.Data, held.Data), r.Posts.Meta.Older
 		d.show(held)
 	}
-	// Anything else answers for a pane that begins or ends elsewhere by now.
 	return m, nil
 }
 
@@ -368,7 +372,7 @@ func overHeld(held, page api.ConversationPosts) api.ConversationPosts {
 		return page
 	}
 	n := slices.IndexFunc(held.Data, func(p api.ConversationPost) bool { return p.Position >= page.Data[0].Position })
-	page.Data, page.Meta.Older = append(slices.Clone(held.Data[:n]), page.Data...), held.Meta.Older
+	page.Data, page.Meta.Older = slices.Concat(held.Data[:n], page.Data), held.Meta.Older
 	return page
 }
 
