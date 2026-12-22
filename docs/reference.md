@@ -258,12 +258,15 @@ navigation again.
     the server's answer. The number of the organisation is in no answer to a
     mark, so the list of all is read again when the conversation counted as
     unread, and the inbox counts after every mark, as the server reads the
-    conversation's notification with it.
+    conversation's notification with it. A conversation read elsewhere since
+    the list was read says so when you go into it: its row and the counts
+    follow, and no mark is sent.
     A mark that was refused or never arrived says so in the pane ("Not marked
     as read; …"); `R`, or going into the conversation again, sends it once
-    more with the same key. When no usable answer came back, the conversation,
-    the list and the counts are read again, and nothing is sent again by
-    itself: the pane says "Result of marking as read unknown" only while the
+    more with the same key. When no usable answer came back, or its numbers may
+    be older than others (a key used before, a read that landed meanwhile), the
+    conversation, the list and the counts are read again, and nothing is sent
+    again by itself, nor for a key pressed while the mark was out: the pane says "Result of marking as read unknown" only while the
     server still has you read less far. A server before API 1.30.1 keeps no
     key and marks once more; a mark moves forward alone, so that changes
     nothing.
@@ -1176,7 +1179,7 @@ Website-Relaunch's tickets (row 6 names ticket #6), the second's name
 tickets the fixture does not have. It
 binds to 127.0.0.1 only, accepts one synthetic token (`inboxfixture.Token`)
 and refuses everything but the reads of C1, K7a, K7b, N1 and N2 and the
-writes of C1f, C2, K6 and K3a.
+writes of C1f, C2, K6, K3a and N3.
 Meetings (K7a) are listed over REST (`/api/v1/projects/:id/meetings`)
 when R1's capabilities are on: 30 in Website-Relaunch (two pages of 25,
 newest first; #2 has no duration, #3 a creator who is gone, #4 a title

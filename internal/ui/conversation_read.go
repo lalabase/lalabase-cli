@@ -23,8 +23,8 @@ import (
 // which sends it with the same key. One mark of a conversation is out at a
 // time. An end nobody knows is read again, never sent again by itself.
 //
-// The server's answer says what is unread now, and nothing here computes it.
-// The line "n new" is the head's as it was read, so it outlives the mark and
+// The server says what is unread, and nothing here computes it: the answer to
+// the mark, or a read when that answer may be the older of the two. The line "n new" is the head's as it was read, so it outlives the mark and
 // goes with the next read of the head.
 
 // conversationMark is the last mark of one conversation.
@@ -41,6 +41,10 @@ type conversationMark struct {
 	// running: its end is not known yet. again: the person asked once more
 	// after the end.
 	running, again bool
+	// older: the numbers of a success may be older than what is known. The key
+	// was used before, and the server answers it as it did first; or a read of
+	// the same numbers landed while the mark was out.
+	older bool
 	// err says why the person may still see the conversation as unread.
 	err    present.Inline
 	cancel context.CancelFunc
@@ -88,7 +92,7 @@ func (m Model) markShown() tea.Cmd {
 		unread: d.head.record.Unread > 0, running: true, cancel: cancel,
 	}
 	if last := a.conversationMarks[d.id]; last != nil && last.post == post.ID {
-		c.key = last.key
+		c.key, c.older = last.key, true
 	} else {
 		c.key = a.idempotencyKey("read", c.id)
 	}
@@ -100,11 +104,22 @@ func (m Model) markShown() tea.Cmd {
 }
 
 // markAgain: the person asked for the conversation in the pane once more, so a
-// mark of it that ended without success may go out again.
+// mark of it that ended without success may go out again. While it is out
+// nobody knows that it will fail: the key asks for nothing then.
 func (a *app) markAgain() {
 	if d := a.conversation; d != nil {
 		if c := a.conversationMarks[d.id]; c != nil {
-			c.again = true
+			c.again = !c.running
+		}
+	}
+}
+
+// overtakeMarks: numbers that a mark on its way answers too were read, those of
+// one conversation or, with no id, of a list ("" for that of all).
+func (a *app) overtakeMarks(org, id string) {
+	for _, c := range a.conversationMarks {
+		if (id == "" || id == c.conversation) && (org == "" || org == c.org) {
+			c.older = true
 		}
 	}
 }
@@ -128,6 +143,12 @@ func (m Model) receiveConversationMark(r gateway.WriteResult) (Model, tea.Cmd) {
 	c.running = false
 	switch end := placeWrite(r.Answer); end {
 	case writeConfirmed:
+		if d := a.conversation; d != nil && d.id == c.conversation {
+			d.head.record.ReadPosition = r.Mark.ReadPosition
+		}
+		if c.older {
+			return m, a.afterConversationMark(c, nil)
+		}
 		return m, a.afterConversationMark(c, &r.Mark)
 	case writeUnknown:
 		c.err = uitext.Inline(uitext.ReadUnknown)
@@ -149,7 +170,8 @@ func (m Model) receiveConversationMark(r gateway.WriteResult) (Model, tea.Cmd) {
 }
 
 // afterConversationMark follows a confirmed mark, whose answer's numbers are
-// taken as they come, and one whose end nobody knows (mark is nil). What the
+// taken as they come, and one whose numbers are not known: nobody knows its
+// end, or they may be older than others (mark is nil). What the
 // memory holds of the head, the lists and the inboxes is older than the mark
 // and goes; a read of them on its way starts over. The counts per organisation
 // are in no answer to a mark: the list of all says them, read again when the
@@ -171,7 +193,7 @@ func (a *app) afterConversationMark(c *conversationMark, mark *api.ConversationM
 	if mark != nil {
 		a.messageCounts[""] = count{known: true, value: mark.UnreadConversations, seq: a.messageCounts[""].seq}
 		if d := a.conversation; d != nil && d.id == c.conversation {
-			d.head.record.ReadPosition, d.head.record.Unread = mark.ReadPosition, mark.Unread
+			d.head.record.Unread = mark.Unread
 		}
 		if v != nil {
 			if i := v.index(c.conversation); i >= 0 {
@@ -189,12 +211,14 @@ func (a *app) afterConversationMark(c *conversationMark, mark *api.ConversationM
 }
 
 // readHeadAgain reads what the conversation of c is, if the pane still has it.
+// Where it starts the person's own read over, it stays theirs.
 func (a *app) readHeadAgain(c *conversationMark) tea.Cmd {
 	d := a.conversation
 	if d == nil || d.id != c.conversation || a.pending(d.head.key) {
 		return nil
 	}
-	d.head.loading, d.head.ownRead = true, true
+	d.head.ownRead = !d.head.loading
+	d.head.loading = true
 	return a.issue(gateway.Conversation, d.head.key, forConversation, queue.User)
 }
 

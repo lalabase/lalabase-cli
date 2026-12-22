@@ -201,6 +201,7 @@ func (m Model) receiveMessages(r gateway.ConversationsResult) (Model, tea.Cmd) {
 	switch d {
 	case cache.Replace:
 		a.countMessages(uint64(r.Flight), r.Key, r.Page)
+		a.overtakeMarks(r.Key.Organisation, "")
 	case cache.Remove:
 		a.setMessageCount(r.Key.Organisation, count{seq: uint64(r.Flight)})
 	}

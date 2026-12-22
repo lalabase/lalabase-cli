@@ -153,11 +153,13 @@ func TestAMarkWaitsUntilTheNewestPostIsInSight(t *testing.T) {
 	}
 
 	h := newReadingHarness(t)
+	h.f.answerReads(func() transport.Answer { return transport.Answer{Class: transport.Refused, Status: 422, Sent: true} }, false)
 	h.f.setTalk(nil, longTalk(40))
 	h.openTalk(orgA, talkOffer)
 	h.drive(h.press("up"))
 	h.f.setTalk(nil, longTalk(43))
 	h.drive(h.press("R"))
+	// The way to the messages goes before what became of the last mark.
 	if got := h.f.readMarks(); len(got) != 1 || h.paneNotice() != "New messages below." {
 		t.Fatalf("%v, notice %q", got, h.paneNotice())
 	}
@@ -635,21 +637,24 @@ func TestAMarkAskedForAgainWaitsForBothParts(t *testing.T) {
 func TestAMessageBesideTheListIsNotMarked(t *testing.T) {
 	t.Parallel()
 
-	h := newReadingHarness(t)
-	h.openTalk(orgA, talkOffer)
-	h.drive(h.press("esc"))
-	h.f.setTalk(nil, longTalk(6))
-	reads := len(h.f.talkReads())
-	h.drive(h.m.app.refreshConversation())
-	if h.m.focus == view.Object || len(h.f.talkReads()) == reads || h.m.shownConversation() == nil {
-		t.Fatal("the pane did not follow beside the list")
-	}
-	if n := len(h.f.readMarks()); n != 1 {
-		t.Fatalf("%d marks beside the list", n)
-	}
-	h.drive(h.press("right"))
-	if n := len(h.f.readMarks()); n != 2 {
-		t.Errorf("%d marks after the focus came back", n)
+	for _, focus := range []view.Pane{view.List, view.Agents, view.Navigation} {
+		h := newReadingHarness(t)
+		h.openTalk(orgA, talkOffer)
+		h.m.focus = focus
+		h.f.setTalk(nil, longTalk(6))
+		reads := len(h.f.talkReads())
+		h.drive(h.m.app.refreshConversation())
+		if len(h.f.talkReads()) == reads || h.m.shownConversation() == nil {
+			t.Fatalf("pane %d: the conversation did not follow", focus)
+		}
+		if n := len(h.f.readMarks()); n != 1 {
+			t.Fatalf("pane %d: %d marks", focus, n)
+		}
+		h.m.focus = view.Object
+		h.drive(h.press("up"))
+		if n := len(h.f.readMarks()); n != 2 {
+			t.Errorf("pane %d: %d marks after the focus came back", focus, n)
+		}
 	}
 }
 
@@ -682,5 +687,179 @@ func TestAMessageThatComesInSightIsMarked(t *testing.T) {
 	}
 	if v := h.m.app.messages; v.rows[0].Unread != 0 || !strings.Contains(h.talkText(), "1 new") {
 		t.Errorf("%d unread\n%s", v.rows[0].Unread, h.talkText())
+	}
+}
+
+// Asked for once more while its mark is still out, a conversation is not marked
+// again when that one ends without success: the key came before the end.
+func TestAKeyDuringAMarkAsksForNoOther(t *testing.T) {
+	t.Parallel()
+
+	for name, answer := range map[string]transport.Answer{
+		"lost":    {Class: transport.Temporary, Message: "EOF", Sent: true},
+		"refused": {Class: transport.Refused, Status: 422, Sent: true},
+	} {
+		for _, keys := range [][]string{{"R"}, {"esc", "enter"}, {"left", "right"}} {
+			h := newReadingHarness(t)
+			h.f.answerReads(func() transport.Answer { return answer }, false)
+			landed, open := h.openWithMarkHeld(talkOffer)
+			for _, k := range keys {
+				h.drive(h.press(k))
+			}
+			open()
+			h.drive(h.feed(h.receive(landed))...)
+			if n := len(h.f.readMarks()); n != 1 || !strings.Contains(h.paneNotice(), "ark") {
+				t.Errorf("%s, %v: %d marks, notice %q", name, keys, n, h.paneNotice())
+			}
+			h.drive(h.press("R"))
+			if n := len(h.f.readMarks()); n != 2 {
+				t.Errorf("%s, %v: %d marks after a key", name, keys, n)
+			}
+		}
+	}
+}
+
+// The person's own read of the head that a mark's end starts over stays the
+// person's: "n new" follows it.
+func TestARefreshDuringAMarkIsThePersons(t *testing.T) {
+	t.Parallel()
+
+	h := newReadingHarness(t)
+	landed, open := h.openWithMarkHeld(talkOffer)
+	refresh := h.press("R")
+	open()
+	after := h.feed(h.receive(landed))
+	h.drive(refresh)
+	h.drive(after...)
+	if strings.Contains(h.talkText(), "new") {
+		t.Errorf("after R:\n%s", h.talkText())
+	}
+	// Without a success there is one read of the head, the person's.
+	h = newReadingHarness(t)
+	h.f.answerReads(func() transport.Answer {
+		return transport.Answer{Class: transport.NotFound, Status: 404, Sent: true}
+	}, false)
+	landed, open = h.openWithMarkHeld(talkOffer)
+	refresh = h.press("R")
+	reads := len(h.f.talkReads())
+	open()
+	if after := h.feed(h.receive(landed)); len(after) != 0 {
+		t.Errorf("%d reads beside the person's", len(after))
+	}
+	h.drive(refresh)
+	if n := len(h.f.talkReads()) - reads; n != 2 {
+		t.Errorf("%d reads", n)
+	}
+}
+
+// The answer to a mark may be older than what was read while it was out, and
+// the answer to a repeated key is the first one's (the server keeps it). The
+// numbers of neither are taken: the server is asked once more.
+func TestTheNumbersOfAnOlderAnswerAreNotTaken(t *testing.T) {
+	t.Parallel()
+
+	wrong := func(c api.ConversationMark) api.ConversationMark {
+		c.Unread, c.UnreadConversations = 7, 70
+		return c
+	}
+	check := func(name string, h *harness) {
+		t.Helper()
+		v, d := h.m.app.messages, h.m.shownConversation()
+		row, all := v.rows[v.index(talkOffer)].Unread, messageCountShown(h.m, "")
+		if row != 0 || d.head.record.Unread != 0 || d.head.record.ReadPosition != 4 || all != "3" || messageCountShown(h.m, orgA) != "2" {
+			t.Errorf("%s: row %d, head %d up to %d, %q of all", name, row, d.head.record.Unread, d.head.record.ReadPosition, all)
+		}
+	}
+	for name, read := range map[string]func(h *harness) tea.Cmd{
+		"the head":        func(h *harness) tea.Cmd { return h.press("R") },
+		"the list":        func(h *harness) tea.Cmd { return h.m.app.refreshMessages() },
+		"the list of all": func(h *harness) tea.Cmd { return h.m.app.issueMessageCounts() },
+	} {
+		h := newReadingHarness(t)
+		h.f.editMark(wrong)
+		landed, open := h.openWithMarkHeld(talkOffer)
+		h.drive(read(h))
+		open()
+		h.drive(h.feed(h.receive(landed))...)
+		check(name, h)
+	}
+
+	h := newReadingHarness(t)
+	h.f.answerReads(func() transport.Answer { return transport.Answer{Class: transport.Refused, Status: 422, Sent: true} }, false)
+	h.openTalk(orgA, talkOffer)
+	h.f.answerReads(nil, false)
+	h.f.editMark(wrong)
+	h.drive(h.press("R"))
+	check("a repeated key", h)
+}
+
+// Numbers of others that were read while a mark was out say nothing about it:
+// its answer is taken at once.
+func TestReadsOfOthersDoNotOvertakeAMark(t *testing.T) {
+	t.Parallel()
+
+	for name, read := range map[string]func(h *harness){
+		"another conversation": func(h *harness) {
+			h.drive(h.press("esc"))
+			h.drive(h.press("down"))
+			h.drive(h.press("enter"))
+		},
+		"another organisation's list": func(h *harness) { h.drive(h.chooseMessages(orgB)) },
+	} {
+		h := newReadingHarness(t)
+		h.start()
+		landed, open := h.openWithMarkHeld(talkOffer)
+		reads := len(h.f.conversationReads()) + len(h.f.talkReads())
+		open()
+		confirmed := h.receive(landed)
+		h.f.answerReads(func() transport.Answer { return transport.Answer{Class: transport.Refused, Status: 422, Sent: true} }, false)
+		read(h)
+		if len(h.f.conversationReads())+len(h.f.talkReads()) == reads {
+			t.Fatalf("%s: nothing was read", name)
+		}
+		h.feed(confirmed)
+		if all := messageCountShown(h.m, ""); all != "3" {
+			t.Errorf("%s: %q of all", name, all)
+		}
+	}
+}
+
+// Read elsewhere since the list was: the conversation says so, its row and the
+// counts follow, and nothing is marked.
+func TestTheRowFollowsTheConversation(t *testing.T) {
+	t.Parallel()
+
+	h := newReadingHarness(t)
+	h.openMessages(orgA)
+	h.m.app.messages.selected = talkOffer
+	head := recordedTalk(t).head("ok")
+	head.ReadPosition, head.Unread = 4, 0
+	h.f.setTalk(func(string) transport.Answer { return headAnswer(head) }, nil)
+	h.f.reading.positions[talkOffer] = 4
+	lists := len(h.f.conversationReads())
+	h.drive(h.press("enter"))
+	v := h.m.app.messages
+	if row := v.rows[v.index(talkOffer)].Unread; row != 0 || messageCountShown(h.m, orgA) != "2" || messageCountShown(h.m, "") != "3" {
+		t.Errorf("row %d, %q of the organisation, %q of all", row, messageCountShown(h.m, orgA), messageCountShown(h.m, ""))
+	}
+	if n := len(h.f.conversationReads()) - lists; n != 1 || len(h.f.readMarks()) != 0 {
+		t.Errorf("%d reads of the lists, %d marks", n, len(h.f.readMarks()))
+	}
+	h.drive(h.press("R"))
+	if n := len(h.f.conversationReads()) - lists; n != 1 {
+		t.Errorf("%d reads of the lists after R", n)
+	}
+}
+
+// A session that ends takes its marks with it: one on its way is canceled.
+func TestTheEndOfTheSessionCancelsAMark(t *testing.T) {
+	t.Parallel()
+
+	h := newReadingHarness(t)
+	landed, open := h.openWithMarkHeld(talkOffer)
+	defer open()
+	h.m.expire()
+	if r, _ := h.receive(landed).(gateway.WriteResult); r.Answer.Class != transport.Canceled {
+		t.Fatalf("%+v", r)
 	}
 }

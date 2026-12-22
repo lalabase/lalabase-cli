@@ -20,7 +20,7 @@ import (
 // The conversation in the object pane (N2a): read when Enter or the arrow
 // brings the focus to it, two reads (what it is, its newest posts), never for
 // a row the cursor only rests on: the pane shows that row's facts. Messages
-// stand oldest first and the pane opens at its end, at the newest. Read only.
+// stand oldest first and the pane opens at its end, at the newest.
 // Like the list it stays in memory alone, and the disk is never asked.
 //
 // From there the posts add up (N2b): page up at the top reads the page before
@@ -319,7 +319,10 @@ func (a *app) dropConversation() {
 
 // receiveConversation applies what a conversation is, receiveConversationPosts
 // a page of its posts, each through the one way any result takes. The list
-// stays as it is: only the pane says what was refused.
+// stays as it is: only the pane says what was refused. The unread number at the
+// row follows the head, which was asked for later than the list. Read elsewhere
+// meanwhile, the conversation counts no more: the counts are read again. One
+// that counts now is about to be marked, and the mark reads them.
 func (m Model) receiveConversation(r gateway.ConversationResult) (Model, tea.Cmd) {
 	a := m.app
 	dec, ok := m.receive(r)
@@ -333,6 +336,16 @@ func (m Model) receiveConversation(r gateway.ConversationResult) (Model, tea.Cmd
 			}
 			d.head.fresh(a.now())
 			d.heard()
+			a.overtakeMarks(r.Key.Organisation, d.id)
+			if v := a.messages; v != nil {
+				if i := v.index(d.id); i >= 0 {
+					counted := v.rows[i].Unread > 0
+					v.rows[i].Unread = r.Conversation.Unread
+					if counted && r.Conversation.Unread == 0 {
+						return m, a.issueMessageCounts()
+					}
+				}
+			}
 		case cache.Remove:
 			a.conversationGone()
 		default:

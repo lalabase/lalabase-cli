@@ -29,6 +29,8 @@ type readFakes struct {
 	carried bool
 	// after runs once an attempt was carried out, before its answer goes out.
 	after func()
+	// edit changes the answer of a mark carried out.
+	edit func(api.ConversationMark) api.ConversationMark
 	// gate, when set, holds every attempt until it is closed.
 	gate chan struct{}
 	// positions are the marks carried out, by conversation.
@@ -58,7 +60,7 @@ func (f *fakes) MarkConversationRead(ctx context.Context, id, upTo, key string) 
 	}
 	r.mu.Lock()
 	r.positions[id] = max(r.positions[id], page.Data[i].Position)
-	after := r.after
+	after, edit := r.after, r.edit
 	r.mu.Unlock()
 	head, _ := api.DecodeConversationREST(f.conversation(id))
 	list, _ := api.DecodeConversationsREST(f.conversations(api.ConversationQuery{Page: 1, PerPage: 100}))
@@ -68,8 +70,11 @@ func (f *fakes) MarkConversationRead(ctx context.Context, id, upTo, key string) 
 	if answer != nil {
 		return api.ConversationMark{}, answer()
 	}
-	return api.ConversationMark{ID: id, ReadPosition: head.ReadPosition, Unread: head.Unread, UnreadConversations: list.Meta.Unread},
-		transport.Answer{Class: transport.Object, Status: 200, Sent: true}
+	mark := api.ConversationMark{ID: id, ReadPosition: head.ReadPosition, Unread: head.Unread, UnreadConversations: list.Meta.Unread}
+	if edit != nil {
+		mark = edit(mark)
+	}
+	return mark, transport.Answer{Class: transport.Object, Status: 200, Sent: true}
 }
 
 // marks are the attempts so far.
@@ -91,6 +96,13 @@ func (f *fakes) afterMark(fn func()) {
 	f.reading.mu.Lock()
 	defer f.reading.mu.Unlock()
 	f.reading.after = fn
+}
+
+// editMark changes the answers of the marks carried out from now on.
+func (f *fakes) editMark(edit func(api.ConversationMark) api.ConversationMark) {
+	f.reading.mu.Lock()
+	defer f.reading.mu.Unlock()
+	f.reading.edit = edit
 }
 
 // gateReads holds every attempt until the returned function is called.
