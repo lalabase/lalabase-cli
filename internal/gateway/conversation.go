@@ -124,8 +124,8 @@ func CheckConversation(k cache.Key, c api.Conversation) error {
 
 // CheckConversationPosts: no more posts than asked for, on the side asked
 // about, in their order (api.CheckConversationPosts). The newest page has no
-// newer one, and a page after a post that has must bring one, or reading on
-// asks the same again. A post names no conversation.
+// newer one, and a page that names further ones on its side must bring one, or
+// reading on asks the same again. A post names no conversation.
 func CheckConversationPosts(k cache.Key, p api.ConversationPosts) error {
 	if err := api.CheckConversationPosts(p); err != nil {
 		return err
@@ -140,6 +140,8 @@ func CheckConversationPosts(k cache.Key, p api.ConversationPosts) error {
 		return fmt.Errorf("conversation posts: %d answered for after %d", p.Data[0].Position, k.PostsAfter)
 	case p.Meta.Newer && k.PostsBefore == 0 && (n == 0 || k.PostsAfter == 0):
 		return errors.New("conversation posts: newer ones, and none of them answered")
+	case n == 0 && p.Meta.Older != nil && *p.Meta.Older:
+		return errors.New("conversation posts: older ones, and none of them answered")
 	}
 	return nil
 }

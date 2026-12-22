@@ -8,6 +8,8 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/gboyke/lalabase-cli/internal/api"
+	"github.com/gboyke/lalabase-cli/internal/gateway"
+	"github.com/gboyke/lalabase-cli/internal/present"
 	"github.com/gboyke/lalabase-cli/internal/transport"
 	"github.com/gboyke/lalabase-cli/internal/ui/view"
 )
@@ -183,6 +185,9 @@ func TestNotFoundTakesTheOlderPostsToo(t *testing.T) {
 			t.Fatalf("%s: %q", name, h.paneNotice())
 		}
 		a := h.m.app
+		if w := a.conversation.wrap; len(w.lines) != 0 {
+			t.Errorf("%s: %d lines of its text are kept", name, len(w.lines))
+		}
 		for _, before := range []int{0, 71} {
 			k := a.conversationPostsKey(orgA, talkOffer)
 			k.PostsBefore = before
@@ -195,6 +200,33 @@ func TestNotFoundTakesTheOlderPostsToo(t *testing.T) {
 		if got := h.m.objectColumn().Wrapped; len(got) < 3 || got[2] != olderHint {
 			t.Errorf("%s: found again: %q", name, got[:min(3, len(got))])
 		}
+	}
+}
+
+// The head answered as not found while the posts are out: they come back
+// neither to the pane nor to the memory.
+func TestPostsOutWhenTheConversationIsNotFoundDoNotComeBack(t *testing.T) {
+	t.Parallel()
+
+	h := newMessagesHarness(t)
+	h.openTalk(orgA, talkOffer)
+	h.f.setTalk(func(string) transport.Answer { return restNotFound() }, nil)
+	parts, _ := h.press("R")().(tea.BatchMsg)
+	h.drive(parts[0])
+	a := h.m.app
+	for id, w := range a.waiters {
+		if !w.canceled {
+			t.Errorf("read %v of it still out", id)
+		}
+	}
+	h.drive(parts[1])
+	if h.m.shownConversation() != nil || h.paneNotice() != "Not found or no longer accessible." || strings.Contains(h.rendered(), "Hier ist es.") {
+		t.Fatalf("notice %q\n%s", h.paneNotice(), h.meetingText())
+	}
+	k := a.conversationPostsKey(orgA, talkOffer)
+	k.PostsAfter, k.PostsPerPage = 4, gateway.ConversationNewerSize
+	if _, ok := a.store.Get(k); ok || a.scope.Pending() != 0 {
+		t.Errorf("filed %v, %d reads out", ok, a.scope.Pending())
 	}
 }
 
@@ -276,6 +308,12 @@ func TestRReadsWhatIsNew(t *testing.T) {
 	h.drive(h.press("R"))
 	if h.paneNotice() != "Possibly stale" || len(h.shownMessages()) != 265 {
 		t.Fatalf("an outage: %q", h.paneNotice())
+	}
+	h.newReads(&seen)
+	h.f.setTalk(nil, longTalk(276))
+	h.drive(h.press("R"))
+	if got := h.newReads(&seen); !slices.Equal(got, refreshed(talkOffer, 275)) || len(h.shownMessages()) != 266 {
+		t.Fatalf("after the outage read %q, %d messages", got, len(h.shownMessages()))
 	}
 }
 
@@ -403,6 +441,7 @@ func TestTheNewestPageOverPostsHeld(t *testing.T) {
 		"they join, from the first":  {50, 60, talkMessages(1, 60), false},
 		"too much came":              {70, 120, talkMessages(91, 120), true},
 		"right behind them, perhaps": {70, 100, talkMessages(71, 100), true},
+		"from the last one on":       {70, 99, talkMessages(11, 99), true},
 	} {
 		h := newMessagesHarness(t)
 		h.f.setTalk(nil, longTalk(c.then))
@@ -426,8 +465,66 @@ func TestTheNewestPageOverPostsHeld(t *testing.T) {
 		if got := h.shownMessages(); !slices.Equal(got, c.want) || h.paneNotice() == "Cached" {
 			t.Errorf("%s: holds %d messages from %s, notice %q", name, len(got), got[0], h.paneNotice())
 		}
-		if older := h.m.app.conversation.olderPosts(); older != c.older {
+		d := h.m.app.conversation
+		if older := d.olderPosts(); older != c.older {
 			t.Errorf("%s: older posts %v", name, older)
+		}
+		// Joined, the place stays and the new ones are below; with nothing of
+		// the text left the pane opens anew, at its end.
+		joined := c.want[0] != fmt.Sprintf("message %d", c.now-29)
+		if below := h.paneNotice() == "New messages below."; below != joined || d.atEnd == joined {
+			t.Errorf("%s: notice %q, at the end %v", name, h.paneNotice(), d.atEnd)
+		}
+	}
+}
+
+// A newest page without a post takes what is held away, and does no harm.
+func TestAnEmptyNewestPageOverPostsHeld(t *testing.T) {
+	t.Parallel()
+
+	for name, ups := range map[string]int{"at the end": 0, "at the top": 200} {
+		h := newMessagesHarness(t)
+		h.f.setTalk(nil, longTalk(40))
+		h.openTalk(orgA, talkOffer)
+		h.drive(h.press("esc"))
+		h.drive(h.press("down"))
+		h.drive(h.press("up"))
+		h.f.setTalk(nil, func(string) transport.Answer { return objectAnswer(postsOf()) })
+		read := h.press("enter")
+		for range ups {
+			h.press("up")
+		}
+		h.drive(read)
+		if got := h.shownMessages(); len(got) != 0 || h.paneNotice() != "No messages." {
+			t.Fatalf("%s: %d messages, %q", name, len(got), h.paneNotice())
+		}
+	}
+	// A page that does not say whether there are older ones offers none.
+	page := postsOf(api.ConversationPost{Text: strPtr("one")})
+	page.Meta.Older = nil
+	if d := (&conversationDetail{posts: conversationPosts{page: page}}); d.olderPosts() {
+		t.Error("older posts nobody named")
+	}
+}
+
+// The end of the text coming into sight by a larger terminal is the end as
+// well: what is new shows, and nothing is said to be below.
+func TestAResizeThatShowsTheEndFollowsIt(t *testing.T) {
+	t.Parallel()
+
+	for name, c := range map[string]struct{ messages, ups, height int }{"all of it fits": {12, 1, 80}, "its end is in sight": {30, 5, 40}} {
+		h := newMessagesHarness(t)
+		h.f.setTalk(nil, longTalk(c.messages))
+		h.openTalk(orgA, talkOffer)
+		h.feed(tea.WindowSizeMsg{Width: 120, Height: 24})
+		for range c.ups {
+			h.press("up")
+		}
+		h.feed(tea.WindowSizeMsg{Width: 120, Height: c.height})
+		h.f.setTalk(nil, longTalk(c.messages+3))
+		h.drive(h.press("R"))
+		if got := h.sight(); h.paneNotice() != "" || got[len(got)-1] != fmt.Sprintf("message %d", c.messages+3) {
+			t.Errorf("%s: notice %q, last in sight %q", name, h.paneNotice(), got[len(got)-1])
 		}
 	}
 }
@@ -474,7 +571,7 @@ func TestTheLineAboveWhatIsNew(t *testing.T) {
 	lineAt := func(h *harness) string {
 		c := h.m.objectColumn()
 		for i, line := range c.Wrapped {
-			if strings.HasSuffix(line, " new") {
+			if strings.HasSuffix(line, " new") && c.Styles[i].StyleAt(0) == present.Strong {
 				return line + " above " + c.Wrapped[i+2] + ", " + c.Wrapped[i+3]
 			}
 		}

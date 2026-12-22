@@ -143,6 +143,8 @@ func TestThePostsBesideOneHeld(t *testing.T) {
 		"after, from it":              {"ok_after", beside(0, 3), nil, "?after=3&per_page=100", 0, false},
 		"nothing after":               {"ok_after_nothing", beside(0, 4), nil, "?after=4&per_page=100", 0, true},
 		"after, and more behind them": {"ok_after", beside(0, 2), func(b map[string]any) { meta(b)["newer"] = true }, "?after=2&per_page=100", 2, true},
+		"nothing before, and older":   {"ok_after_nothing", beside(3, 0), func(b map[string]any) { meta(b)["older"] = true }, "?before=3&per_page=30", 0, false},
+		"nothing before":              {"ok_after_nothing", beside(3, 0), func(b map[string]any) { meta(b)["older"] = false }, "?before=3&per_page=30", 0, true},
 		"nothing after, and more":     {"ok_after_nothing", beside(0, 4), func(b map[string]any) { meta(b)["newer"] = true }, "?after=4&per_page=100", 0, false},
 	} {
 		srv := serveRecorded(t, postsGroup, c.recorded, c.edit)

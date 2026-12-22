@@ -28,7 +28,11 @@ func TestEnterOpensTheConversation(t *testing.T) {
 		t.Fatalf("the list read %q", h.f.talkReads())
 	}
 	h.narrow()
-	h.drive(h.press("enter"))
+	open := h.press("enter")
+	if d := h.m.app.conversation; !d.head.loading || !d.posts.loading || h.paneNotice() != "Loading…" {
+		t.Fatalf("while it is read: %q, head %v, posts %v", h.paneNotice(), d.head.loading, d.posts.loading)
+	}
+	h.drive(open)
 	if got := h.f.talkReads(); !slices.Equal(got, opened(talkOffer)) {
 		t.Fatalf("read %q", got)
 	}

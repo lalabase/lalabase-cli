@@ -258,7 +258,8 @@ navigation again.
     keeps its conversation wherever a refreshed list moves the row, or without
     one, and reads what is new when the list tells of a newer entry; only a
     list the server answers as not found takes it away. After another row
-    the newest page shows from memory ("Cached") and is read whole once.
+    the newest page as it was last read whole shows from memory ("Cached"),
+    and it is read whole again.
   * A conversation the server answers as not found leaves the pane and the
     memory; what the list says of it stands until `R` reads the list.
 * **Meetings (K7a).** On a server whose `/me` lists `meetings.list` (the

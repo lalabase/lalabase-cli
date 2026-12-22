@@ -331,6 +331,7 @@ func (m Model) receiveConversationPosts(r gateway.ConversationPostsResult) (Mode
 	}
 	s.fresh(a.now())
 	held := d.posts.page
+	d.atEnd = d.atEnd || m.endInSight() // a larger terminal shows it unasked
 	switch r.Key {
 	case d.posts.key:
 		d.show(overHeld(held, r.Posts))
@@ -351,8 +352,15 @@ func (m Model) receiveConversationPosts(r gateway.ConversationPostsResult) (Mode
 	return m, nil
 }
 
+// endInSight: the object pane shows the last line of its text.
+func (m Model) endInSight() bool {
+	c, g := m.objectColumn(), m.geometry()
+	return m.paneTop()+view.Capacity(c, g) >= view.Extent(c, g, view.Object, m.widthMethod)
+}
+
 // show puts the posts into the pane. Who is not at its end is told of posts
-// that came below.
+// that came below; where nothing is left of what was read, the pane opens anew
+// at its end.
 func (d *conversationDetail) show(page api.ConversationPosts) {
 	last := func(posts []api.ConversationPost) int {
 		if len(posts) == 0 {
@@ -360,7 +368,9 @@ func (d *conversationDetail) show(page api.ConversationPosts) {
 		}
 		return posts[len(posts)-1].Position
 	}
-	d.below = !d.atEnd && (d.below || last(page.Data) > last(d.posts.page.Data))
+	held := last(d.posts.page.Data)
+	d.atEnd = d.atEnd || len(page.Data) > 0 && page.Data[0].Position > held
+	d.below = !d.atEnd && (d.below || last(page.Data) > held)
 	d.posts.page = page
 	d.gen++
 }
@@ -397,6 +407,7 @@ func (a *app) conversationGone() {
 	d.head.removed()
 	d.posts.removed()
 	d.head.loading, d.posts.loading, d.older = false, false, status{}
+	d.wrap = conversationWrap{}
 	d.gen++
 }
 
