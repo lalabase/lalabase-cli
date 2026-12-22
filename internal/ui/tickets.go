@@ -306,6 +306,7 @@ func (m Model) openProjects(org string, s section) (Model, tea.Cmd) {
 func (a *app) enterProjects(org string, s section) tea.Cmd {
 	a.leaveInbox()
 	a.leaveMessages()
+	a.leavePeople()
 	a.leaveTickets()
 	name := ""
 	if o := a.organisation(org); o != nil {
@@ -508,6 +509,9 @@ func (m Model) selectionChanged() tea.Cmd {
 	}
 	if a.messages != nil {
 		return m.conversationSelectionChanged()
+	}
+	if a.people != nil {
+		return nil
 	}
 	v := a.tickets
 	if v == nil || v.opened != "" {

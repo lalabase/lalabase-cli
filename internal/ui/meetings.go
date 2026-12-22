@@ -26,8 +26,9 @@ import (
 // abstraction with it: the ticket's state is too specific to generalise
 // from one second user (the plan's decision 6).
 
-// meetingPosition is where the person was in a project's meetings.
-type meetingPosition struct {
+// listPosition is where the person was in a list with a search: a project's
+// meetings, the people.
+type listPosition struct {
 	page            int
 	selected, query string
 }
@@ -105,7 +106,7 @@ func (a *app) leaveMeetings() {
 
 func (a *app) rememberMeetings() {
 	if v := a.meetings; v != nil {
-		a.rememberedMeetings[v.project] = meetingPosition{page: v.page, selected: v.selected, query: v.query}
+		a.rememberedMeetings[v.project] = listPosition{page: v.page, selected: v.selected, query: v.query}
 	}
 }
 

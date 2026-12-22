@@ -48,6 +48,8 @@ const (
 	// Conversation is the conversation in the object pane (N2): what it is
 	// and its posts, two reads that come and go together.
 	Conversation
+	// People are the people of all organisations (P1): one page, one search.
+	People
 	areas
 )
 

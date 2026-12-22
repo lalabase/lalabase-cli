@@ -392,6 +392,23 @@ func CheckTicketPage(p TicketPage) error {
 	})
 }
 
+// checkCounts: a page's counts are counts, and hold its rows.
+func checkCounts(what string, page, perPage, total, rows int) error {
+	switch {
+	case page <= 0:
+		return errors.New(what + ": meta.page is not above zero")
+	case perPage <= 0:
+		return errors.New(what + ": meta.per_page is not above zero")
+	case total < 0:
+		return errors.New(what + ": meta.total is negative")
+	case rows > perPage:
+		return errors.New(what + ": more rows than meta.per_page")
+	case rows > total:
+		return errors.New(what + ": more rows than meta.total")
+	}
+	return nil
+}
+
 // uniqueIDs says whether every id of a list is present and comes once.
 func uniqueIDs(what string, ids func(yield func(string) bool)) error {
 	seen := map[string]bool{}

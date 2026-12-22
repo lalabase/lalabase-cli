@@ -142,17 +142,8 @@ func DecodeOrganisationMeetingsREST(ans transport.Answer) (MeetingPage, transpor
 // below zero.
 func CheckMeetingPage(p MeetingPage) error {
 	m := p.Meta
-	switch {
-	case m.Page <= 0:
-		return errors.New("meetings: meta.page is not above zero")
-	case m.PerPage <= 0:
-		return errors.New("meetings: meta.per_page is not above zero")
-	case m.Total < 0:
-		return errors.New("meetings: meta.total is negative")
-	case len(p.Data) > m.PerPage:
-		return errors.New("meetings: more rows than meta.per_page")
-	case len(p.Data) > m.Total:
-		return errors.New("meetings: more rows than meta.total")
+	if err := checkCounts("meetings", m.Page, m.PerPage, m.Total, len(p.Data)); err != nil {
+		return err
 	}
 	for i, row := range p.Data {
 		if row.DurationMinutes != nil && *row.DurationMinutes < 0 {

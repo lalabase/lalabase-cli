@@ -109,6 +109,7 @@ func (m Model) openMessages(org string) (Model, tea.Cmd) {
 	a.leaveInbox()
 	a.leaveTickets()
 	a.leaveMessages()
+	a.leavePeople()
 	pos := a.rememberedMessages[org]
 	v := &messagesView{org: org, page: max(1, pos.page), selected: pos.selected}
 	if o := a.organisation(org); o != nil {

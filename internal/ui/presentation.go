@@ -51,8 +51,8 @@ type entry struct {
 	name    string // the organisation's name, for its heading row
 }
 
-// entries are the chooser's selectable rows: the inbox and the messages of
-// all organisations first, then per organisation, as the server listed them,
+// entries are the chooser's selectable rows: the inbox, the messages and the
+// people of all organisations first, then per organisation, as the server listed them,
 // the inbox and what else the server offers: the messages, the tickets, the
 // meetings.
 func (a *app) entries() []entry {
@@ -60,6 +60,9 @@ func (a *app) entries() []entry {
 	out := []entry{{org: "", section: sectionInbox, name: all}}
 	if a.messagesOn() {
 		out = append(out, entry{org: "", section: sectionMessages, name: all})
+	}
+	if a.peopleOn() {
+		out = append(out, entry{org: "", section: sectionPeople, name: all})
 	}
 	for _, o := range a.directory {
 		name := textOr(o.Name, uitext.UnnamedOrganisation)
@@ -85,6 +88,8 @@ func sectionName(s section) uitext.ID {
 		return uitext.Meetings
 	case sectionMessages:
 		return uitext.Messages
+	case sectionPeople:
+		return uitext.People
 	}
 	return uitext.Inbox
 }
@@ -177,6 +182,9 @@ func (m Model) crumbs() [3]present.Inline {
 	if a.messages != nil && !a.expired {
 		return [3]present.Inline{uitext.Inline(uitext.Organisations), uitext.Inline(uitext.Messages), uitext.Inline(uitext.Conversation)}
 	}
+	if a.people != nil && !a.expired {
+		return [3]present.Inline{uitext.Inline(uitext.Organisations), uitext.Inline(uitext.People), uitext.Inline(uitext.Person)}
+	}
 	if a.projects != nil && !a.expired {
 		return [3]present.Inline{uitext.Inline(uitext.Organisations), uitext.Inline(uitext.Tickets), uitext.Inline(uitext.Ticket)}
 	}
@@ -218,6 +226,16 @@ func (m Model) context() present.Inline {
 	}
 	if v := a.messages; v != nil {
 		text := a.orgName(v.org, v.name) + step + uitext.Inline(uitext.Messages).String()
+		if v.known {
+			text += detail + uitext.Fill(uitext.PageOf, v.page, lastPage(v.total, v.perPage)).String()
+		}
+		return present.NewInline(text)
+	}
+	if v := a.people; v != nil {
+		text := a.orgName("", "") + step + uitext.Inline(uitext.People).String()
+		if v.query != "" {
+			text += detail + uitext.Fill(uitext.SearchFor, v.query).String()
+		}
 		if v.known {
 			text += detail + uitext.Fill(uitext.PageOf, v.page, lastPage(v.total, v.perPage)).String()
 		}
@@ -304,6 +322,8 @@ func (m Model) chooserColumn() present.Column {
 				row.Quiet = true
 			}
 			row.Active = a.messages != nil && a.messages.org == e.org
+		case sectionPeople:
+			row.Active = a.people != nil
 		default:
 			if e.section == sectionMeetings && a.withoutMeetings(e.org) {
 				countRow(&row, count{known: true})
@@ -361,7 +381,7 @@ func (m Model) chooserNotice() present.Inline {
 	return present.Inline{}
 }
 
-// listColumn is the list pane: the inbox page, the messages, the projects or
+// listColumn is the list pane: the inbox page, the messages, the people, the projects or
 // the ticket page, whichever is open; the notice says what the data is (loading,
 // cached, stale, empty) or what went wrong.
 func (m Model) listColumn() present.Column {
@@ -374,6 +394,8 @@ func (m Model) listColumn() present.Column {
 		return m.inboxColumn()
 	case a.messages != nil:
 		return m.messagesColumn()
+	case a.people != nil:
+		return m.peopleColumn()
 	case a.tickets != nil:
 		return m.ticketsColumn()
 	case a.meetings != nil:
@@ -481,6 +503,9 @@ func (m Model) objectColumn() present.Column {
 	}
 	if a.messages != nil && !a.expired {
 		return m.conversationColumn()
+	}
+	if a.people != nil && !a.expired {
+		return m.personColumn()
 	}
 	if (a.projects != nil || a.origin != nil) && !a.expired {
 		return m.detailColumn()

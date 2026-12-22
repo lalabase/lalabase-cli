@@ -138,7 +138,7 @@ type Request struct {
 	// Route is the capability of a REST read of the ticket view (K1):
 	// tickets.list, tickets.show, tickets.by_number, posts.show; of the
 	// meetings, meetings.list, meetings.show and organisation_meetings.list; of
-	// the conversations,
+	// the people, all_people.list; of the conversations,
 	// conversations.list, conversations.show and conversations.posts; or of a
 	// booking (K6), time_sessions.book.
 	Route string
@@ -565,7 +565,7 @@ func (f *Fixture) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write(out)
 	case r.Method == http.MethodGet && r.URL.Path == "/api/v1/projects":
 		f.projects(w, r, req)
-	case r.Method == http.MethodGet && (strings.HasPrefix(r.URL.Path, "/api/v1/organisations/") || strings.HasPrefix(r.URL.Path, "/api/v1/projects/") || strings.HasPrefix(r.URL.Path, "/api/v1/tickets/") || strings.HasPrefix(r.URL.Path, "/api/v1/meetings/") || strings.HasPrefix(r.URL.Path+"/", "/api/v1/conversations/")):
+	case r.Method == http.MethodGet && (strings.HasPrefix(r.URL.Path, "/api/v1/organisations/") || strings.HasPrefix(r.URL.Path, "/api/v1/projects/") || strings.HasPrefix(r.URL.Path, "/api/v1/tickets/") || strings.HasPrefix(r.URL.Path, "/api/v1/meetings/") || strings.HasPrefix(r.URL.Path+"/", "/api/v1/conversations/") || strings.HasPrefix(r.URL.Path+"/", "/api/v1/people/")):
 		f.rest(w, r, req)
 	case r.Method == http.MethodPost && r.URL.Path == "/api/mcp":
 		f.rpc(w, r, req)

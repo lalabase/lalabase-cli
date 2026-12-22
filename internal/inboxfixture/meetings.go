@@ -64,7 +64,7 @@ func meetingRow(project string, n int) map[string]any {
 // checked before the project is looked up, as the core does; the search
 // on the titles.
 func (f *Fixture) restMeetings(w http.ResponseWriter, r *http.Request, req Request, project string) {
-	page, perPage, ok := f.meetingPaging(w, r, req)
+	page, perPage, ok := f.restPaging(w, r, req)
 	if !ok {
 		return
 	}
@@ -80,7 +80,7 @@ func (f *Fixture) restMeetings(w http.ResponseWriter, r *http.Request, req Reque
 // (K7e, the core's API 1.28.0): those of A's projects together, each with its
 // project and whether it is the reader's own; B has none.
 func (f *Fixture) restOrganisationMeetings(w http.ResponseWriter, r *http.Request, req Request, org string) {
-	page, perPage, ok := f.meetingPaging(w, r, req)
+	page, perPage, ok := f.restPaging(w, r, req)
 	if !ok {
 		return
 	}
@@ -101,8 +101,8 @@ func (f *Fixture) restOrganisationMeetings(w http.ResponseWriter, r *http.Reques
 	f.meetingPage(w, req, rows, page, perPage)
 }
 
-// meetingPaging reads the page asked for, or answers what is wrong with it.
-func (f *Fixture) meetingPaging(w http.ResponseWriter, r *http.Request, req Request) (page, perPage int, ok bool) {
+// restPaging reads the page asked for, or answers what is wrong with it.
+func (f *Fixture) restPaging(w http.ResponseWriter, r *http.Request, req Request) (page, perPage int, ok bool) {
 	q := r.URL.Query()
 	page, perPage = 1, 10
 	for name, v := range map[string]*int{"page": &page, "per_page": &perPage} {

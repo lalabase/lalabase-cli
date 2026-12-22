@@ -68,7 +68,7 @@ func TestPTYAgentsOverview(t *testing.T) {
 				t.Fatalf("%v\n%s", err, c.bytes())
 			}
 			c.expect(t, "the summary and the area", width, summary, "╭─ Agents", "A #6 Ticket 6", "✓ #7 Ticket 7", "Nordlicht GmbH")
-			c.moveTo(t, keyDown, width, "Südwind AG", "Notifications", 6)
+			c.moveTo(t, keyDown, width, "Südwind AG", "Notifications", 7)
 			c.act(t, keyEnter, width, "Südwind AG › Notifications")
 			c.act(t, "A", width, "> A #6 Ticket 6", "enter open", "esc back")
 			if width < 120 && !c.screenShows(width, "╭─ Organisations") {

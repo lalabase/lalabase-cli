@@ -321,7 +321,7 @@ func (m Model) bindings(small bool) []binding {
 			return out
 		}
 		out = append([]binding{{Submit, uitext.EnterKey, uitext.SearchHelp}}, out...)
-		if a := m.app; a != nil && ((a.tickets != nil && a.tickets.entry != "") || (a.meetings != nil && a.meetings.entry != "")) {
+		if a := m.app; a != nil && ((a.tickets != nil && a.tickets.entry != "") || (a.meetings != nil && a.meetings.entry != "") || (a.people != nil && a.people.entry != "")) {
 			out = append(out[:2:2], binding{DeleteBack, uitext.BackspaceKey, uitext.DeleteHelp}, out[2])
 		}
 		return out
@@ -399,9 +399,11 @@ func (m Model) refreshBinding() []binding {
 	return []binding{{Refresh, uitext.RefreshKey, help}}
 }
 
-// shown: something is open in the list pane (an inbox, the messages or the
-// tickets section), so Esc from the chooser has somewhere to go.
-func (a *app) shown() bool { return a.active != nil || a.messages != nil || a.projects != nil }
+// shown: something is open in the list pane (an inbox, the messages, the people
+// or the tickets section), so Esc from the chooser has somewhere to go.
+func (a *app) shown() bool {
+	return a.active != nil || a.messages != nil || a.people != nil || a.projects != nil
+}
 
 func (m Model) chooserBindings() []binding {
 	a := m.app
@@ -418,6 +420,8 @@ func (m Model) chooserBindings() []binding {
 			help = uitext.OpenMeetingsHelp
 		case sectionMessages:
 			help = uitext.OpenMessagesHelp
+		case sectionPeople:
+			help = uitext.OpenPeopleHelp
 		}
 		out = append(out, binding{OpenList, uitext.EnterKey, help})
 	}
@@ -426,6 +430,8 @@ func (m Model) chooserBindings() []binding {
 		switch {
 		case a.messages != nil:
 			help = uitext.MessagesHelp
+		case a.people != nil:
+			help = uitext.PeopleHelp
 		case a.meetingsSection():
 			help = uitext.MeetingsHelp
 		case a.projects != nil:
@@ -488,6 +494,21 @@ func (m Model) listBindings() []binding {
 			}
 		}
 		out = append(out, binding{Back, uitext.EscapeKey, uitext.OrganisationsHelp})
+	case a.people != nil:
+		// P1: the rows, the pages and the search; the pane follows the row.
+		v := a.people
+		if len(v.rows) > 1 {
+			out = append(out, binding{Up, uitext.UpDownKey, uitext.SelectHelp}, binding{PageUp, uitext.PageUpDownKey, uitext.MoveHelp})
+		}
+		if !v.loading {
+			if v.page > 1 {
+				out = append(out, binding{PrevPage, uitext.PrevPageKey, uitext.PrevPageHelp})
+			}
+			if v.known && v.page < lastPage(v.total, v.perPage) {
+				out = append(out, binding{NextPage, uitext.NextPageKey, uitext.NextPageHelp})
+			}
+		}
+		out = append(out, binding{Search, uitext.SearchKey, uitext.SearchHelp}, binding{Back, uitext.EscapeKey, uitext.OrganisationsHelp})
 	case a.tickets != nil:
 		v := a.tickets
 		if v.isGrouped() {
@@ -594,6 +615,11 @@ func (m Model) objectBindings() []binding {
 			help = uitext.InboxHelp
 		}
 		out = append(out, binding{Back, uitext.EscapeKey, help})
+	case a.people != nil:
+		if a.people.index(a.people.selected) >= 0 {
+			out = append(out, binding{Up, uitext.UpDownKey, uitext.ScrollHelp}, binding{PageUp, uitext.PageUpDownKey, uitext.PageScrollHelp})
+		}
+		out = append(out, binding{Back, uitext.EscapeKey, uitext.ListHelp})
 	case a.tickets != nil:
 		out = append(out, m.ticketBindings()...)
 		help := uitext.ListHelp

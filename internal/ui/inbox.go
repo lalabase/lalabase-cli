@@ -147,6 +147,9 @@ func (a *app) settleLoading() {
 	if v := a.messages; v != nil {
 		v.loading = a.pending(v.key)
 	}
+	if v := a.people; v != nil {
+		v.loading = a.pending(v.key)
+	}
 	if d := a.conversation; d != nil {
 		a.settleConversation(d)
 	}
@@ -280,6 +283,7 @@ func (m Model) activate(org string) (Model, tea.Cmd) {
 	}
 	a.leaveTickets()
 	a.leaveMessages()
+	a.leavePeople()
 	a.leaveLinkedTicket()
 	a.forgetSettledMarks()
 	a.remember()
@@ -438,6 +442,8 @@ func (m Model) refreshPlan() []refreshRead {
 		shown = []refreshRead{{a.canRefreshConversation(), a.refreshConversation}}
 	case m.focus != view.Navigation && a.messages != nil:
 		shown = []refreshRead{{!a.pending(a.messages.key), a.retryMessages}}
+	case m.focus != view.Navigation && a.people != nil:
+		shown = []refreshRead{{!a.pending(a.people.key), a.refreshPeople}}
 	}
 	switch {
 	case m.focus != view.Navigation && a.meetingsSection():
