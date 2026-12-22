@@ -117,6 +117,19 @@ func (t WriteTicket) Target() string {
 	return t.Ticket
 }
 
+// SetTarget puts id where Target reads it for t's kind, a ticket with its
+// project.
+func (t *WriteTicket) SetTarget(project, id string) {
+	switch t.Kind {
+	case MarkRead:
+		t.Notification = id
+	case MarkConversation, Reply:
+		t.Conversation = id
+	default:
+		t.Project, t.Ticket = project, id
+	}
+}
+
 // WriteResult is the outcome of one write. The value of its kind is filled
 // only when Answer is an object that confirms the write.
 type WriteResult struct {

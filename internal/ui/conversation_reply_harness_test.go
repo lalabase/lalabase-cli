@@ -2,6 +2,7 @@ package ui
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"strings"
 	"sync"
@@ -9,7 +10,6 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/gboyke/lalabase-cli/internal/api"
-	"github.com/gboyke/lalabase-cli/internal/contract"
 	"github.com/gboyke/lalabase-cli/internal/transport"
 )
 
@@ -42,17 +42,8 @@ func (f *fakes) PostToConversation(_ context.Context, id, body, seen, key string
 	if answer != nil && !carried {
 		return api.ConversationPost{}, answer()
 	}
-	if seen != "" {
-		f.mu.Lock()
-		page, _ := api.DecodeConversationPostsREST(f.posts(id))
-		f.mu.Unlock()
-		i := slices.IndexFunc(page.Data, func(p api.ConversationPost) bool { return p.ID == seen })
-		if i < 0 {
-			return api.ConversationPost{}, transport.Answer{Class: transport.Refused, Reason: "invalid_post", Status: 422, Sent: true}
-		}
-		f.reading.mu.Lock()
-		f.reading.positions[id] = max(f.reading.positions[id], page.Data[i].Position)
-		f.reading.mu.Unlock()
+	if seen != "" && !f.readUpTo(id, seen) {
+		return api.ConversationPost{}, invalidPost
 	}
 	post := f.addPost(id, body, &api.Ref{ID: idOf(11), Name: "Anna Albers"})
 	if answer != nil {
@@ -72,7 +63,7 @@ func (f *fakes) addPost(id, text string, author *api.Ref) api.ConversationPost {
 	f.added++
 	post := api.ConversationPost{
 		ID: idOf(880000 + f.added), Position: last.Position + 1, Kind: api.PostMessage, Author: author, Text: &text,
-		CreatedAt: "2026-02-01T09:" + twoDigits(f.added) + ":00Z", Files: []api.Attachment{},
+		CreatedAt: fmt.Sprintf("2026-02-01T09:%02d:00Z", f.added), Files: []api.Attachment{},
 	}
 	f.posts = func(of string) transport.Answer {
 		page, ans := api.DecodeConversationPostsREST(posts(of))
@@ -106,8 +97,6 @@ func (f *fakes) addPost(id, text string, author *api.Ref) api.ConversationPost {
 	return post
 }
 
-func twoDigits(n int) string { return string([]byte{byte('0' + n/10%10), byte('0' + n%10)}) }
-
 // say is Ben writing in a conversation.
 func (f *fakes) say(id, text string) api.ConversationPost {
 	return f.addPost(id, text, &api.Ref{ID: idOf(12), Name: "Ben Berger"})
@@ -133,34 +122,22 @@ func (f *fakes) beforeReply(fn func()) {
 	f.replying.before = fn
 }
 
-// recordedReply is a recorded refusal of a reply, as the transport hands it on.
+// recordedReply is a recorded refusal of a reply as an answer.
 func recordedReply(t *testing.T, name string) transport.Answer {
 	t.Helper()
-	file, err := contract.Load()
-	if err != nil {
-		t.Fatal(err)
-	}
-	ex, ok := file.Contract.REST["POST /api/v1/conversations/:conversation_id/posts"][name]
-	if !ok {
-		t.Fatalf("no recorded case %q", name)
-	}
-	return transport.Answer{Class: transport.Refused, Message: string(ex.Response.Body), Status: ex.Response.Status, Sent: true}
+	return recordedWrite(t, "POST /api/v1/conversations/:conversation_id/posts", name, transport.Refused)
 }
 
-// writeReply opens the box and pastes text into it.
+// writeReply opens the box and pastes text into it, as for a comment.
 func (h *harness) writeReply(text string) {
 	h.t.Helper()
-	if h.press("k"); h.m.dialog == nil {
-		h.t.Fatalf("k opened no dialog: %s", h.helpText())
-	}
-	h.feed(tea.PasteMsg{Content: text})
+	h.fillComment(text)
 }
 
 // reply writes text and sends it: the write waits in the command.
 func (h *harness) reply(text string) tea.Cmd {
 	h.t.Helper()
-	h.writeReply(text)
-	return h.press("ctrl+s")
+	return h.sendComment(text)
 }
 
 // endsWith: the pane's text ends with these lines, each a part of one.

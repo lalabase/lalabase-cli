@@ -268,7 +268,7 @@ func (f *Fixture) markConversation(w http.ResponseWriter, r *http.Request, req R
 	i := slices.IndexFunc(t.posts, func(p map[string]any) bool { return p["id"] == body.UpTo })
 	if i < 0 {
 		f.mu.Unlock()
-		f.restUnprocessable(w, req, map[string]any{"error": "invalid_post", "code": "refused", "reason": "invalid_post", "errors": []string{textInvalidPost}})
+		f.restRefused(w, req, "invalid_post", textInvalidPost)
 		return
 	}
 	mark := f.readTo(id, intOf(t.posts[i]["position"]))
@@ -361,7 +361,7 @@ func (f *Fixture) replyInConversation(w http.ResponseWriter, r *http.Request, re
 	}
 	if reason != "" {
 		f.mu.Unlock()
-		f.restUnprocessable(w, req, map[string]any{"error": reason, "code": "refused", "reason": reason, "errors": []string{sentence}})
+		f.restRefused(w, req, reason, sentence)
 		return
 	}
 	post := f.write(id, plainText(body.Body), true)

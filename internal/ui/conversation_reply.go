@@ -106,11 +106,13 @@ func (a *app) afterReply(op *ticketOp, r *gateway.WriteResult) tea.Cmd {
 	if d != nil && d.id != op.ticket {
 		d = nil
 	}
-	head, newer, older, inbox := r == nil, r == nil, false, r == nil
+	// What is out is asked before the reads go, which cancels them.
+	unclear, over := r == nil, a.pending(key)
+	inbox := unclear
+	var newer, older bool
 	if d != nil {
-		head, newer, older = head || a.pending(key), newer || a.postsOut(d), a.pending(d.olderKey())
+		newer, older = unclear || a.postsOut(d), a.pending(d.olderKey())
 	}
-	over := a.pending(key)
 	a.dropResources(key.Resource(), a.conversationPostsKey(op.org, op.ticket).Resource(), a.messagesKey(op.org, 1).Resource(), a.messagesKey("", 1).Resource())
 	if d != nil && r != nil {
 		newer = !d.join(r.Post) || newer
@@ -124,7 +126,7 @@ func (a *app) afterReply(op *ticketOp, r *gateway.WriteResult) tea.Cmd {
 			if newer {
 				reads = append(reads, a.readPosts(d))
 			}
-			if head {
+			if unclear || over {
 				reads = append(reads, a.readHeadAgain(op.ticket, over))
 			}
 			return tea.Batch(reads...)

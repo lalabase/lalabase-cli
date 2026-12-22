@@ -177,11 +177,7 @@ func (a *app) sendOnTicket(w ticketWrites, s Submission, t gateway.WriteTicket) 
 	op := &ticketOp{id: a.nextOp, project: target.Project, ticket: target.Ticket, org: target.Organisation, title: target.Title, number: target.Number, dialog: s.Dialog, cancel: cancel}
 	w.ops[target.Ticket] = op
 	t.Session, t.Op, t.Kind, t.Key = a.session, op.id, w.kind, a.idempotencyKey(w.name, op.id)
-	if w.kind == gateway.Reply {
-		t.Conversation = op.ticket
-	} else {
-		t.Project, t.Ticket = op.project, op.ticket
-	}
+	t.SetTarget(op.project, op.ticket)
 	return a.deps.Gateway.Write(ctx, t)
 }
 

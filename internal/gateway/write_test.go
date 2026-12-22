@@ -313,6 +313,18 @@ func TestAReplyIsConfirmedByAMessageAlone(t *testing.T) {
 			t.Errorf("%s: %v %q sent %v, %+v", name, r.Answer.Class, r.Answer.Message, r.Answer.Sent, r.Post)
 		}
 	}
+	// Every kind finds its target where it was put, and nowhere else.
+	for k := MarkRead; k <= Reply; k++ {
+		w := WriteTicket{Kind: k}
+		w.SetTarget("project", "id")
+		project := ""
+		if k != MarkRead && k != MarkConversation && k != Reply {
+			project = "id"
+		}
+		if w.Target() != "id" || w.Ticket != project || (w.Project != "") != (project != "") {
+			t.Errorf("%s: %+v", k, w)
+		}
+	}
 	whole := WriteTicket{Op: 1, Kind: Reply, Conversation: talk, Value: "text", Seen: "post-1", Position: 1}
 	if err := CheckWriteTicket(whole); err != nil || whole.Target() != talk {
 		t.Fatal(err, whole.Target())

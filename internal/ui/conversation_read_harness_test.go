@@ -53,13 +53,10 @@ func (f *fakes) MarkConversationRead(ctx context.Context, id, upTo, key string) 
 	if answer != nil && !carried {
 		return api.ConversationMark{}, answer()
 	}
-	page, _ := api.DecodeConversationPostsREST(f.posts(id))
-	i := slices.IndexFunc(page.Data, func(p api.ConversationPost) bool { return p.ID == upTo })
-	if i < 0 {
-		return api.ConversationMark{}, transport.Answer{Class: transport.Refused, Reason: "invalid_post", Status: 422, Sent: true}
+	if !f.readUpTo(id, upTo) {
+		return api.ConversationMark{}, invalidPost
 	}
 	r.mu.Lock()
-	r.positions[id] = max(r.positions[id], page.Data[i].Position)
 	after, edit := r.after, r.edit
 	r.mu.Unlock()
 	head, _ := api.DecodeConversationREST(f.conversation(id))
@@ -75,6 +72,25 @@ func (f *fakes) MarkConversationRead(ctx context.Context, id, upTo, key string) 
 		mark = edit(mark)
 	}
 	return mark, transport.Answer{Class: transport.Object, Status: 200, Sent: true}
+}
+
+// invalidPost is the core's answer to a post the conversation does not have.
+var invalidPost = transport.Answer{Class: transport.Refused, Reason: "invalid_post", Status: 422, Sent: true}
+
+// readUpTo moves the read position of conversation id forward to the post
+// named, as the core does, and says whether the conversation has that post.
+func (f *fakes) readUpTo(id, post string) bool {
+	f.mu.Lock()
+	page, _ := api.DecodeConversationPostsREST(f.posts(id))
+	f.mu.Unlock()
+	i := slices.IndexFunc(page.Data, func(p api.ConversationPost) bool { return p.ID == post })
+	if i < 0 {
+		return false
+	}
+	f.reading.mu.Lock()
+	defer f.reading.mu.Unlock()
+	f.reading.positions[id] = max(f.reading.positions[id], page.Data[i].Position)
+	return true
 }
 
 // marks are the attempts so far.
