@@ -65,9 +65,9 @@ func (f *Fixture) restPeople(w http.ResponseWriter, r *http.Request, req Request
 	if !ok {
 		return
 	}
-	rows := []map[string]any{}
+	q, rows := strings.ToLower(r.URL.Query().Get("q")), []map[string]any{}
 	for n := 1; n <= PeopleCount; n++ {
-		if row := personRow(n); strings.Contains(strings.ToLower(row["name"].(string)), strings.ToLower(r.URL.Query().Get("q"))) {
+		if row := personRow(n); strings.Contains(strings.ToLower(row["name"].(string)), q) {
 			rows = append(rows, row)
 		}
 	}

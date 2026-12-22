@@ -99,9 +99,7 @@ func (m Model) openPeople() (Model, tea.Cmd) {
 	if a.people != nil {
 		return m, nil
 	}
-	a.leaveInbox()
-	a.leaveTickets()
-	a.leaveMessages()
+	a.leaveListPlace()
 	pos := a.rememberedPeople
 	a.people = &peopleView{query: pos.query, page: max(1, pos.page), selected: pos.selected}
 	a.people.key = a.peopleKey(pos.query, a.people.page)
@@ -368,10 +366,13 @@ func (m Model) personColumn() present.Column {
 	return c
 }
 
-// personFacts are the lines of a row: the name, what the person is and where,
-// and each fact the row holds.
+// personFacts are the lines of a row: the name, what the person is and the
+// organisations that know them, and each fact the row holds.
 func (a *app) personFacts(r api.PersonRow) ticketLines {
-	t := a.personHead(r.Name, r.Kind, organisationsOf(r))
+	t := ticketLines{file: -1}
+	t.addLead(textOr(r.Name, uitext.UnnamedPerson), present.Strong, "", present.Strong)
+	t.add(present.LineStyle{RestStyle: present.Faint}, kindOf(r.Kind)+" · "+strings.Join(organisationsOf(r), ", "))
+	t.add(plainLine, "")
 	for _, f := range []struct {
 		label uitext.ID
 		value *string
@@ -383,16 +384,6 @@ func (a *app) personFacts(r api.PersonRow) ticketLines {
 	if r.LastContact != nil {
 		t.add(plainLine, labelLine(uitext.LabelLastContact, a.lastContact(*r.LastContact)))
 	}
-	return t
-}
-
-// personHead names the person, what they are and the organisations that know
-// them.
-func (a *app) personHead(name, kind string, organisations []string) ticketLines {
-	t := ticketLines{file: -1}
-	t.addLead(textOr(name, uitext.UnnamedPerson), present.Strong, "", present.Strong)
-	t.add(present.LineStyle{RestStyle: present.Faint}, kindOf(kind)+" · "+strings.Join(organisations, ", "))
-	t.add(plainLine, "")
 	return t
 }
 
