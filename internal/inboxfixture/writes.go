@@ -101,8 +101,6 @@ var subdivisionFlag = regexp.MustCompile(`\x{1F3F4}\x{E0067}\x{E0062}(?:\x{E0065
 type storedResult struct {
 	fingerprint string
 	result      map[string]any
-	// status is that of a REST answer other than 201.
-	status int
 }
 
 // fingerprint is the server's (Mcp::IdempotencyStore): the arguments

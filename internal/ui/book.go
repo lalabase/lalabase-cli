@@ -57,7 +57,7 @@ func (a *app) bookingWrites() ticketWrites {
 		unclear: a.afterBooking,
 		held:    a.unclearLine,
 		why: func(end writeEnd, r gateway.WriteResult) present.Inline {
-			return notDone(notDoneWords{uitext.BookNotSent, uitext.BookRateLimited, uitext.BookForbidden}, end, r.Answer)
+			return notDone(notDoneWords{uitext.BookNotSent, uitext.BookRateLimited, uitext.BookForbidden, uitext.BookGone}, end, r.Answer)
 		},
 		notDone: uitext.BookNotBooked, unclearNotice: uitext.BookUnclearNotice,
 	}

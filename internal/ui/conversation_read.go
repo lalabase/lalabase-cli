@@ -137,13 +137,12 @@ func (m Model) receiveConversationMark(r gateway.WriteResult) (Model, tea.Cmd) {
 	case writeRateLimited:
 		c.err = uitext.Inline(uitext.ReadRateLimited)
 	default:
+		c.err = uitext.Fill(uitext.ReadRefused, notDone(notDoneWords{forbidden: uitext.ReadForbidden, gone: uitext.NotFoundRemoved}, end, r.Answer).String())
 		if r.Answer.Class == transport.NotFound {
 			// A refused write takes nothing away; the head says whether the
 			// conversation is gone.
-			c.err = uitext.Fill(uitext.ReadRefused, uitext.Inline(uitext.NotFoundRemoved).String())
 			return m, a.readHeadAgain(c)
 		}
-		c.err = uitext.Fill(uitext.ReadRefused, notDone(notDoneWords{forbidden: uitext.ReadForbidden}, end, r.Answer).String())
 	}
 	return m, nil
 }
@@ -156,20 +155,24 @@ func (m Model) receiveConversationMark(r gateway.WriteResult) (Model, tea.Cmd) {
 // conversation counted as unread. The inbox counts are read again after every
 // mark, since the server reads the conversation's inbox row with it.
 func (a *app) afterConversationMark(c *conversationMark, mark *api.ConversationMark) tea.Cmd {
-	org, all := a.messagesKey(c.org, 1), a.messagesKey("", 1)
+	key, org, all := a.conversationKey(c.org, c.conversation), a.messagesKey(c.org, 1), a.messagesKey("", 1)
 	v := a.messages
-	head := mark == nil || a.pending(a.conversationKey(c.org, c.conversation))
+	head := mark == nil || a.pending(key)
 	list := v != nil && (v.org == "" || v.org == c.org) && (mark == nil || a.pending(v.key))
 	counts := mark == nil || c.unread || a.pending(all)
-	a.dropResources(a.conversationKey(c.org, c.conversation).Resource(), org.Resource(), all.Resource())
+	a.dropResources(key.Resource(), org.Resource(), all.Resource())
 	cmds := a.rereadInbox(c.org)
 	if counts {
 		a.messageCounts[c.org] = count{seq: a.messageCounts[c.org].seq}
-		a.messageCounts[""] = count{seq: a.messageCounts[""].seq}
 		cmds = append(cmds, a.issueMessageCounts())
 	}
+	// The count of all organisations is the answer's, unknown without one.
+	whole := count{seq: a.messageCounts[""].seq}
 	if mark != nil {
-		a.messageCounts[""] = count{known: true, value: mark.UnreadConversations, seq: a.messageCounts[""].seq}
+		whole.known, whole.value = true, mark.UnreadConversations
+	}
+	a.messageCounts[""] = whole
+	if mark != nil {
 		if d := a.conversation; d != nil && d.id == c.conversation {
 			d.head.record.ReadPosition, d.head.record.Unread = mark.ReadPosition, mark.Unread
 		}
