@@ -82,6 +82,9 @@ func (c *terminalProcess) act(t *testing.T, input string, width uint16, markers 
 	c.expect(t, fmt.Sprintf("after %q", input), width, markers...)
 }
 
+// resize gives the terminal another width and waits for a frame of it. The
+// markers a test waits for next stand in the old frame too, and a key sent on
+// them could reach the client before the new width did (the CI of #23).
 func (c *terminalProcess) resize(t *testing.T, width uint16) {
 	t.Helper()
 	if err := pty.Setsize(c.master, &pty.Winsize{Rows: 24, Cols: width}); err != nil {
@@ -89,6 +92,11 @@ func (c *terminalProcess) resize(t *testing.T, width uint16) {
 	}
 	if err := c.cmd.Process.Signal(syscall.SIGWINCH); err != nil {
 		t.Fatal(err)
+	}
+	if err := c.until("a frame of the new width", readyLimit, func() bool {
+		return screenFits(c.screen(24, int(width)), int(width))
+	}); err != nil {
+		t.Fatalf("%v\n%s", err, strings.Join(c.screen(24, int(width)), "\n"))
 	}
 }
 
