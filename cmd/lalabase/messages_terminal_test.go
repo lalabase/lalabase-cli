@@ -91,6 +91,14 @@ func TestPTYConversationFlow(t *testing.T) {
 			c.act(t, keyEnter, width, "> Angebot Relaunch", "Unread messages: 2", "enter open")
 			c.act(t, keyEnter, width, "Hier ist es.", "test_document.pdf", "Anna Albers (you)", "Passt dir Donnerstag für die Durchsicht?", "esc list")
 			c.act(t, "R", width, "Hier ist es.", "esc list")
+			// R's two reads reach the server before Down drops the
+			// conversation and cancels what of them is still queued.
+			if err := c.until("R's reads", readyLimit, func() bool {
+				reads := conversationReads(f)
+				return reads["conversations.show"] == 2 && reads["conversations.posts"] == 2
+			}); err != nil {
+				t.Fatal(err)
+			}
 			c.act(t, keyEsc, width, "> Angebot Relaunch", "enter open")
 			c.act(t, keyDown, width, "> Übergabe", "Unread messages: 1")
 			c.act(t, keyEnter, width, "Ich übernehme ab Montag.", "Anna Albers removed somebody.")
@@ -121,18 +129,23 @@ func TestPTYConversationFlow(t *testing.T) {
 			}
 			// Two reads for each open and for the refresh, none for a row the
 			// cursor rested on.
-			reads := map[string]int{}
-			for _, r := range f.Requests() {
-				if strings.HasPrefix(r.Route, "conversations.") {
-					reads[r.Route]++
-				}
-			}
-			if reads["conversations.show"] != 5 || reads["conversations.posts"] != 5 {
+			if reads := conversationReads(f); reads["conversations.show"] != 5 || reads["conversations.posts"] != 5 {
 				t.Fatalf("five looks at a conversation read %v", reads)
 			}
 			noConversationOnDisk(t, home, "Hier ist es", "test_document", "Montag", "long conversation", "voice")
 		})
 	}
+}
+
+// conversationReads counts the fixture's reads of conversations by route.
+func conversationReads(f *inboxfixture.Fixture) map[string]int {
+	reads := map[string]int{}
+	for _, r := range f.Requests() {
+		if strings.HasPrefix(r.Route, "conversations.") {
+			reads[r.Route]++
+		}
+	}
+	return reads
 }
 
 // noConversationOnDisk fails when a file under the run's home holds a word
