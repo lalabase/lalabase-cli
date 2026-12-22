@@ -117,12 +117,12 @@ func TestStartupCommandsAreUnsharedAndTyped(t *testing.T) {
 				t.Fatalf("me: %+v", r.Me)
 			}
 		case StepInitialize:
-			if r.Server.Name != "lalabase" || r.Server.Version != "0.17.0" {
+			if r.Server.Name != "lalabase" || r.Server.Version != srv.file.ServerVersion() {
 				t.Fatalf("server: %+v", r.Server)
 			}
 		case StepTools:
-			if len(r.Tools) != 21 {
-				t.Fatalf("%d tools", len(r.Tools))
+			if recorded, err := srv.file.Tools(); err != nil || len(r.Tools) != len(recorded) {
+				t.Fatalf("%d tools, recorded %d (%v)", len(r.Tools), len(recorded), err)
 			}
 		case StepOrganisations:
 			if len(r.Organisations) != 1 || r.Organisations[0].Name != "Nordlicht GmbH" {
@@ -305,6 +305,27 @@ func TestTheGatewayRefusesAPageThatContradictsItsQuestion(t *testing.T) {
 	}
 	if !r.Answer.Sent || r.Answer.Status != 200 {
 		t.Fatalf("the transport's knowledge was lost: %+v", r.Answer)
+	}
+}
+
+// The inbox rows about a conversation (core API 1.18.0) carry no ticket and
+// no project: the gateway's read passes them on, on the global page and on
+// the page of their organisation alike.
+func TestTheGatewayPassesRowsAboutConversations(t *testing.T) {
+	for _, org := range []string{"", "00000000-0000-4000-8000-000000000001"} {
+		f := setup(t, "conversation_notifications/ok")
+		ticket := f.scope.Begin(Inbox, unreadPage(f.ns, org, 1), queue.User)
+		res := run(f.gw.Inbox(context.Background(), ticket))
+		close(f.srv.release)
+		r, _ := result(t, res).(InboxResult)
+		if !r.Answer.OK() || len(r.Page.Data) != 3 {
+			t.Fatalf("organisation %q: %v %q, %d rows", org, r.Answer.Class, r.Answer.Message, len(r.Page.Data))
+		}
+		for i, row := range r.Page.Data {
+			if row.Ticket != nil || row.Project != nil {
+				t.Errorf("organisation %q, row %d: %+v", org, i, row)
+			}
+		}
 	}
 }
 

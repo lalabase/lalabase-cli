@@ -189,6 +189,25 @@ var toolCases = map[string]expected{
 	"get_meeting/empty_reach":        {class: NotFound, legacyClass: Refused},
 	"get_meeting/invalid_input":      {class: InvalidInput, legacyClass: Refused},
 	"get_meeting/invalid_input_part": {class: InvalidInput, legacyClass: Refused},
+
+	// 0.18.0: get_glossary, a tool the client does not call. The missing
+	// project says the exact text of a server before 0.7.0.
+	"get_glossary/ok":                             {class: Object, legacyClass: Object},
+	"get_glossary/ok_project":                     {class: Object, legacyClass: Object},
+	"get_glossary/ok_page":                        {class: Object, legacyClass: Object},
+	"get_glossary/ok_project_token":               {class: Object, legacyClass: Object},
+	"get_glossary/ok_without_people_right":        {class: Object, legacyClass: Object},
+	"get_glossary/refused":                        {class: Refused, reason: "glossary_forbidden", legacyClass: Refused},
+	"get_glossary/refused_deactivated":            {class: Refused, reason: "glossary_forbidden", legacyClass: Refused},
+	"get_glossary/not_found":                      {class: NotFound, legacyClass: Refused},
+	"get_glossary/not_found_malformed":            {class: NotFound, legacyClass: Refused},
+	"get_glossary/not_found_project":              {class: NotFound, legacyClass: NotFound},
+	"get_glossary/invalid_input":                  {class: InvalidInput, legacyClass: Refused},
+	"get_glossary/invalid_input_missing_argument": {class: InvalidInput, legacyClass: Refused},
+
+	// The inbox rows about a conversation (list_notifications): no title and
+	// no ticket, the conversation by its id alone.
+	"conversation_notifications/ok": {class: Object, legacyClass: Object},
 }
 
 // The tools that address one record, and the argument naming it. Their empty
@@ -333,13 +352,13 @@ func TestTheRecordedServerAnswersInitializeAndToolsList(t *testing.T) {
 	}
 	srv := replay(t, 200, file.Contract.MCP.Initialize.Response.Body)
 	info, ans := newClient(t, srv.URL).Initialize(context.Background())
-	if ans.Class != Object || info.Name != "lalabase" || info.Version != "0.17.0" {
+	if ans.Class != Object || info.Name != "lalabase" || info.Version != "0.21.0" {
 		t.Fatalf("initialize: %v %+v", ans.Class, info)
 	}
 
 	srv = replay(t, 200, file.Contract.MCP.ToolsList.Response.Body)
 	tools, ans := newClient(t, srv.URL).ListTools(context.Background())
-	if ans.Class != Object || len(tools) != 21 || tools[0].Name != "search_code_symbols" {
+	if ans.Class != Object || len(tools) != 22 || tools[0].Name != "search_code_symbols" {
 		t.Fatalf("tools/list: %v, %d tools", ans.Class, len(tools))
 	}
 	if _, ok := tools[6].Properties()["ticket_id"]; !ok || tools[6].Name != "get_ticket" {

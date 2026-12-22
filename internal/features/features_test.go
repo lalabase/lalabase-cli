@@ -2,6 +2,7 @@ package features
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"slices"
 	"testing"
@@ -28,9 +29,9 @@ func contractTools(t *testing.T) ([]transport.Tool, *contract.File) {
 	return tools, file
 }
 
-var contractServer = transport.ServerInfo{Name: "lalabase", Version: "0.17.0"}
+var contractServer = transport.ServerInfo{Name: "lalabase", Version: MinTestedServerVersion}
 
-// On the contract the client was built against (MCP 0.17.0, REST API 1.10.0,
+// On the contract the client was built against (MCP 0.21.0, REST API 1.30.1,
 // server slices S1, S2, S2b and S6 and the core's R6 included), every
 // feature is on.
 func TestOnTheContractEveryFeatureIsOn(t *testing.T) {
@@ -48,45 +49,33 @@ func TestOnTheContractEveryFeatureIsOn(t *testing.T) {
 
 // For every feature the contract has, its answers carry the fields the
 // adapter needs: presence is checked, not only that the answer decodes.
+// Every recorded success of the feature's tool counts, found by the tool its
+// request names: a success filed in a group of its own (the plain comment,
+// the inbox rows about a conversation) is an answer a person meets as well,
+// and a field its rows lack would fail their whole page.
 func TestEveryEnabledFeatureFindsItsFieldsInTheRecordedAnswers(t *testing.T) {
 	tools, file := contractTools(t)
 	report := Detect(contractServer, tools, nil)
-	// The recorded successes a feature's fields are checked against where
-	// they are not the tool's one "ok": update_ticket records one per
-	// kind, the plain comment lives in a group of its own.
-	successes := map[string][][2]string{
-		"ticket_update": {{"update_ticket", "ok_status"}, {"update_ticket", "ok_assign"}, {"update_ticket", "ok_title"}},
-		"comment_plain": {{"post_comment_formats", "plain"}},
-		"booked_time":   {{"summarize_time_sessions", "ok_own"}, {"summarize_time_sessions", "ok_own_tier"}},
-	}
 	for _, f := range All {
 		if !report.Enabled[f.Name] {
 			continue
 		}
-		cases, ok := successes[f.Name]
-		if !ok {
-			cases = [][2]string{{f.Spec.Tool, "ok"}}
+		checked := 0
+		for group, cases := range file.Contract.MCP.Calls {
+			for name, ex := range cases {
+				text, ok := recordedSuccess(t, ex, f.Spec.Tool)
+				if !ok {
+					continue
+				}
+				checked++
+				missing, err := api.Missing(text, f.Spec.Required)
+				if err != nil || len(missing) > 0 {
+					t.Errorf("%s: the recorded %s/%s lacks %v (%v)", f.Name, group, name, missing, err)
+				}
+			}
 		}
-		for _, c := range cases {
-			ex, ok := file.Contract.MCP.Calls[c[0]][c[1]]
-			if !ok {
-				t.Errorf("%s: the contract records no %s/%s", f.Name, c[0], c[1])
-				continue
-			}
-			var body struct {
-				Result struct {
-					Content []struct {
-						Text string `json:"text"`
-					} `json:"content"`
-				} `json:"result"`
-			}
-			if err := json.Unmarshal(ex.Response.Body, &body); err != nil || len(body.Result.Content) == 0 {
-				t.Fatalf("%s: %v", f.Name, err)
-			}
-			missing, err := api.Missing([]byte(body.Result.Content[0].Text), f.Spec.Required)
-			if err != nil || len(missing) > 0 {
-				t.Errorf("%s: the recorded %s/%s lacks %v (%v)", f.Name, c[0], c[1], missing, err)
-			}
+		if checked == 0 {
+			t.Errorf("%s: the contract records no success of %s", f.Name, f.Spec.Tool)
 		}
 	}
 	for _, spec := range []api.Spec{api.MeSpec, api.OrganisationsSpec, api.ProjectsSpec} {
@@ -98,6 +87,45 @@ func TestEveryEnabledFeatureFindsItsFieldsInTheRecordedAnswers(t *testing.T) {
 			t.Errorf("%s: the recorded answer lacks %v (%v)", spec.Name, missing, err)
 		}
 	}
+}
+
+// recordedSuccess is the payload of a recorded call of tool that succeeded
+// (the server's kind "ok"); an empty answer, a refusal or a call of another
+// tool is no success.
+func recordedSuccess(t *testing.T, ex contract.Example, tool string) ([]byte, bool) {
+	t.Helper()
+	var req struct {
+		Params struct {
+			Name string `json:"name"`
+		} `json:"params"`
+	}
+	var body struct {
+		Result struct {
+			Content []struct {
+				Text string `json:"text"`
+			} `json:"content"`
+			IsError bool `json:"isError"`
+			Meta    struct {
+				Kind string `json:"lalabase/kind"`
+			} `json:"_meta"`
+		} `json:"result"`
+	}
+	if err := json.Unmarshal(ex.Request, &req); err != nil {
+		t.Fatalf("recorded request %s: %v", ex.Request, err)
+	}
+	if req.Params.Name != tool {
+		return nil, false
+	}
+	if err := json.Unmarshal(ex.Response.Body, &body); err != nil {
+		t.Fatalf("recorded answer of %s: %v", tool, err)
+	}
+	if body.Result.IsError || body.Result.Meta.Kind != "ok" {
+		return nil, false
+	}
+	if len(body.Result.Content) == 0 {
+		t.Fatalf("a recorded success of %s without content", tool)
+	}
+	return []byte(body.Result.Content[0].Text), true
 }
 
 // A required field the recorded answers do not have would make the runtime
@@ -160,7 +188,7 @@ func TestAMissingToolSwitchesOffItsFeatures(t *testing.T) {
 func TestANewerServerWithMoreToolsIsANotice(t *testing.T) {
 	tools, _ := contractTools(t)
 	tools = append(tools, transport.Tool{Name: "delete_ticket", InputSchema: json.RawMessage(`{"type":"object","properties":{"ticket_id":{}}}`)})
-	report := Detect(transport.ServerInfo{Name: "lalabase", Version: "0.17.0"}, tools, contractCapabilities(t))
+	report := Detect(contractServer, tools, contractCapabilities(t))
 	for _, f := range All {
 		if !report.Enabled[f.Name] {
 			t.Errorf("%s went off on a newer server", f.Name)
@@ -192,6 +220,33 @@ func TestTheVersionDecidesNothing(t *testing.T) {
 		}
 		if (v == "" || v == "x") && !r.BelowTested {
 			t.Errorf("%q not flagged as unknown", v)
+		}
+	}
+}
+
+// The tested version is the boundary itself: the last version before it is
+// older, the version and every one after it are not. The neighbours are
+// derived from the constant, so the test keeps its edge across a refresh.
+func TestBelowTestedEndsAtTheTestedVersion(t *testing.T) {
+	v, ok := parse(MinTestedServerVersion)
+	if !ok || v[1] == 0 {
+		t.Fatalf("the tested version %q has no minor version to step below", MinTestedServerVersion)
+	}
+	versions := map[string]bool{
+		fmt.Sprintf("%d.%d.99", v[0], v[1]-1):       true,
+		MinTestedServerVersion:                      false,
+		fmt.Sprintf("%d.%d", v[0], v[1]):            v[2] > 0,
+		fmt.Sprintf("%d.%d.%d", v[0], v[1], v[2]+1): false,
+		fmt.Sprintf("%d.%d.0", v[0], v[1]+1):        false,
+		fmt.Sprintf("%d.0.0", v[0]+1):               false,
+	}
+	if v[2] > 0 {
+		versions[fmt.Sprintf("%d.%d.%d", v[0], v[1], v[2]-1)] = true
+	}
+	tools, _ := contractTools(t)
+	for version, below := range versions {
+		if got := Detect(transport.ServerInfo{Name: "lalabase", Version: version}, tools, nil).BelowTested; got != below {
+			t.Errorf("%s against the tested %s: below %v, want %v", version, MinTestedServerVersion, got, below)
 		}
 	}
 }
@@ -411,7 +466,7 @@ func TestOnTheServerBeforeS2TheWriteFeaturesAreOff(t *testing.T) {
 		t.Errorf("missing %v / %v", report.Missing["ticket_update"], report.Missing["comment_plain"])
 	}
 	if !report.BelowTested {
-		t.Error("0.9.0 is not below the tested 0.17.0")
+		t.Errorf("0.9.0 is not below the tested %s", MinTestedServerVersion)
 	}
 }
 

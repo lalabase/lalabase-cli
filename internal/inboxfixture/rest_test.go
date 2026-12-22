@@ -210,14 +210,15 @@ func TestAFixtureBeforeR1KeepsTheTools(t *testing.T) {
 		scenario Scenario
 		opts     []Option
 		version  string
+		way      features.Way // the ticket view's
 	}{
-		"before R1":  {Normal, []Option{BeforeR1()}, "1.2.0"},
-		"before R0":  {Older, nil, ""},
-		"S1 only":    {S1Only, nil, ""},
-		"S2 only":    {S2Only, nil, ""},
-		"read-only":  {ReadOnly, []Option{BeforeR1()}, "1.2.0"},
-		"refusals":   {Refusals, []Option{BeforeR1()}, "1.2.0"},
-		"the normal": {Normal, nil, "1.10.0"},
+		"before R1":  {Normal, []Option{BeforeR1()}, "1.2.0", features.MCP},
+		"before R0":  {Older, nil, "", features.MCP},
+		"S1 only":    {S1Only, nil, "", features.MCP},
+		"S2 only":    {S2Only, nil, "", features.MCP},
+		"read-only":  {ReadOnly, []Option{BeforeR1()}, "1.2.0", features.MCP},
+		"refusals":   {Refusals, []Option{BeforeR1()}, "1.2.0", features.MCP},
+		"the normal": {Normal, nil, "1.30.1", features.REST},
 	} {
 		t.Run(name, func(t *testing.T) {
 			f, err := New(c.scenario, contract.Raw(), c.opts...)
@@ -230,10 +231,7 @@ func TestAFixtureBeforeR1KeepsTheTools(t *testing.T) {
 				t.Fatalf("api_version %q", me.APIVersion)
 			}
 			report := reportOf(t, a, cl)
-			want := features.MCP
-			if c.version == "1.10.0" {
-				want = features.REST
-			}
+			want := c.way
 			for _, name := range ticketView {
 				if report.Enabled[name] && report.Via[name] != want {
 					t.Errorf("%s via %v", name, report.Via[name])

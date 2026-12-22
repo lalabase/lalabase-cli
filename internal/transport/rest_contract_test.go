@@ -200,6 +200,106 @@ var restCases = map[string]restExpected{
 	"POST /api/v1/tickets/:id/changes/hidden":                    {class: NotFound, code: "not_found", legacyClass: NotFound},
 	"POST /api/v1/tickets/:id/changes/forbidden":                 {class: NoAccess, code: "forbidden", legacyClass: NoAccess},
 	"POST /api/v1/tickets/:id/changes/read_only":                 {class: ReadOnly, code: "read_only", legacyClass: NoAccess},
+
+	// The terms of an organisation's glossary (API 1.11.0). Not read by the
+	// client; classified so that adopting them starts from a decision. The
+	// answer without the glossary names a reason beside "forbidden"; the
+	// transport keeps a reason on a refusal alone, and this is no access.
+	"GET /api/v1/organisations/:organisation_id/terms/ok":                      {class: Object, legacyClass: Object},
+	"GET /api/v1/organisations/:organisation_id/terms/ok_project":              {class: Object, legacyClass: Object},
+	"GET /api/v1/organisations/:organisation_id/terms/ok_page":                 {class: Object, legacyClass: Object},
+	"GET /api/v1/organisations/:organisation_id/terms/ok_project_token":        {class: Object, legacyClass: Object},
+	"GET /api/v1/organisations/:organisation_id/terms/ok_without_people_right": {class: Object, legacyClass: Object},
+	"GET /api/v1/organisations/:organisation_id/terms/forbidden":               {class: NoAccess, code: "forbidden", legacyClass: NoAccess},
+	"GET /api/v1/organisations/:organisation_id/terms/forbidden_deactivated":   {class: NoAccess, code: "forbidden", legacyClass: NoAccess},
+	"GET /api/v1/organisations/:organisation_id/terms/not_found":               {class: NotFound, code: "not_found", legacyClass: NotFound},
+	"GET /api/v1/organisations/:organisation_id/terms/not_found_malformed":     {class: NotFound, code: "not_found", legacyClass: NotFound},
+	"GET /api/v1/organisations/:organisation_id/terms/not_found_project":       {class: NotFound, code: "not_found", legacyClass: NotFound},
+	"GET /api/v1/organisations/:organisation_id/terms/invalid_input_per_page":  {class: InvalidInput, code: "invalid_input", legacyClass: Protocol},
+	"GET /api/v1/organisations/:organisation_id/terms/unauthorized":            {class: Unauthenticated, code: "unauthorized", legacyClass: Unauthenticated},
+
+	// Conversations (API 1.18.0), which the client reads from N1 on. A
+	// conversation that is missing, another person's or out of the token's
+	// reach is the same 404; the only 403 is a read-only token's, on a write.
+	"GET /api/v1/conversations/ok":                             {class: Object, legacyClass: Object},
+	"GET /api/v1/conversations/ok_organisation":                {class: Object, legacyClass: Object},
+	"GET /api/v1/conversations/ok_page":                        {class: Object, legacyClass: Object},
+	"GET /api/v1/conversations/empty":                          {class: Object, legacyClass: Object},
+	"GET /api/v1/conversations/empty_reach":                    {class: Object, legacyClass: Object},
+	"GET /api/v1/conversations/invalid_input_organisation_ids": {class: InvalidInput, code: "invalid_input", legacyClass: Protocol},
+	"GET /api/v1/conversations/invalid_input_per_page":         {class: InvalidInput, code: "invalid_input", legacyClass: Protocol},
+	"GET /api/v1/conversations/not_found_organisation":         {class: NotFound, code: "not_found", legacyClass: NotFound},
+	"GET /api/v1/conversations/unauthorized":                   {class: Unauthenticated, code: "unauthorized", legacyClass: Unauthenticated},
+
+	"GET /api/v1/conversations/:id/ok":                  {class: Object, legacyClass: Object},
+	"GET /api/v1/conversations/:id/ok_untitled":         {class: Object, legacyClass: Object},
+	"GET /api/v1/conversations/:id/ok_author_gone":      {class: Object, legacyClass: Object},
+	"GET /api/v1/conversations/:id/ok_alone":            {class: Object, legacyClass: Object},
+	"GET /api/v1/conversations/:id/not_found":           {class: NotFound, code: "not_found", legacyClass: NotFound},
+	"GET /api/v1/conversations/:id/not_found_malformed": {class: NotFound, code: "not_found", legacyClass: NotFound},
+	"GET /api/v1/conversations/:id/not_found_foreign":   {class: NotFound, code: "not_found", legacyClass: NotFound},
+	"GET /api/v1/conversations/:id/not_found_reach":     {class: NotFound, code: "not_found", legacyClass: NotFound},
+	"GET /api/v1/conversations/:id/unauthorized":        {class: Unauthenticated, code: "unauthorized", legacyClass: Unauthenticated},
+
+	"GET /api/v1/conversations/:conversation_id/posts/ok":                         {class: Object, legacyClass: Object},
+	"GET /api/v1/conversations/:conversation_id/posts/ok_page":                    {class: Object, legacyClass: Object},
+	"GET /api/v1/conversations/:conversation_id/posts/ok_before":                  {class: Object, legacyClass: Object},
+	"GET /api/v1/conversations/:conversation_id/posts/ok_after":                   {class: Object, legacyClass: Object},
+	"GET /api/v1/conversations/:conversation_id/posts/ok_after_nothing":           {class: Object, legacyClass: Object},
+	"GET /api/v1/conversations/:conversation_id/posts/ok_system_entry":            {class: Object, legacyClass: Object},
+	"GET /api/v1/conversations/:conversation_id/posts/ok_author_gone":             {class: Object, legacyClass: Object},
+	"GET /api/v1/conversations/:conversation_id/posts/invalid_input_both_cursors": {class: InvalidInput, code: "invalid_input", legacyClass: Protocol},
+	"GET /api/v1/conversations/:conversation_id/posts/invalid_input_cursor":       {class: InvalidInput, code: "invalid_input", legacyClass: Protocol},
+	"GET /api/v1/conversations/:conversation_id/posts/invalid_input_per_page":     {class: InvalidInput, code: "invalid_input", legacyClass: Protocol},
+	"GET /api/v1/conversations/:conversation_id/posts/not_found":                  {class: NotFound, code: "not_found", legacyClass: NotFound},
+	"GET /api/v1/conversations/:conversation_id/posts/not_found_foreign":          {class: NotFound, code: "not_found", legacyClass: NotFound},
+	"GET /api/v1/conversations/:conversation_id/posts/not_found_reach":            {class: NotFound, code: "not_found", legacyClass: NotFound},
+	"GET /api/v1/conversations/:conversation_id/posts/unauthorized":               {class: Unauthenticated, code: "unauthorized", legacyClass: Unauthenticated},
+
+	"POST /api/v1/conversations/:id/read/ok":                   {class: Object, legacyClass: Object},
+	"POST /api/v1/conversations/:id/read/ok_older_post":        {class: Object, legacyClass: Object},
+	"POST /api/v1/conversations/:id/read/refused_invalid_post": {class: Refused, code: "refused", reason: "invalid_post", legacyClass: InvalidInput},
+	"POST /api/v1/conversations/:id/read/refused_no_post":      {class: Refused, code: "refused", reason: "invalid_post", legacyClass: InvalidInput},
+	"POST /api/v1/conversations/:id/read/not_found":            {class: NotFound, code: "not_found", legacyClass: NotFound},
+	"POST /api/v1/conversations/:id/read/read_only":            {class: ReadOnly, code: "read_only", legacyClass: NoAccess},
+	"POST /api/v1/conversations/:id/read/idempotency_first":    {class: Object, legacyClass: Object},
+	"POST /api/v1/conversations/:id/read/idempotency_replay":   {class: Object, legacyClass: Object},
+	"POST /api/v1/conversations/:id/read/idempotency_mismatch": {class: InvalidInput, code: "invalid_input", legacyClass: InvalidInput},
+
+	"POST /api/v1/conversations/:conversation_id/posts/ok":                   {class: Object, legacyClass: Object},
+	"POST /api/v1/conversations/:conversation_id/posts/ok_seen_up_to":        {class: Object, legacyClass: Object},
+	"POST /api/v1/conversations/:conversation_id/posts/refused_blank_body":   {class: Refused, code: "refused", reason: "blank_body", legacyClass: InvalidInput},
+	"POST /api/v1/conversations/:conversation_id/posts/refused_no_body":      {class: Refused, code: "refused", reason: "blank_body", legacyClass: InvalidInput},
+	"POST /api/v1/conversations/:conversation_id/posts/refused_alone":        {class: Refused, code: "refused", reason: "alone", legacyClass: InvalidInput},
+	"POST /api/v1/conversations/:conversation_id/posts/not_found":            {class: NotFound, code: "not_found", legacyClass: NotFound},
+	"POST /api/v1/conversations/:conversation_id/posts/read_only":            {class: ReadOnly, code: "read_only", legacyClass: NoAccess},
+	"POST /api/v1/conversations/:conversation_id/posts/idempotency_first":    {class: Object, legacyClass: Object},
+	"POST /api/v1/conversations/:conversation_id/posts/idempotency_replay":   {class: Object, legacyClass: Object},
+	"POST /api/v1/conversations/:conversation_id/posts/idempotency_mismatch": {class: InvalidInput, code: "invalid_input", legacyClass: InvalidInput},
+
+	// Whom a new conversation can go to, and its start (API 1.20.0). Not
+	// used by the client yet (N7).
+	"GET /api/v1/organisations/:organisation_id/conversation_recipients/ok":                     {class: Object, legacyClass: Object},
+	"GET /api/v1/organisations/:organisation_id/conversation_recipients/ok_query":               {class: Object, legacyClass: Object},
+	"GET /api/v1/organisations/:organisation_id/conversation_recipients/empty":                  {class: Object, legacyClass: Object},
+	"GET /api/v1/organisations/:organisation_id/conversation_recipients/invalid_input_per_page": {class: InvalidInput, code: "invalid_input", legacyClass: InvalidInput},
+	"GET /api/v1/organisations/:organisation_id/conversation_recipients/not_found":              {class: NotFound, code: "not_found", legacyClass: NotFound},
+	"GET /api/v1/organisations/:organisation_id/conversation_recipients/not_found_malformed":    {class: NotFound, code: "not_found", legacyClass: NotFound},
+	"GET /api/v1/organisations/:organisation_id/conversation_recipients/not_found_reach":        {class: NotFound, code: "not_found", legacyClass: NotFound},
+	"GET /api/v1/organisations/:organisation_id/conversation_recipients/unauthorized":           {class: Unauthenticated, code: "unauthorized", legacyClass: Unauthenticated},
+
+	"POST /api/v1/organisations/:organisation_id/conversations/ok":                        {class: Object, legacyClass: Object},
+	"POST /api/v1/organisations/:organisation_id/conversations/ok_bare":                   {class: Object, legacyClass: Object},
+	"POST /api/v1/organisations/:organisation_id/conversations/refused_no_recipients":     {class: Refused, code: "refused", reason: "no_recipients", legacyClass: InvalidInput},
+	"POST /api/v1/organisations/:organisation_id/conversations/refused_invalid_recipient": {class: Refused, code: "refused", reason: "invalid_recipient", legacyClass: InvalidInput},
+	"POST /api/v1/organisations/:organisation_id/conversations/refused_invalid_project":   {class: Refused, code: "refused", reason: "invalid_project", legacyClass: InvalidInput},
+	"POST /api/v1/organisations/:organisation_id/conversations/refused_blank_body":        {class: Refused, code: "refused", reason: "blank_body", legacyClass: InvalidInput},
+	"POST /api/v1/organisations/:organisation_id/conversations/invalid_input_title":       {class: InvalidInput, code: "invalid_input", legacyClass: InvalidInput},
+	"POST /api/v1/organisations/:organisation_id/conversations/not_found":                 {class: NotFound, code: "not_found", legacyClass: NotFound},
+	"POST /api/v1/organisations/:organisation_id/conversations/read_only":                 {class: ReadOnly, code: "read_only", legacyClass: NoAccess},
+	"POST /api/v1/organisations/:organisation_id/conversations/idempotency_first":         {class: Object, legacyClass: Object},
+	"POST /api/v1/organisations/:organisation_id/conversations/idempotency_replay":        {class: Object, legacyClass: Object},
+	"POST /api/v1/organisations/:organisation_id/conversations/idempotency_mismatch":      {class: InvalidInput, code: "invalid_input", legacyClass: InvalidInput},
 }
 
 // restRequest is a recorded REST request: GET without a method, a write
