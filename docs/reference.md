@@ -22,11 +22,13 @@ with exit 2; they do not select an agent mode. `lalabase --profile default`
 reads only the profile file, while `lalabase` also accepts the environment
 pair below. Other profile names are refused by the interface.
 
-The interface needs at least 24 columns and 8 rows, uses two columns from
-80 and three from 120, and keeps its state on resize. With three columns an
-opened ticket or notification takes the navigation's room: the list keeps
-its width, the object gets the rest, and `Esc` back to the list brings the
-navigation again.
+The interface needs at least 50 columns and 12 rows, uses two columns from
+80 and three from 120, and keeps its state on resize. In a smaller terminal a
+view shows as long as its help leaves it a line, down to 24 columns and 8 rows;
+else a notice says so and names the size, and the keys that leave stay. With
+three columns an opened ticket or notification takes the navigation's room: the
+list keeps its width, the object gets the rest, and `Esc` back to the list
+brings the navigation again.
 
 * **How it is drawn.** Every pane stands in a rounded frame with its title
   in the top border and a space inside either side; the pane in focus has a
@@ -323,8 +325,9 @@ navigation again.
       field; while a file is marked the field has no caret, and any letter goes
       back to it. The agents (`A`) are one `Esc` away.
     * It takes plain text of up to 1,000 characters and grows with it, up to
-      6 lines, fewer in a low terminal. Below 12 rows there is no room for it,
-      and the conversation has the keys it has under a read-only token.
+      6 lines, fewer in a low terminal. Below 12 rows, or 16 in a terminal
+      narrower than 40 columns, there is no room for it, and the conversation
+      has the keys it has under a read-only token.
     * Each conversation keeps its own text, in memory alone, until the session
       ends. Nothing of it is on the disk.
     * A conversation with nobody else left in it takes no message: the pane says
