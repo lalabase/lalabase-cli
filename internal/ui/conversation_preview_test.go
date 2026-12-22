@@ -70,6 +70,22 @@ func TestTheCursorPreviewsItsConversation(t *testing.T) {
 	}
 }
 
+// One unread message is enough for the preview to read what the conversation
+// is, whose read position says where it begins; none is not.
+func TestOneUnreadReadsTheHead(t *testing.T) {
+	t.Parallel()
+
+	for unread, want := range map[int][]string{1: opened(talkOffer), 0: onlyPosts(talkOffer)} {
+		h := newMessagesHarness(t)
+		h.openMessages(orgA)
+		h.m.app.messages.rows[0].Unread = unread
+		h.previewDue()
+		if got := h.f.talkReads(); !slices.Equal(got, want) {
+			t.Errorf("unread %d: read %q, want %q", unread, got, want)
+		}
+	}
+}
+
 // Going into a conversation that was previewed reads what the preview did not,
 // and marks it as read like any other.
 func TestEnterAfterAPreview(t *testing.T) {
