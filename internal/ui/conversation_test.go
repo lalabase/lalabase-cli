@@ -559,6 +559,12 @@ func TestAPartOfAConversationThatFails(t *testing.T) {
 	if got := h.paneNotice(); got != "Possibly stale" || !strings.Contains(h.talkText(), "Hier ist es.") {
 		t.Fatalf("an outage: %q", got)
 	}
+	reads = len(h.f.talkReads())
+	h.drive(h.press("left"))
+	h.drive(h.press("right"))
+	if n := len(h.f.talkReads()) - reads; n != 0 {
+		t.Fatalf("the arrow read %d parts again after the outage", n)
+	}
 	h.drive(h.press("esc"))
 	h.drive(h.press("down"))
 	h.drive(h.press("enter"))
@@ -646,6 +652,13 @@ func TestAConversationNoLongerReadLeavesThePane(t *testing.T) {
 		if a.scope.Pending() != 0 || len(a.waiters) != 0 {
 			t.Errorf("%s: %d reads never settled", name, len(a.waiters))
 		}
+		// A look asks no more: that is Enter's and R's.
+		reads := len(h.f.talkReads())
+		h.drive(h.press("left"))
+		h.drive(h.press("right"))
+		if n := len(h.f.talkReads()) - reads; n != 0 {
+			t.Errorf("%s: the arrow read %d parts again", name, n)
+		}
 		// Read again, the posts come and the head fails: the posts stand
 		// under the row's name, not under none.
 		posts := recordedTalk(t).posts("ok")
@@ -672,6 +685,20 @@ func TestANewListLeavesTheOpenConversation(t *testing.T) {
 		if h.m.focus != view.Object || !strings.Contains(h.talkText(), "Hier ist es.") || len(h.m.app.messages.rows) != len(rows) {
 			t.Fatalf("%s: focus %d\n%s", name, h.m.focus, h.talkText())
 		}
+		if got := h.f.talkReads(); !slices.Equal(got, opened(talkOffer)) {
+			t.Fatalf("%s: without its row read %q", name, got)
+		}
+		// The row is back with a newer entry, and the selection is another
+		// one's: what is read again is the conversation in the pane.
+		back := conversationRows(t, orgA)
+		back[0].LastPostAt = "2026-01-04T08:00:00Z"
+		h.serveConversations(map[string][]api.ConversationRow{orgA: back})
+		h.drive(h.m.app.refreshMessages())
+		if got, want := h.f.talkReads(), slices.Sorted(slices.Values(slices.Repeat(opened(talkOffer), 2))); !slices.Equal(got, want) || h.m.app.conversation.id != talkOffer {
+			t.Fatalf("%s: its row back, read %q", name, got)
+		}
+		h.serveConversations(map[string][]api.ConversationRow{orgA: rows})
+		h.drive(h.m.app.refreshMessages())
 		if !h.offers(Refresh) || !strings.Contains(h.helpText(), "scroll") && h.offers(Up) {
 			t.Errorf("%s: help %q", name, h.helpText())
 		}

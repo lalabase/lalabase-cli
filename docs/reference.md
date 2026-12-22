@@ -239,12 +239,14 @@ navigation again.
   more. The organisation, the project if there is one and the people stand
   in the bar on the right, or under the name in a narrow pane. With more than
   30 entries a line at the top says that older messages are not loaded
-  here. `Esc` goes back to the list, where the pane keeps the conversation
-  while its row is the selected one: `Enter` and `→` show it again without a
-  request, unless the list has learned of a newer entry since; `R` reads
-  both parts again in any case. While the pane has the focus it keeps its
-  conversation wherever a refreshed list moves the row, or without one; only
-  a list the server answers as not found takes it away. Reading marks nothing
+  here. `R` in the pane reads both parts again. `Esc` goes back to the list,
+  where the pane keeps the conversation while its row is the selected one:
+  `Enter` and `→` show it again without a request, unless the list has
+  learned of a newer entry since; `Enter` also reads again what failed. While
+  the pane has the focus it keeps its conversation wherever a refreshed list
+  moves the row, or without one, and reads it again when the list tells of a
+  newer entry; only a list the server answers as not found takes it away.
+  Reading marks nothing
   as read for now. A conversation the server answers as not found leaves the
   pane and the memory; what the list says of it stands until `R` reads the
   list.
