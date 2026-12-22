@@ -54,7 +54,7 @@ but the daily work on tickets.
 | Meetings of a project: list and search | yes | yes |
 | Reading a meeting's summary, notes and transcript | yes | yes |
 | Your messages: the list of conversations with what is unread | yes | yes |
-| Reading a conversation, marked as read as you go | yes | yes |
+| Reading a conversation, from the list or from its inbox row, marked as read as you go | yes | yes |
 | Answering in a conversation, in plain text | yes | yes |
 | Starting a conversation | yes | not yet |
 | Docs, the AI assistant | yes | no |

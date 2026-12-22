@@ -397,10 +397,15 @@ func titleOf(r api.ConversationHead) string {
 }
 
 // conversationName is the one line that names a conversation: its title, else
-// the names of the other people in it, else that it has no title.
+// the names of the other people in it, else that it has no title. One of which
+// neither is known yet (an inbox row names none) is a conversation: everybody in
+// one is among its people, the person included.
 func (a *app) conversationName(r api.ConversationHead) string {
 	if title := titleOf(r); title != "" {
 		return title
+	}
+	if len(r.People) == 0 {
+		return uitext.Inline(uitext.Conversation).String()
 	}
 	me := a.ownID()
 	var names []string

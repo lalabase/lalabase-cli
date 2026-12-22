@@ -668,7 +668,7 @@ func TestNewsWhileOnePartIsOutReadsTheOtherOnce(t *testing.T) {
 }
 
 // A row that names an entry the pane holds, or an older one, is no news; one
-// that names a later one is. A time that is none is news when it differs.
+// that names a later one is. What is no time is news when it differs, "" never.
 func TestWhatIsNewsToThePane(t *testing.T) {
 	t.Parallel()
 
@@ -678,7 +678,7 @@ func TestWhatIsNewsToThePane(t *testing.T) {
 		want bool
 	}{
 		{at, at, false}, {"2026-01-02T10:03:00+01:00", at, false}, {"2026-01-02T09:02:59Z", at, false}, {"2026-01-02T09:03:01Z", at, true},
-		{at, "", true}, {"", "", false}, {"soon", "soon", false}, {"soon", at, true},
+		{at, "", true}, {"", "", false}, {"", at, false}, {"soon", "soon", false}, {"soon", at, true},
 	} {
 		if got := later(c.a, c.b); got != c.want {
 			t.Errorf("%q after %q: %v", c.a, c.b, got)

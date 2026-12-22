@@ -529,8 +529,8 @@ func (m Model) scrollObject(g view.Geometry, lines int) {
 }
 
 // open is Enter: in the chooser the highlighted entry, in the list the
-// selected row (the details of a notification, the tickets of a project,
-// the ticket).
+// selected row (the details of a notification or the conversation it is about,
+// the tickets of a project, the ticket).
 func (m Model) open() (Model, tea.Cmd) {
 	a := m.app
 	switch m.focus {
@@ -548,6 +548,9 @@ func (m Model) open() (Model, tea.Cmd) {
 		switch {
 		case a.active != nil:
 			v := a.active
+			if n, ok := a.linkedConversation(); ok {
+				return m.openLinkedConversation(n)
+			}
 			if v.selected != "" {
 				// The details of another row: a ticket opened from a
 				// notification goes with them.
@@ -579,7 +582,8 @@ func (m Model) open() (Model, tea.Cmd) {
 }
 
 // back is Esc: from the chooser to the list, from the list one level up
-// (the chooser; from the tickets the projects), from the pane to the list.
+// (the chooser; from the tickets the projects), from the pane to the list, or to
+// the inbox a conversation was opened from.
 func (m Model) back() (Model, tea.Cmd) {
 	a := m.app
 	switch m.focus {
@@ -643,6 +647,9 @@ func (m Model) back() (Model, tea.Cmd) {
 			}
 			m.focus = view.List
 		case a.messages != nil:
+			if a.openedFromInbox() {
+				return m.activate(a.messages.org)
+			}
 			m.focus = view.List
 			return m, m.selectionChanged()
 		default:

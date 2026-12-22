@@ -449,7 +449,11 @@ func (m Model) listBindings() []binding {
 			out = append(out, binding{Up, uitext.UpDownKey, uitext.SelectHelp}, binding{PageUp, uitext.PageUpDownKey, uitext.MoveHelp})
 		}
 		if v.selected != "" {
-			out = append(out, binding{OpenList, uitext.EnterKey, uitext.DetailsHelp})
+			help := uitext.DetailsHelp
+			if _, ok := a.linkedConversation(); ok {
+				help = uitext.OpenTicketHelp
+			}
+			out = append(out, binding{OpenList, uitext.EnterKey, help})
 		}
 		if _, ok := m.markTarget(); ok {
 			out = append(out, binding{MarkRead, uitext.MarkReadKey, uitext.MarkReadHelp})
@@ -579,7 +583,11 @@ func (m Model) objectBindings() []binding {
 		if _, ok := m.replyTarget(); ok {
 			out = append(out, binding{AddComment, uitext.AddCommentKey, uitext.ReplyHelp})
 		}
-		out = append(out, binding{Back, uitext.EscapeKey, uitext.ListHelp})
+		help := uitext.ListHelp
+		if a.openedFromInbox() {
+			help = uitext.InboxHelp
+		}
+		out = append(out, binding{Back, uitext.EscapeKey, help})
 	case a.tickets != nil:
 		out = append(out, m.ticketBindings()...)
 		help := uitext.ListHelp
