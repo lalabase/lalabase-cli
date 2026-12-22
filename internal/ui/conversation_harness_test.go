@@ -63,31 +63,43 @@ func (f *fakes) setTalk(head, posts func(id string) transport.Answer) {
 // opened are the two reads of an open.
 func opened(id string) []string { return []string{"head " + id, "posts " + id + " 30"} }
 
-// recordedTalk is a recorded answer of the contract, decoded into out.
-func recordedTalk(t *testing.T, group, name string, out any) {
+// recordedTalks are the recorded answers about one conversation, read from
+// the contract once: every messages harness serves them.
+type recordedTalks struct {
+	t    *testing.T
+	file *contract.File
+}
+
+func recordedTalk(t *testing.T) recordedTalks {
 	t.Helper()
 	file, err := contract.Load()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := json.Unmarshal(file.Contract.REST[group][name].Response.Body, out); err != nil {
-		t.Fatal(err)
+	return recordedTalks{t: t, file: file}
+}
+
+// decode is a recorded answer of the contract, decoded into out.
+func (r recordedTalks) decode(group, name string, out any) {
+	r.t.Helper()
+	if err := json.Unmarshal(r.file.Contract.REST[group][name].Response.Body, out); err != nil {
+		r.t.Fatal(err)
 	}
 }
 
-func recordedHead(t *testing.T, name string) api.Conversation {
-	t.Helper()
+func (r recordedTalks) head(name string) api.Conversation {
+	r.t.Helper()
 	var out struct {
 		Data api.Conversation `json:"data"`
 	}
-	recordedTalk(t, "GET /api/v1/conversations/:id", name, &out)
+	r.decode("GET /api/v1/conversations/:id", name, &out)
 	return out.Data
 }
 
-func recordedPosts(t *testing.T, name string) api.ConversationPosts {
-	t.Helper()
+func (r recordedTalks) posts(name string) api.ConversationPosts {
+	r.t.Helper()
 	var out api.ConversationPosts
-	recordedTalk(t, "GET /api/v1/conversations/:conversation_id/posts", name, &out)
+	r.decode("GET /api/v1/conversations/:conversation_id/posts", name, &out)
 	return out
 }
 
@@ -117,8 +129,6 @@ func postsOf(posts ...api.ConversationPost) api.ConversationPosts {
 	return page
 }
 
-func words(text string) *string { return &text }
-
 // serveTalk answers every conversation of the harness's lists.
 func (h *harness) serveTalk(rows ...api.ConversationRow) {
 	t := h.t
@@ -127,20 +137,21 @@ func (h *harness) serveTalk(rows ...api.ConversationRow) {
 	for _, r := range rows {
 		heads[r.ID] = api.Conversation{ConversationHead: r.ConversationHead, LastPostPosition: 1, State: "open"}
 	}
-	posts := map[string]api.ConversationPosts{talkOffer: recordedPosts(t, "ok"), talkAlone: recordedPosts(t, "ok_system_entry"), talkRound: recordedPosts(t, "ok_author_gone")}
-	heads[talkOffer], heads[talkAlone], heads[talkUntitled], heads[talkRound] = recordedHead(t, "ok"), recordedHead(t, "ok_alone"), recordedHead(t, "ok_untitled"), recordedHead(t, "ok_author_gone")
+	rec := recordedTalk(t)
+	posts := map[string]api.ConversationPosts{talkOffer: rec.posts("ok"), talkAlone: rec.posts("ok_system_entry"), talkRound: rec.posts("ok_author_gone")}
+	heads[talkOffer], heads[talkAlone], heads[talkUntitled], heads[talkRound] = rec.head("ok"), rec.head("ok_alone"), rec.head("ok_untitled"), rec.head("ok_author_gone")
 	if hostile, ok := heads[talkHostile]; ok {
 		hostile.Project = &api.Ref{ID: idOf(67), Name: "Pro\x1b]0;owned\x07ject"}
 		heads[talkHostile] = hostile
 		mallory := &hostile.People[0]
 		size := int64(5)
 		posts[talkHostile] = postsOf(
-			api.ConversationPost{Author: mallory, Text: words(hostileWords), Files: []api.Attachment{{Filename: "in\x1b[2Jvoice" + override + ".pdf", ContentType: words("a\x1b[31m/b"), ByteSize: &size}}},
-			api.ConversationPost{Author: mallory, Kind: api.PostSystem, SystemEvent: words("participant_added")},
+			api.ConversationPost{Author: mallory, Text: strPtr(hostileWords), Files: []api.Attachment{{Filename: "in\x1b[2Jvoice" + override + ".pdf", ContentType: strPtr("a\x1b[31m/b"), ByteSize: &size}}},
+			api.ConversationPost{Author: mallory, Kind: api.PostSystem, SystemEvent: strPtr("participant_added")},
 		)
 	}
 	one := func(id string) api.ConversationPosts {
-		return postsOf(api.ConversationPost{Text: words("The one message of " + heads[id].ID)})
+		return postsOf(api.ConversationPost{Text: strPtr("The one message of " + heads[id].ID)})
 	}
 	h.f.setTalk(func(id string) transport.Answer {
 		if c, ok := heads[id]; ok {

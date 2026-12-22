@@ -28,8 +28,8 @@ import (
 // conversationDetail is the conversation in the pane. Its two parts are read
 // and fail apart.
 type conversationDetail struct {
-	id, org string
-	head    struct {
+	id   string
+	head struct {
 		status
 		key    cache.Key
 		record api.Conversation
@@ -102,13 +102,17 @@ func (m Model) openConversation() (Model, tea.Cmd) {
 // selected row's. One it holds is not read again: that is Enter's and R's.
 func (m Model) conversationSelectionChanged() tea.Cmd {
 	a := m.app
-	if d := a.conversation; m.focus != view.Object || d != nil {
-		if d != nil && m.focus != view.Object && d.id != a.messages.selected {
+	d := a.conversation
+	if m.focus != view.Object {
+		if d != nil && d.id != a.messages.selected {
 			a.dropConversation()
 		}
 		return nil
 	}
-	if d := a.selectedConversation(); d != nil {
+	if d != nil {
+		return nil
+	}
+	if d = a.selectedConversation(); d != nil {
 		return a.readConversation(d, false)
 	}
 	return nil
@@ -127,25 +131,19 @@ func (a *app) selectedConversation() *conversationDetail {
 		return d
 	}
 	a.dropConversation()
-	d := &conversationDetail{id: v.selected, org: v.rows[i].Organisation.ID, atEnd: true}
-	d.head.key, d.posts.key = a.conversationKey(d.org, d.id), a.conversationPostsKey(d.org, d.id)
-	kept := func(k cache.Key) (cache.Entry, transport.Answer) {
-		e, ok := a.store.Get(k)
-		if !ok {
-			return e, transport.Answer{Class: transport.NotFound}
-		}
-		return e, transport.Answer{Class: transport.Object, Payload: e.Payload, Status: 200, Sent: true}
-	}
-	if e, ans := kept(d.head.key); ans.OK() {
-		if record, ans := api.DecodeConversationREST(ans); ans.OK() && gateway.CheckConversation(d.head.key, record) == nil {
+	org := v.rows[i].Organisation.ID
+	d := &conversationDetail{id: v.selected, atEnd: true}
+	d.head.key, d.posts.key = a.conversationKey(org, d.id), a.conversationPostsKey(org, d.id)
+	if e, ok := a.store.Get(d.head.key); ok {
+		if record, ans := api.DecodeConversationREST(transport.Answer{Class: transport.Object, Payload: e.Payload, Status: 200, Sent: true}); ans.OK() && gateway.CheckConversation(d.head.key, record) == nil {
 			d.head.record = record
 			d.head.fromCache(e)
 		} else {
 			a.forget(d.head.key)
 		}
 	}
-	if e, ans := kept(d.posts.key); ans.OK() {
-		if page, ans := api.DecodeConversationPostsREST(ans); ans.OK() && gateway.CheckConversationPosts(d.posts.key, page) == nil {
+	if e, ok := a.store.Get(d.posts.key); ok {
+		if page, ans := api.DecodeConversationPostsREST(transport.Answer{Class: transport.Object, Payload: e.Payload, Status: 200, Sent: true}); ans.OK() && gateway.CheckConversationPosts(d.posts.key, page) == nil {
 			d.posts.page = page
 			d.posts.fromCache(e)
 		} else {

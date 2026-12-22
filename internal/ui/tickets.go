@@ -558,8 +558,6 @@ func (m Model) objectVisible() bool {
 	return !g.Small && slices.Contains(view.Visible(g, m.focus), view.Object)
 }
 
-// holds: the record came from the server and nothing failed since.
-
 // due is the wake-up of a preview timer: with the current token and the
 // state still previewable, the selected ticket is read as background work.
 func (m Model) due(msg gateway.Due) (Model, tea.Cmd) {

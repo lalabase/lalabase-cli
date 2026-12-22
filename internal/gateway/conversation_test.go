@@ -2,6 +2,7 @@ package gateway
 
 import (
 	"context"
+	"maps"
 	"testing"
 	"time"
 
@@ -118,10 +119,7 @@ func TestAConversationThatIsNotTheOneAskedForIsRefused(t *testing.T) {
 func manyPosts(post map[string]any, n int) []any {
 	out := make([]any, n)
 	for i := range out {
-		p := map[string]any{}
-		for k, v := range post {
-			p[k] = v
-		}
+		p := maps.Clone(post)
 		p["id"], p["position"] = "p"+string(rune('A'+i)), i+1
 		out[i] = p
 	}

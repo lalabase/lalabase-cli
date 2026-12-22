@@ -121,7 +121,7 @@ func TestAMessageWithoutWordsAndAPageWithOlderPosts(t *testing.T) {
 		page := postsOf(
 			api.ConversationPost{Files: []api.Attachment{{Filename: "plan.pdf", ByteSize: &size}, {Filename: " "}}},
 			api.ConversationPost{WithdrawnFiles: 1},
-			api.ConversationPost{Text: words(" \n"), WithdrawnFiles: 2, Author: &api.Ref{ID: idOf(66)}},
+			api.ConversationPost{Text: strPtr(" \n"), WithdrawnFiles: 2, Author: &api.Ref{ID: idOf(66)}},
 			api.ConversationPost{},
 		)
 		page.Meta.Older = &older
@@ -241,7 +241,7 @@ func TestAConversationInMemoryIsCheckedAgain(t *testing.T) {
 		"no answer of the server's": {Data: []api.ConversationPost{{ID: "a"}}},
 		"more than was asked for":   postsOf(make([]api.ConversationPost, gateway.ConversationPostsSize+1)...),
 	} {
-		put(recordedHead(t, "ok_alone"), page)
+		put(recordedTalk(t).head("ok_alone"), page)
 		a.dropConversation()
 		d := a.selectedConversation()
 		if d.head.known || d.posts.known {
@@ -264,7 +264,7 @@ func TestTheConversationOpensAtTheNewestPost(t *testing.T) {
 	long := func(n int) func(string) transport.Answer {
 		var posts []api.ConversationPost
 		for i := range n {
-			posts = append(posts, api.ConversationPost{Text: words("message " + string(rune('A'+i)))})
+			posts = append(posts, api.ConversationPost{Text: strPtr("message " + string(rune('A'+i)))})
 		}
 		return func(string) transport.Answer { return objectAnswer(postsOf(posts...)) }
 	}
