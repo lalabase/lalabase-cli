@@ -73,12 +73,9 @@ type (
 		// record's, not these, nor does ownRead, the read a write asked for.
 		readTo, unread int
 		ownRead        bool
-		// listed is what the last list that landed beside it said of it.
-		listed listedHead
-	}
-	listedHead struct {
-		unread int
-		title  string
+		// disputed: it was asked for because the list said otherwise, and no
+		// list since agreed with it.
+		disputed bool
 	}
 	conversationPosts struct {
 		status
@@ -277,12 +274,12 @@ func (a *app) readHead(d *conversationDetail, prio queue.Priority, again func(st
 }
 
 // wanted: the part that follows asOf and is read under keys is to be read now,
-// and follows its row's last entry from then on.
+// and follows the last entry told of from then on.
 func (a *app) wanted(d *conversationDetail, prio queue.Priority, again bool, asOf *string, keys ...cache.Key) bool {
 	if slices.ContainsFunc(keys, a.pending) {
 		return prio == queue.User && !slices.ContainsFunc(keys, a.personWaits)
 	}
-	if at := a.rowLast(d); later(at, *asOf) {
+	if at := a.lastTold(d); later(at, *asOf) {
 		*asOf = at
 		return true
 	}
@@ -292,18 +289,14 @@ func (a *app) wanted(d *conversationDetail, prio queue.Priority, again bool, asO
 // never reads for the news of the row alone.
 func never(status) bool { return false }
 
-// rowLast is the time of the last entry the conversation's row names, "" with
-// no row, which is later than nothing.
-func (a *app) rowLast(d *conversationDetail) string {
-	if i := a.messages.index(d.id); i >= 0 {
-		return a.messages.rows[i].LastPostAt
+// lastTold is the time of the last entry that the conversation's row or its head
+// names, "" for none, which is later than nothing.
+func (a *app) lastTold(d *conversationDetail) string {
+	at := d.head.record.LastPostAt
+	if i := a.messages.index(d.id); i >= 0 && later(a.messages.rows[i].LastPostAt, at) {
+		at = a.messages.rows[i].LastPostAt
 	}
-	return ""
-}
-
-// rowNews: the conversation's row names an entry later than asOf.
-func (a *app) rowNews(d *conversationDetail, asOf string) bool {
-	return later(a.rowLast(d), asOf)
+	return at
 }
 
 // previewsHead: a preview reads what the conversation is too. Its read position
@@ -418,10 +411,7 @@ func (m Model) receiveConversation(r gateway.ConversationResult) (Model, tea.Cmd
 			d.head.fresh(a.now())
 			d.heard()
 			a.overtakeMarks(r.Key.Organisation, d.id)
-			var on tea.Cmd
-			if later(d.head.record.LastPostAt, d.posts.asOf) {
-				on = m.readOn(d)
-			}
+			on := m.readTold(d)
 			if v := a.messages; v != nil {
 				if i := v.index(d.id); i >= 0 {
 					counted := v.rows[i].Unread > 0
@@ -476,7 +466,7 @@ func (m Model) receiveConversationPosts(r gateway.ConversationPostsResult) (Mode
 		d.show(overHeld(held, r.Posts))
 	case d.newerKey():
 		if len(r.Posts.Data) == 0 {
-			return m, nil
+			break
 		}
 		held.Data = slices.Concat(held.Data, r.Posts.Data)
 		d.show(held)
@@ -487,21 +477,37 @@ func (m Model) receiveConversationPosts(r gateway.ConversationPostsResult) (Mode
 		held.Data, held.Meta.Older = slices.Concat(r.Posts.Data, held.Data), r.Posts.Meta.Older
 		d.show(held)
 	}
-	if !m.conversationPreviewable() {
-		return m, nil
+	on := m.readTold(d)
+	if m.conversationPreviewable() {
+		// The posts may tell more than the row did.
+		on = tea.Batch(on, a.readHead(d, queue.Preview, never))
 	}
-	return m, a.readHead(d, queue.Preview, never) // the posts may tell more than the row did
+	return m, on
+}
+
+// readTold reads the posts on when the head names a later entry than they follow,
+// whichever of the two landed last.
+func (m Model) readTold(d *conversationDetail) tea.Cmd {
+	if !later(d.head.record.LastPostAt, d.posts.asOf) {
+		return nil
+	}
+	return m.readOn(d)
 }
 
 // readOn reads what came after the posts the pane holds, for the client has
-// learned that there is more, unless a read of them is out or the pane is not in
-// sight. Whatever it brings, the posts follow the head's last entry from then on.
+// learned that there is more, unless a read of them is out. While the pane is not
+// in sight that waits for the next look. Whatever it brings, the posts follow the
+// last entry told of from then on.
 func (m Model) readOn(d *conversationDetail) tea.Cmd {
 	a := m.app
-	if !d.posts.holds() || a.postsOut(d) || !m.inConversation() && !m.conversationPreviewable() {
+	if !d.posts.holds() || a.postsOut(d) {
 		return nil
 	}
-	if at := d.head.record.LastPostAt; later(at, d.posts.asOf) {
+	if !m.inConversation() && !m.conversationPreviewable() {
+		d.posts.asOf = ""
+		return nil
+	}
+	if at := a.lastTold(d); later(at, d.posts.asOf) {
 		d.posts.asOf = at
 	}
 	return a.readPosts(d, m.conversationPriority())
@@ -912,7 +918,8 @@ func (m Model) scheduleConversationPreview() tea.Cmd {
 		return nil
 	}
 	d := a.selectedConversation()
-	if due := a.rowNews(d, d.posts.asOf) || a.previewsHead(d) && a.rowNews(d, d.head.asOf); !due {
+	told := a.lastTold(d)
+	if due := later(told, d.posts.asOf) || a.previewsHead(d) && later(told, d.head.asOf); !due {
 		return nil
 	}
 	return a.startPreviewTimer()
@@ -941,9 +948,10 @@ func (m Model) conversationDue() (Model, tea.Cmd) {
 
 // listedAgain follows a list that landed beside the conversation: another number
 // of unread messages or another title than its head has is news of the head, as
-// when it was read or renamed elsewhere, which adds no entry. News once: a list
-// that says the same again is none. In the pane that has the focus what is new
-// stays marked while the person reads it.
+// when it was read or renamed elsewhere, which adds no entry. It is asked for
+// once, until the two agree or the person presses R: a server whose list and head
+// never do is not asked for ever. In the pane that has the focus what is new stays marked while the
+// person reads it.
 func (m Model) listedAgain() {
 	a := m.app
 	d := a.conversation
@@ -954,18 +962,24 @@ func (m Model) listedAgain() {
 	if i < 0 {
 		return
 	}
-	listed := func(c api.ConversationHead) listedHead { return listedHead{c.Unread, titleOf(c)} }
-	now := listed(a.messages.rows[i].ConversationHead)
-	if now != d.head.listed && now != listed(d.head.record.ConversationHead) {
+	disputed := !sameHead(a.messages.rows[i].ConversationHead, d.head.record.ConversationHead)
+	if disputed && !d.head.disputed {
 		d.head.asOf = ""
 	}
-	d.head.listed = now
+	d.head.disputed = disputed
+}
+
+// sameHead: the list and the head say the same of what changes without an entry.
+func sameHead(row, head api.ConversationHead) bool {
+	return row.Unread == head.Unread && titleOf(row) == titleOf(head)
 }
 
 // retryPreview makes a part of the conversation beside the list that failed due
-// again: the list R reads brings its preview.
+// again, and the head once more where the list R reads says otherwise: that list
+// brings the preview.
 func (a *app) retryPreview() {
 	if d := a.conversation; d != nil {
+		d.head.disputed = false
 		if !d.head.holds() {
 			d.head.asOf = ""
 		}

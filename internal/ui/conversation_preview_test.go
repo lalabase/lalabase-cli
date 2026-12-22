@@ -492,6 +492,105 @@ func TestWhatIsLearnedReadsNoPostsUnasked(t *testing.T) {
 	if got := h.f.talkReads(); !slices.Equal(got, opened(talkOffer)) || h.m.app.conversation == nil {
 		t.Errorf("one column, on the list: read %q", got)
 	}
+	// Going in looks for it.
+	seen := h.f.talkReads()
+	h.drive(h.press("enter"))
+	if got := h.newReads(&seen); !slices.Contains(got, "posts "+talkOffer+" 100 after 4") {
+		t.Errorf("one column, going in: read %q", got)
+	}
+}
+
+// A head that names a later entry lands where the posts cannot be read on: they
+// are still out, or the pane is not in sight. They are read as soon as they can
+// be, or by going in.
+func TestALaterEntryIsNotForgotten(t *testing.T) {
+	t.Parallel()
+
+	const late = "2026-01-04T08:00:00Z"
+	later := func(h *harness) {
+		h.f.setTalk(func(string) transport.Answer {
+			head := recordedTalk(t).head("ok")
+			head.LastPostAt = late
+			return headAnswer(head)
+		}, nil)
+	}
+	on := "posts " + talkOffer + " 100 after 4"
+
+	h := newMessagesHarness(t)
+	later(h)
+	h.openMessages(orgA)
+	batch, _ := h.feed(gateway.Due{Session: h.m.app.session, Token: h.m.app.previewToken})[0]().(tea.BatchMsg)
+	h.drive(batch...) // the head first
+	if got, want := h.f.talkReads(), append(opened(talkOffer), on); !slices.Equal(got, slices.Sorted(slices.Values(want))) {
+		t.Errorf("the posts out: read %q", got)
+	}
+
+	h = newMessagesHarness(t)
+	h.feed(tea.WindowSizeMsg{Width: 60, Height: 30})
+	h.openTalk(orgA, talkOffer)
+	later(h)
+	seen := h.f.talkReads()
+	refresh, _ := h.press("R")().(tea.BatchMsg)
+	h.press("esc")
+	h.drive(refresh[1]) // the posts first
+	h.drive(refresh[0])
+	if got := h.newReads(&seen); len(got) != 2 {
+		t.Errorf("one column, on the list: read %q", got)
+	}
+	h.drive(h.press("enter"))
+	if got := h.newReads(&seen); !slices.Equal(got, []string{on}) {
+		t.Errorf("going in: read %q", got)
+	}
+}
+
+// Whose read it is that follows what was learned: the person's while the pane is
+// theirs, also from the agents over it, with every budget spent; else the
+// preview's.
+func TestWhoseReadFollows(t *testing.T) {
+	t.Parallel()
+
+	for name, c := range map[string]struct {
+		keys []string
+		prio queue.Priority
+	}{
+		"in the pane":   {nil, queue.User},
+		"in the agents": {[]string{"A"}, queue.User},
+		"on the list":   {[]string{"esc"}, queue.Preview},
+	} {
+		h := newMessagesHarness(t)
+		h.withWatcher(agentOn(6, agents.Working, h.now))
+		h.openTalk(orgA, talkOffer)
+		for _, key := range c.keys {
+			h.press(key)
+		}
+		if cmd := h.m.readOn(h.m.app.conversation); cmd == nil || len(h.m.app.waiters) != 1 {
+			t.Fatalf("%s: nothing is read", name)
+		}
+		for _, w := range h.m.app.waiters {
+			if w.ticket.Priority != c.prio {
+				t.Errorf("%s: priority %d, want %d", name, w.ticket.Priority, c.prio)
+			}
+		}
+	}
+}
+
+// A mark that ends when the pane shows another conversation has nothing read
+// for that one.
+func TestAMarkOfAnotherConversationReadsNothing(t *testing.T) {
+	t.Parallel()
+
+	h := newReadingHarness(t)
+	h.f.editMark(func(m api.ConversationMark) api.ConversationMark { m.Unread = 1; return m })
+	landed, open := h.openWithMarkHeld(talkOffer)
+	h.drive(h.press("esc"))
+	h.press("down")
+	h.previewDue()
+	seen := h.f.talkReads()
+	open()
+	h.drive(h.feed(h.receive(landed))...)
+	if got := h.newReads(&seen); len(got) != 0 {
+		t.Errorf("read %q", got)
+	}
 }
 
 // A server that goes on counting something unread behind the last message has it
@@ -566,6 +665,60 @@ func TestReadElsewhereBesideItsPreview(t *testing.T) {
 	h.drive(h.m.app.refreshMessages())
 	if got := h.newReads(&seen); len(got) != 0 || !strings.Contains(h.talkText(), "2 new") {
 		t.Errorf("in the pane: read %q\n%s", got, h.talkText())
+	}
+}
+
+// Read elsewhere, a conversation without a title loses the line of what is new
+// as any other, also where an older head lands after the list that knows of it,
+// and also the second time.
+func TestReadElsewhereWithoutATitle(t *testing.T) {
+	t.Parallel()
+
+	h := newMessagesHarness(t)
+	unread := 2
+	head := func(unread int) func(string) transport.Answer {
+		return func(string) transport.Answer {
+			head := recordedTalk(t).head("ok")
+			head.Title, head.Unread = nil, unread
+			if unread == 0 {
+				head.ReadPosition = 4
+			}
+			return headAnswer(head)
+		}
+	}
+	list := func(n int) {
+		rows := conversationRows(t, orgA)
+		rows[0].Title, rows[0].Unread = nil, n
+		h.serveConversations(map[string][]api.ConversationRow{orgA: rows})
+	}
+	list(unread)
+	h.f.setTalk(head(2), nil)
+	h.openMessages(orgA)
+	h.previewDue()
+	for i := range 2 {
+		// The list knows of it first.
+		list(0)
+		h.drive(h.press("R"))
+		h.previewDue()
+		if !strings.Contains(h.talkText(), "2 new") {
+			t.Fatalf("%d: an old head without its line", i)
+		}
+		h.f.setTalk(head(0), nil)
+		h.drive(h.press("R"))
+		h.previewDue()
+		h.drive(h.press("R"))
+		h.previewDue()
+		if strings.Contains(h.talkText(), "new") {
+			t.Fatalf("%d: read elsewhere\n%s", i, h.talkText())
+		}
+		// Unread again, under the same entry.
+		list(2)
+		h.f.setTalk(head(2), nil)
+		h.drive(h.press("R"))
+		h.previewDue()
+		if !strings.Contains(h.talkText(), "2 new") {
+			t.Fatalf("%d: unread again\n%s", i, h.talkText())
+		}
 	}
 }
 

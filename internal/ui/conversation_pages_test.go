@@ -701,11 +701,15 @@ func TestWhatIsNewsToThePane(t *testing.T) {
 	if got := h.f.talkReads(); len(got) != seen || !strings.Contains(h.talkText(), "One more.") {
 		t.Fatalf("%q", got[seen:])
 	}
-	// The head knows of an entry the posts lack: the list that names it is news
-	// to the posts alone.
+	// The head knows of an entry the posts lack: they are read on for it once,
+	// and the list that names it is no news any more.
 	head.LastPostAt, head.LastPostPosition = "2026-01-02T09:40:00Z", 6
 	h.f.setTalk(func(string) transport.Answer { return headAnswer(head) }, nil)
+	seen = len(h.f.talkReads())
 	h.drive(h.press("R"))
+	if n := len(h.f.talkReads()) - seen; n != 3 {
+		t.Fatalf("R read %d", n)
+	}
 	rows := conversationRows(t, orgA)
 	rows[0].LastPostAt = "2026-01-02T09:40:00Z"
 	h.serveConversations(map[string][]api.ConversationRow{orgA: rows})
@@ -713,7 +717,7 @@ func TestWhatIsNewsToThePane(t *testing.T) {
 	h.drive(h.press("R"))
 	seen = len(h.f.talkReads())
 	h.drive(h.press("enter"))
-	if n := len(h.f.talkReads()) - seen; n != 1 {
+	if n := len(h.f.talkReads()) - seen; n != 0 {
 		t.Fatalf("%d reads", n)
 	}
 }
