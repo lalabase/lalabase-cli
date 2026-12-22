@@ -86,7 +86,7 @@ func sortTicketRequests(f *inboxfixture.Fixture) ticketRequests {
 
 // cursorUnder reports whether the chooser's cursor is on the section row
 // right under the organisation's heading: the headings carry no marker,
-// and every organisation has an "Notifications" row. The chooser is the leftmost
+// and every organisation has a "Notifications" row. The chooser is the leftmost
 // pane whenever it shows, so the lines start with it, inside its frame
 // and the space within.
 func cursorUnder(lines []string, heading, section string) bool {
