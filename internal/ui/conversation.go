@@ -303,11 +303,6 @@ func (m Model) receiveConversation(r gateway.ConversationResult) (Model, tea.Cmd
 func (m Model) receiveConversationPosts(r gateway.ConversationPostsResult) (Model, tea.Cmd) {
 	a := m.app
 	dec, ok := m.receive(r)
-	if ok && (r.Key.PostsBefore > 0 || r.Key.PostsAfter > 0) {
-		// A page beside a post is joined to the pane or dropped, never read
-		// from the memory: it takes no place there.
-		a.forget(r.Key)
-	}
 	d := a.conversation
 	if !ok || d == nil || r.Key.Resource() != d.posts.key.Resource() {
 		return m, nil

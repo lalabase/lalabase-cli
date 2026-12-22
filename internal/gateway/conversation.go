@@ -15,7 +15,7 @@ import (
 // One conversation (N2): what it is and a page of its posts (the newest ones,
 // or since N2b those beside a post held), two reads over REST alone, under keys
 // of its organisation and its id (the key's Ticket). As the list, both stay in
-// memory.
+// memory, but a page beside a post, which is joined and not kept (besidePage).
 
 // ConversationResult is one waiter's conversation, without its posts.
 type ConversationResult struct {
@@ -76,6 +76,12 @@ func (g *Gateway) ConversationPosts(ctx context.Context, t Ticket) tea.Cmd {
 		return ConversationPostsResult{Ticket: t, Posts: p, Answer: ans, Flight: flight}
 	})
 }
+
+// besidePage: a page of posts beside a post held (N2b). The pane joins it to
+// the posts it holds and nothing reads it back from the memory, so it is not
+// filed there, where it would push out an entry that is read back. A removal
+// of it is filed: it takes every page of the conversation.
+func besidePage(k cache.Key) bool { return k.PostsBefore > 0 || k.PostsAfter > 0 }
 
 // checkConversationTicket: the read of spec for one conversation of one
 // organisation, in its own area, and nothing else in the key but the size of
