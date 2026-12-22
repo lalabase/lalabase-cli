@@ -138,6 +138,55 @@ func TestAnInboxRowThatOpensNoConversation(t *testing.T) {
 	details("some projects", h)
 }
 
+// In the inbox of all organisations, the reach that counts is that of the row's
+// own organisation: one reached in part closes its rows, not the others'.
+func TestTheDoorFollowsTheReachOfTheRowsOrganisation(t *testing.T) {
+	t.Parallel()
+
+	h := newMessagesHarness(t)
+	inbox := h.f.inbox
+	h.f.inbox = func(q api.NotificationQuery) transport.Answer {
+		page, ans := api.DecodeNotifications(inbox(q))
+		if !ans.OK() {
+			return inbox(q)
+		}
+		for i := range page.Data {
+			n := &page.Data[i]
+			n.Notifiable, n.Ticket, n.Project = &api.Subject{Type: api.SubjectConversation, ID: talkOffer}, nil, nil
+		}
+		if q.OrganisationID == "" && len(page.Data) > 1 {
+			page.Data[1].Organisation = api.Ref{ID: orgB, Name: "Südwind AG"}
+		}
+		return objectAnswer(page)
+	}
+	some, limited := false, h.f.me
+	h.f.me = func() (api.Me, transport.Answer) {
+		me, ans := limited()
+		me.ScopedOrganisations = []api.Reach{{Ref: api.Ref{ID: orgA, Name: "Nordlicht GmbH"}}, {Ref: api.Ref{ID: orgB, Name: "Südwind AG"}, AllProjects: &some}}
+		return me, ans
+	}
+	h.start()
+	h.drive(h.choose(""))
+	rowOf := func(org string) string {
+		for _, n := range h.m.app.active.rows {
+			if n.Organisation.ID == org {
+				return n.ID
+			}
+		}
+		t.Fatalf("no row of %s on the page", org)
+		return ""
+	}
+	h.m.app.active.selected = rowOf(orgB)
+	if _, ok := h.m.app.linkedConversation(); ok || !strings.Contains(h.helpText(), "enter details") {
+		t.Errorf("a row of the organisation reached in part is a door: %q", h.helpText())
+	}
+	h.m.app.active.selected = rowOf(orgA)
+	h.drive(h.press("enter"))
+	if a := h.m.app; a.messages == nil || a.messages.org != "" || a.conversation == nil || a.conversation.id != talkOffer {
+		t.Errorf("the row of the organisation reached whole opened %+v", a.conversation)
+	}
+}
+
 // The way back is the pane's alone: who went to the list is in the messages,
 // and Esc goes where it goes there.
 func TestTheWayBackToTheInboxEndsWithThePane(t *testing.T) {
