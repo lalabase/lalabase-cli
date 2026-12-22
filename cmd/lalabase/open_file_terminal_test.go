@@ -94,7 +94,6 @@ func TestPTYOpenFromAConversationOverSSHStartsNothing(t *testing.T) {
 			}
 			asked := len(f.Requests())
 			c.act(t, keyEnter, width, "No browser can be opened here")
-			c.act(t, "w", width, "No browser can be opened here", "> test_document.pdf")
 			if n := len(f.Requests()) - asked; n != 0 {
 				t.Fatalf("opening sent %d requests", n)
 			}
@@ -102,6 +101,12 @@ func TestPTYOpenFromAConversationOverSSHStartsNothing(t *testing.T) {
 			c.act(t, keyEsc, width, "> Angebot Relaunch", "esc organisations")
 			c.act(t, keyDown+keyDown+keyDown+keyDown+keyDown, width, "> Conversation 6")
 			c.act(t, keyEnter, width, "floor plan.pdf", "tab next file")
+			// The notice stood with the conversation before, so what w brings is
+			// its own.
+			if c.screenShows(width, "No browser can be opened here") {
+				t.Fatalf("the notice of another conversation:\n%s", c.bytes())
+			}
+			c.act(t, "w", width, "No browser can be opened here")
 			c.act(t, keyTab, width, "> floor plan.pdf")
 			c.act(t, keyTab, width, "> offer.pdf")
 			c.act(t, keyTab, width, "> floor plan.pdf")

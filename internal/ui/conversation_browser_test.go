@@ -251,15 +251,20 @@ func TestTabNeedsAFileAndALauncher(t *testing.T) {
 	if got := h.tabTo(); got != "" || h.offers(OpenList) {
 		t.Fatalf("marked %q", got)
 	}
+	// No id, an empty one, or a file on a system entry, which the pane does
+	// not show: none of them is a stop.
 	h.f.setTalk(nil, func(string) transport.Answer {
 		return objectAnswer(postsOf(
-			api.ConversationPost{Files: []api.Attachment{{Filename: "nameless.txt"}}},
+			api.ConversationPost{Files: []api.Attachment{{Filename: "nameless.txt"}, {ID: strPtr(""), Filename: "empty.txt"}}},
 			api.ConversationPost{Kind: api.PostSystem, Files: []api.Attachment{{ID: strPtr(talkFileID(1)), Filename: "of a system entry.txt"}}},
 		))
 	})
 	h.openTalk(orgA, talkUntitled)
 	if h.offers(NextArea) {
 		t.Fatalf("with files nobody can open: %q", helpText(h.m))
+	}
+	if got := h.tabTo(); got != "" || h.offers(OpenList) {
+		t.Fatalf("marked %q", got)
 	}
 }
 
@@ -380,6 +385,33 @@ func TestTheEdgesOfTheSightOfAMark(t *testing.T) {
 			t.Errorf("%s: marked %q", c.name, got)
 		}
 		top, _ = h.paneTop()
+	}
+}
+
+// With no file from the pane's first line on, the last one above it is next,
+// and one just above the pane is brought into sight too.
+func TestTabBringsTheFileJustAboveThePaneIntoSight(t *testing.T) {
+	t.Parallel()
+
+	h := newMessagesHarness(t)
+	h.withLauncher()
+	h.f.setTalk(nil, filesTalk(28, 3, 14))
+	h.openTalk(orgA, talkUntitled)
+	h.feed(tea.WindowSizeMsg{Width: 120, Height: 24})
+	h.up()
+	h.tabTo()
+	if got := h.tabTo(); got != "file 14.txt" {
+		t.Fatalf("marked %q", got)
+	}
+	d := h.m.app.conversation
+	top, _ := h.paneTop()
+	line := d.wrap.files[1].line
+	h.m.scrollObject(h.m.geometry(), line+1-top)
+	if top, _ = h.paneTop(); top != line+1 {
+		t.Fatalf("the top is line %d, not %d", top, line+1)
+	}
+	if got := h.tabTo(); got != "file 14.txt" {
+		t.Fatalf("marked %q", got)
 	}
 }
 

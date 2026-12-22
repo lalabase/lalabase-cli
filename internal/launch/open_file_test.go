@@ -210,8 +210,10 @@ func TestOpenFileNameNeverReachesTheAddress(t *testing.T) {
 
 func TestOpenFileWithABadIDStartsNothing(t *testing.T) {
 	l, calls := openLauncher(t, Config{}, nil)
+	// The conversation is a good one: the file's id alone is bad.
+	talk := Ticket{Org: fileOrg, ID: fileTalk}
 	for _, kind := range []FileKind{TicketFile, CommentFile, MessageFile} {
-		if d := openDone(t, l, File{Kind: kind, Post: filePost, ID: "../x"}); d.Kind != NotHandedOver || d.Action != OpenFileAction {
+		if d := openDoneFor(t, l, talk, File{Kind: kind, Post: filePost, ID: "../x"}); d.Kind != NotHandedOver || d.Action != OpenFileAction {
 			t.Fatalf("done = %+v", d)
 		}
 	}
