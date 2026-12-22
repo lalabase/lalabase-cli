@@ -312,6 +312,15 @@ func (a *app) issueMessageCounts() tea.Cmd {
 	return a.issue(gateway.Organisations, key, forMessages, queue.User)
 }
 
+// startMessageCounts is that read at the start (N9), where the server has the
+// list.
+func (a *app) startMessageCounts() tea.Cmd {
+	if !a.messagesOn() {
+		return nil
+	}
+	return a.issueMessageCounts()
+}
+
 func (a *app) setMessageCount(org string, c count) {
 	if c.seq > a.messageCounts[org].seq {
 		a.messageCounts[org] = c

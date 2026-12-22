@@ -36,7 +36,6 @@ func TestPTYMessagesFlow(t *testing.T) {
 			c.act(t, keyDown+keyDown, width, "Mallory", "voice.pdf", "1 new")
 			c.act(t, "]", width, "> Conversation 26", "All organisations › Messages · page 2 of 2")
 			c.act(t, "R", width, "> Conversation 26")
-			// The list told every organisation's count.
 			c.act(t, keyEsc, width, unreadCount(width, 4), "enter open messages")
 			c.moveTo(t, keyDown, width, "Nordlicht GmbH", "Messages", 2)
 			c.act(t, keyEnter, width, "> Angebot Relaunch", "Nordlicht GmbH › Messages · page 1 of 2")
@@ -62,7 +61,8 @@ func TestPTYMessagesFlow(t *testing.T) {
 					pages = append(pages, fmt.Sprintf("%v %v", r.Args["organisation_ids[]"], r.Args["page"]))
 				}
 			}
-			if want := []string{"<nil> 1", "<nil> 2", "<nil> 2", orgA + " 1", inboxfixture.OrgB + " 1"}; !slices.Equal(pages, want) {
+			// The first is the start's, for the counts (N9).
+			if want := []string{"<nil> 1", "<nil> 1", "<nil> 2", "<nil> 2", orgA + " 1", inboxfixture.OrgB + " 1"}; !slices.Equal(pages, want) {
 				t.Fatalf("the conversations were read as %q, want %q", pages, want)
 			}
 			noConversationOnDisk(t, home)
@@ -97,7 +97,7 @@ func TestPTYConversationFlow(t *testing.T) {
 			c.expect(t, "the line of what is new", width, "2 new")
 			if err := c.until("the read mark and the counts after it", readyLimit, func() bool {
 				reads := conversationReads(f)
-				return reads["conversations.read"] == 1 && reads["conversations.list"] == 2
+				return reads["conversations.read"] == 1 && reads["conversations.list"] == 3
 			}); err != nil {
 				t.Fatal(err)
 			}

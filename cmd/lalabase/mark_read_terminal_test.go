@@ -201,14 +201,15 @@ func TestPTYMarkReadFlow(t *testing.T) {
 				}
 			}
 			// The whole run: the start (/me, initialize, tools/list,
-			// /organisations, the counters), A's page 1, three reads of
+			// /organisations, the counters, the counts of messages, N9), A's
+			// page 1, three reads of
 			// ticket #6 over REST (the open, comments page 2, attachments
 			// page 2), its booked time (S6, read with the open), the write,
 			// the two reloads.
 			if way := viewWay(f); way != "rest" {
 				t.Fatalf("the ticket went over %q", way)
 			}
-			if n := len(f.Requests()); n != 13 {
+			if n := len(f.Requests()); n != 14 {
 				var lines []string
 				for _, r := range f.Requests() {
 					lines = append(lines, fmt.Sprintf("%s %s %s %v", r.Method, r.Path, r.Tool, r.Args))
