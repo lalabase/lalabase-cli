@@ -217,7 +217,9 @@ navigation again.
   the list like any other: the server does not mark them.
   The number beside the entry is that of the conversations with something
   unread. It is "?" until a list was read, as the start asks for none; the
-  list of all organisations fills in all of them. An unread message may
+  list of all organisations fills in all of them, but for one the token
+  reads no conversation in, which keeps its "?". From then on `R` in the
+  chooser reads them again with the inbox's (one request more). An unread message may
   count in the inbox too, where the server also sends a notification of it.
   A conversation belongs to no project, so a token that reaches only some
   projects of an organisation reads none there, and an empty list says so.

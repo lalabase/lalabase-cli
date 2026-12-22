@@ -173,19 +173,13 @@ func TestMessagePagesRefreshAndTheRememberedPosition(t *testing.T) {
 	t.Parallel()
 
 	h := newMessagesHarness(t)
-	// The inbox is left as it always is: its page and row are remembered. R in the
-	// chooser stays the directory's.
+	// The inbox is left as it always is: its page and row are remembered.
 	h.start()
 	h.drive(h.choose(orgA))
 	h.drive(h.press("]"))
 	h.press("down")
 	row := h.m.app.active.selected
 	h.drive(h.chooseMessages(orgA))
-	h.m.focus = view.Navigation
-	h.drive(h.press("R"))
-	if len(h.f.conversationReads()) != 1 {
-		t.Fatal("R in the chooser read the messages")
-	}
 	h.drive(h.choose(orgA))
 	if v := h.m.app.active; v == nil || v.page != 2 || v.selected != row {
 		t.Fatalf("the inbox forgot its place: %+v", v)
@@ -218,7 +212,7 @@ func TestMessagePagesRefreshAndTheRememberedPosition(t *testing.T) {
 	}
 	reads := len(h.f.conversationReads())
 	reload := h.chooseMessages(orgA)
-	if v := h.m.app.messages; v.page != 2 || v.selected != selected || !v.cached || len(v.rows) != 5 {
+	if v := h.m.app.messages; v.page != 2 || v.selected != selected || !v.cached || len(v.rows) != 5 || !strings.HasSuffix(h.m.context().String(), "page 2 of 2") {
 		t.Fatalf("the position was not kept, or not shown from memory: %+v", v)
 	}
 	h.drive(reload)
@@ -421,19 +415,29 @@ func TestAMessagePagePastTheEndGoesToTheLast(t *testing.T) {
 	h := newMessagesHarness(t)
 	h.openMessages(orgA)
 	h.drive(h.press("]"))
+	h.press("right")
 	h.serveConversations(map[string][]api.ConversationRow{orgA: conversationRows(t, orgA)[:7]})
 	h.drive(h.press("R"))
 	v := h.m.app.messages
-	if v.page != 1 || v.key.Page != 1 || len(v.rows) != 7 || !v.known || v.err.String() != "" {
+	if h.m.focus != view.List || v.page != 1 || v.key.Page != 1 || len(v.rows) != 7 || !v.known || v.err.String() != "" {
 		t.Fatalf("%+v", v)
 	}
 	if _, ok := h.m.app.store.Get(h.m.app.messagesKey(orgA, 2)); ok {
 		t.Fatal("the page past the end stayed in memory")
 	}
+	// Emptied while its second page was shown, from the pane: page 1, the
+	// focus on the list.
+	h.serveConversations(map[string][]api.ConversationRow{orgA: conversationRows(t, orgA)})
+	h.drive(h.press("R"))
+	h.drive(h.press("]"))
+	h.press("right")
 	h.serveConversations(map[string][]api.ConversationRow{orgA: {}})
 	h.drive(h.press("R"))
 	if got := h.m.listColumn().Notice.String(); got != "No conversations." || messageCountShown(h.m, orgA) != "0" {
 		t.Fatalf("notice %q", got)
+	}
+	if got := h.m.context().String(); h.m.focus != view.List || !strings.HasSuffix(got, "page 1 of 1") {
+		t.Fatalf("focus %d at %q", h.m.focus, got)
 	}
 }
 
@@ -455,8 +459,20 @@ func TestAMessagePageIsCorrectedOnceAndCheckedFromMemory(t *testing.T) {
 	if v := a.messages; len(h.f.conversationReads()) != 2 || v.page != 2 || len(v.rows) != 0 || !strings.Contains(h.m.listColumn().Notice.String(), "R") {
 		t.Fatalf("%d reads, %+v", len(h.f.conversationReads()), v)
 	}
+	// R goes on after such a stop, with a correction of its own; while the last
+	// page is read nothing is said to be known.
+	h.f.setConversations(answerConversations(map[string][]api.ConversationRow{orgA: conversationRows(t, orgA)[:3]}))
+	follow := h.feed(h.press("R")())
+	if v := a.messages; v.page != 1 || v.known || !v.loading || h.m.listColumn().Notice.String() != "Loading…" {
+		t.Fatalf("while following: %q, %+v", h.m.listColumn().Notice.String(), v)
+	}
+	h.drive(follow...)
+	if v := a.messages; len(v.rows) != 3 || v.err.String() != "" {
+		t.Fatalf("R stopped at once: %+v", v)
+	}
 	h.serveConversations(map[string][]api.ConversationRow{orgA: conversationRows(t, orgA)})
 	h.drive(h.press("R"))
+	h.drive(h.press("]"))
 	second, ok := a.store.Get(a.messagesKey(orgA, 2))
 	if !ok || len(a.messages.rows) != 5 {
 		t.Fatalf("%+v", a.messages)
@@ -530,6 +546,59 @@ func TestTheMessageCountsFollowTheNewestAnswer(t *testing.T) {
 	h.drive(h.chooseMessages(orgA))
 	if v := h.m.app.messages; count(orgA) != "?" || len(v.rows) != 0 || v.selected != "" || h.m.objectColumn().Text.String() != "No item opened" {
 		t.Fatalf("A %s, %+v", count(orgA), v)
+	}
+}
+
+// R in the chooser reads the counts of the messages again as it reads the
+// inbox's, from a list of all organisations, whatever is open; but not before
+// a list was read once: the start and an R after it ask for none.
+func TestRInTheChooserReadsTheMessageCountsAgain(t *testing.T) {
+	t.Parallel()
+
+	h := newMessagesHarness(t)
+	h.start()
+	h.m.focus = view.Navigation
+	h.drive(h.press("R"))
+	if got := h.f.conversationReads(); len(got) != 0 {
+		t.Fatalf("read before a list was opened: %+v", got)
+	}
+	h.drive(h.chooseMessages(orgA))
+	rows := conversationRows(t, orgA)
+	for i := range rows {
+		rows[i].Unread = 0
+	}
+	h.serveConversations(map[string][]api.ConversationRow{orgA: rows, orgB: conversationRows(t, orgB)})
+	h.press("esc")
+	h.drive(h.press("R"))
+	got := h.f.conversationReads()
+	if len(got) != 2 || got[1] != (api.ConversationQuery{Page: 1, PerPage: 25}) {
+		t.Fatalf("reads %+v", got)
+	}
+	for org, want := range map[string]string{"": "1", orgA: "0", orgB: "1"} {
+		if got := messageCountShown(h.m, org); got != want {
+			t.Errorf("%q: %s, want %s", org, got, want)
+		}
+	}
+	if v := h.m.app.messages; v.org != orgA || len(v.rows) != 25 || v.rows[0].Unread != 2 || v.loading {
+		t.Fatalf("the open list took the answer: %+v", v)
+	}
+	// Leaving the messages does not take that read back.
+	h.serveConversations(map[string][]api.ConversationRow{orgA: conversationRows(t, orgA)})
+	reads := len(h.f.conversationReads())
+	again, twice := h.press("R"), h.press("R")
+	waiting := 0
+	for _, w := range h.m.app.waiters {
+		if w.ticket.Key == h.m.app.messagesKey("", 1) {
+			waiting++
+		}
+	}
+	h.choose(orgA)
+	h.drive(again, twice)
+	if got := h.f.conversationReads(); waiting != 1 || len(got) != reads+1 {
+		t.Fatalf("R twice: %d waiters, %d reads", waiting, len(got)-reads)
+	}
+	if got := messageCountShown(h.m, ""); got != "3" {
+		t.Fatalf("after leaving: %s", got)
 	}
 }
 

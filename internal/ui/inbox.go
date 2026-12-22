@@ -399,7 +399,8 @@ type refreshRead struct {
 // come by themselves), with the page or the section in view, so R from a
 // failed page reads the page, not only the counters. Healthy: the ticket
 // opened from a notification, the active page, the section; from the
-// chooser the directory, the counters and the agents' failed titles.
+// chooser the directory, the counters (the messages' too, once a list of them
+// was read) and the agents' failed titles.
 func (m Model) refreshPlan() []refreshRead {
 	a := m.app
 	if a.expired {
@@ -461,6 +462,9 @@ func (m Model) refreshPlan() []refreshRead {
 	}
 	if a.steps[stepCounters].state == ready {
 		plan = append(plan, counters)
+	}
+	if len(a.messageCounts) > 0 && a.messagesOn() {
+		plan = append(plan, refreshRead{!a.pending(a.messagesKey("", 1)), a.issueMessageCounts})
 	}
 	return append(plan, titles)
 }

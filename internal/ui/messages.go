@@ -188,7 +188,7 @@ func (a *app) refreshMessages() tea.Cmd {
 
 // receiveMessages applies a page through the one way any result takes
 // (receive: the waiter, the scope, the filing): the counts first, whatever is
-// open meanwhile, then the view of the key.
+// open meanwhile (issueMessageCounts), then the view of the key.
 func (m Model) receiveMessages(r gateway.ConversationsResult) (Model, tea.Cmd) {
 	a := m.app
 	d, ok := m.receive(r)
@@ -286,6 +286,19 @@ func (a *app) countMessages(seq uint64, key cache.Key, p api.ConversationPage) {
 	for id, c := range seen {
 		a.setMessageCount(id, c)
 	}
+}
+
+// issueMessageCounts reads the list of all organisations for the counts it
+// carries, in the counters' area, whatever list is open. Before a list was
+// read nothing is counted and nothing is read: the start keeps its five
+// requests, and an R after it adds none. A read already out is not issued
+// again.
+func (a *app) issueMessageCounts() tea.Cmd {
+	key := a.messagesKey("", 1)
+	if a.pending(key) {
+		return nil
+	}
+	return a.issue(gateway.Organisations, key, forMessages, queue.User)
 }
 
 func (a *app) setMessageCount(org string, c count) {
