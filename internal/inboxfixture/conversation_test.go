@@ -290,6 +290,10 @@ func TestAReplyIsWrittenOnce(t *testing.T) {
 	if before.State != "open" || ans.Reason != "alone" || after.State != "alone" {
 		t.Errorf("%q, refused as %q, then %q", before.State, ans.Reason, after.State)
 	}
+	// Nobody leaves the others.
+	if _, ans := r.PostToConversation(ctx, id, "Yes", "", "key-00000007"); !ans.OK() {
+		t.Errorf("another conversation in refusals: %v %q", ans.Class, ans.Reason)
+	}
 }
 
 // recordedRefusal is the body the core answered a case of a write with.

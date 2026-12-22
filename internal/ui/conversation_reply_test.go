@@ -206,10 +206,23 @@ func TestAReplyBehindMessagesThePaneLacks(t *testing.T) {
 
 	// The pane has what came behind the box, the head does not: the reply
 	// follows the last message held, and the head is read again all the same.
+	// The mark waits for it, so it goes out counting the conversation as
+	// unread, and the counts it changed are asked again.
 	h = newReadingHarness(t)
 	h.openTalk(orgA, talkOffer)
 	h.writeReply("Yes.")
-	h.f.say(talkOffer, "Behind the box.")
+	came := h.f.say(talkOffer, "Behind the box.")
+	h.f.mu.Lock()
+	head := h.f.conversation
+	h.f.conversation = func(id string) transport.Answer {
+		c, ans := api.DecodeConversationREST(head(id))
+		if !ans.OK() || id != talkOffer || c.ReadPosition >= came.Position {
+			return head(id)
+		}
+		c.Unread = 1
+		return headAnswer(c)
+	}
+	h.f.mu.Unlock()
 	h.drive(h.m.app.readPosts(h.m.app.conversation))
 	h.f.setConversations(func(api.ConversationQuery) transport.Answer {
 		return transport.Answer{Class: transport.Temporary, Status: 503, Sent: true}
@@ -218,6 +231,9 @@ func TestAReplyBehindMessagesThePaneLacks(t *testing.T) {
 	h.drive(h.press("ctrl+s"))
 	if !h.endsWith("Behind the box.", "", "Anna Albers (you)", "Yes.") || heads(h) != before+1 || h.f.readTo(talkOffer) != 6 {
 		t.Errorf("%d head reads, was %d, read to %d\n%s", heads(h), before, h.f.readTo(talkOffer), h.talkText())
+	}
+	if c := h.m.app.conversationMarks[talkOffer]; c == nil || !c.unread || c.position != 6 || h.m.app.messageCounts[orgA].known {
+		t.Errorf("the mark %+v, counts %+v", c, h.m.app.messageCounts[orgA])
 	}
 
 	h = newReadingHarness(t)
