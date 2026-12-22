@@ -651,7 +651,7 @@ func (m Model) objectBindings() []binding {
 		if d != nil && a.deps.Launcher != nil && d.hasFiles() {
 			out = append(out, binding{NextArea, uitext.TabKey, uitext.NextFileHelp})
 		}
-		if _, _, ok := m.fileTarget(); ok {
+		if m.fileMarked() {
 			out = append(out, binding{OpenList, uitext.EnterKey, uitext.OpenFileHelp})
 		}
 		out = append(out, m.pageBinding()...)

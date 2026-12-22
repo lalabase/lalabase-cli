@@ -158,7 +158,7 @@ func TestAFootStaysUnderTheText(t *testing.T) {
 	}
 	c := text("one", "two", "three", "four", "five", "six")
 	c.Offset = len(c.Wrapped)
-	c.Foot = []present.FootLine{{Text: present.NewInline("said"), TextStyle: present.NoticeProblem}, {Lead: present.NewInline("|"), Text: present.NewInline("write")}}
+	c.Foot = []present.MetaLine{{Text: present.NewInline("said"), Style: present.NoticeProblem}, {Lead: present.NewInline("|"), Text: present.NewInline("write")}}
 	line := strings.Repeat(rule, 20)
 	if got := plain(content(c, 20, 6, true, ansi.WcWidth)); !slices.Equal(got, []string{"four", "five", "six", line, "said", "|write"}) {
 		t.Fatalf("under a long text: %q", got)

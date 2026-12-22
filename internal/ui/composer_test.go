@@ -476,14 +476,14 @@ func TestWhatTheFieldSaysStandsAboveItsText(t *testing.T) {
 	h.feed(tea.WindowSizeMsg{Width: 60, Height: 24})
 	h.f.answerReplies(func() transport.Answer { return replyLost }, false)
 	out := h.reply("Thursday.")
-	if got := h.m.objectColumn().Foot; len(got) != 2 || got[0].Text.String() != "Sending…" || got[0].TextStyle != present.NoticeWaiting {
+	if got := h.m.objectColumn().Foot; len(got) != 2 || got[0].Text.String() != "Sending…" || got[0].Style != present.NoticeWaiting {
 		t.Fatalf("on its way: %q", h.foot())
 	}
 	h.f.setTalk(func(string) transport.Answer { return failing(transport.Temporary, 503) }, func(string) transport.Answer { return failing(transport.Temporary, 503) })
 	h.withoutWaiting()
 	h.drive(out)
 	foot := h.m.objectColumn().Foot
-	if len(foot) != 3 || foot[0].TextStyle != present.NoticeProblem || foot[1].TextStyle != present.NoticeProblem || foot[2].Text.String() != "Thursday."+caret() {
+	if len(foot) != 3 || foot[0].Style != present.NoticeProblem || foot[1].Style != present.NoticeProblem || foot[2].Text.String() != "Thursday."+caret() {
 		t.Fatalf("not clear: %q", h.foot())
 	}
 	if said := foot[0].Text.String() + " " + foot[1].Text.String(); strings.Join(strings.Fields(said), " ") != h.fieldLine() || !strings.HasSuffix(said, "Ctrl+R reads it again.") {

@@ -52,9 +52,9 @@ const (
 	// beside the conversation; a lower one shows the conversation alone, with
 	// the keys it has elsewhere.
 	composerFrom = 12
-	// composerLines is the most the field takes, composerNote what is said
+	// composerLines is the most the field takes, composerNoteLines what is said
 	// above it.
-	composerLines, composerNote = 6, 3
+	composerLines, composerNoteLines = 6, 3
 	// samePress: an Enter this soon after a text came into sight that the person
 	// did not just write is not about it. One that was left in the field shows
 	// with the Enter that opened the conversation, which may be held or bounce;
@@ -247,10 +247,10 @@ func (m Model) sendReply(d *conversationDetail, c *composer) tea.Cmd {
 		c.refusal = uitext.Fill(uitext.ReplyTooLong, n, messageLimit)
 		return nil
 	}
-	c.sent, c.refusal, c.entry = c.entry.Value(), present.Inline{}, newComposer().entry
+	c.sent, c.refusal, c.entry = c.entry.Value(), present.Inline{}, textentry.New(messageLimit, true)
 	seen, _ := a.newestSeen(d)
 	target := DialogTarget{Ticket: d.id, Organisation: d.head.key.Organisation, Title: a.conversationName(d.head.record.ConversationHead)}
-	return a.sendOnTicket(w, Submission{Target: target, Values: []string{text}}, gateway.WriteTicket{Value: text, Seen: seen.ID, Position: seen.Position})
+	return a.sendOnTicket(w, Submission{Target: target}, gateway.WriteTicket{Value: text, Seen: seen.ID, Position: seen.Position})
 }
 
 // giveBack puts a text that was not sent, or of which nobody knows, back into
@@ -283,14 +283,14 @@ func (a *app) composerNote(id string, c *composer) (present.Inline, present.Styl
 	case c.refusal.String() != "":
 		return c.refusal, present.NoticeProblem
 	case op != nil && !op.unclear:
-		return uitext.Inline(uitext.ReplySending), present.NoticeWaiting
+		return uitext.Inline(uitext.DialogSending), present.NoticeWaiting
 	}
 	return present.Inline{}, present.Plain
 }
 
 // composerFoot is the field at the foot of the pane, nil without one: what it
 // has to say, then its text, or what it is for while it is empty.
-func (m Model) composerFoot() []present.FootLine {
+func (m Model) composerFoot() []present.MetaLine {
 	d := m.composed()
 	if d == nil {
 		return nil
@@ -300,10 +300,10 @@ func (m Model) composerFoot() []present.FootLine {
 	if c == nil {
 		c = newComposer()
 	}
-	var foot []present.FootLine
+	var foot []present.MetaLine
 	if text, style := a.composerNote(d.id, c); text.String() != "" {
-		for _, line := range view.Fold(text.String(), m.composerWidth(), composerNote, m.widthMethod) {
-			foot = append(foot, present.FootLine{Text: present.NewInline(line), TextStyle: style})
+		for _, line := range view.Fold(text.String(), m.composerWidth(), composerNoteLines, m.widthMethod) {
+			foot = append(foot, present.MetaLine{Text: present.NewInline(line), Style: style})
 		}
 	}
 	caret := " "
@@ -311,10 +311,10 @@ func (m Model) composerFoot() []present.FootLine {
 		caret = uitext.Inline(uitext.DialogCaret).String()
 	}
 	if c.entry.Value() == "" {
-		return append(foot, present.FootLine{Lead: present.NewInline(caret), Text: uitext.Inline(uitext.ComposerHint), TextStyle: present.Faint})
+		return append(foot, present.MetaLine{Lead: present.NewInline(caret), Text: uitext.Inline(uitext.ComposerHint), Style: present.Faint})
 	}
 	for _, line := range c.entry.Lines(caret, uitext.Inline(uitext.Ellipsis).String()) {
-		foot = append(foot, present.FootLine{Text: present.NewInline(line)})
+		foot = append(foot, present.MetaLine{Text: present.NewInline(line)})
 	}
 	return foot
 }

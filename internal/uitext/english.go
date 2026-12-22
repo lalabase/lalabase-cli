@@ -473,7 +473,6 @@ const (
 	ReplyUnclearNotice
 	// N10: the field of the next message, and its keys.
 	ComposerHint
-	ReplySending
 	ReplyNotYet
 	ReplyTooLong
 	ShiftEnterKey
@@ -757,7 +756,7 @@ var english = map[ID]string{
 	ReplyUnclearNotRead: "Not clear whether it was sent; the conversation could not be read. Ctrl+R reads it again.",
 	ReplyUnclear:        "Not clear whether it was sent; check the conversation above",
 	ReplyUnclearNotice:  "Not clear whether it was sent in %s; check the conversation",
-	ComposerHint:        "Write a message\u2026", ReplySending: "Sending\u2026", ReplyNotYet: "Not sent; the conversation is not read yet",
+	ComposerHint:        "Write a message\u2026", ReplyNotYet: "Not sent; the conversation is not read yet",
 	ReplyTooLong:  "Not sent; %d characters, at most %d",
 	ShiftEnterKey: "shift+enter", CtrlJKey: "ctrl+j", CtrlPageKey: "ctrl+u/ctrl+d", CtrlRKey: "ctrl+r", CtrlOKey: "ctrl+o",
 	NoReplyAlone:  "No reply possible; nobody else is here.",

@@ -491,7 +491,7 @@ func footLines(c present.Column, width, most int, method ansi.Method) []string {
 	}
 	lines := []string{quietLine.Render(strings.Repeat(rule, width))}
 	for _, l := range c.Foot {
-		lines = append(lines, screenLine{{text: l.Lead.String(), style: l.LeadStyle}, {text: l.Text.String(), style: l.TextStyle}}.render(width, method))
+		lines = append(lines, screenLine{{text: l.Lead.String(), style: l.LeadStyle}, {text: l.Text.String(), style: l.Style}}.render(width, method))
 	}
 	return lines[max(0, len(lines)-max(0, most)):]
 }
