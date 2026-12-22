@@ -388,7 +388,8 @@ navigation again.
   focus stays in the pane (a look at the agents with `A` keeps it); once it was
   in the list, `Esc` is the messages' own. It is marked as read as anywhere (N3),
   and the server reads the row with it, so the row has left the notifications you
-  come back to; `r` on the row still marks it without opening anything.
+  come back to, and the cursor is on the one that followed it; `r` on the row
+  still marks it without opening anything.
 * **People (P1).** On a server whose `/me` lists `all_people.list` (REST API
   1.19) "All organisations" has a People entry, as the web app has its page
   above the organisations; a single organisation has none. `Enter` reads the
@@ -690,9 +691,11 @@ navigation again.
   read begun before brings nothing old back), make their counters unknown
   and read the counters and the page shown once more; the counts are the
   server's, never counted down by the client, and a row missing from the
-  reloaded page proves nothing. After the reads landed an explicit `r` on
-  an unknown or refused target is a new operation with a new key; `R`
-  reads, it never writes. A 401 on a write ends the session, also when its
+  reloaded page proves nothing. When the row has left, the cursor goes to the
+  one that followed it (at the end of a page to the row that moved up, else to
+  the one before), so `r` again is about the next notification. After the reads
+  landed an explicit `r` on an unknown or refused target is a new operation with
+  a new key; `R` reads, it never writes. A 401 on a write ends the session, also when its
   target was left meanwhile.
 * **Booking time (K6).** `b` on the ticket in the focused pane opens a box
   with two fields: the duration, required, and an internal note. The booking

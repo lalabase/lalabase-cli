@@ -269,7 +269,7 @@ func (m Model) correctPage() (Model, tea.Cmd) {
 // the return to it.
 func (a *app) remember() {
 	if v := a.active; v != nil {
-		a.remembered[v.org] = position{page: v.page, selected: v.selected}
+		a.remembered[v.org] = position{page: v.page, selected: v.selected, order: v.order}
 	}
 }
 
@@ -300,7 +300,7 @@ func (m Model) activate(org string) (Model, tea.Cmd) {
 	if o := a.organisation(org); o != nil {
 		name = o.Name
 	}
-	a.active = &inboxView{org: org, name: name, page: page, key: a.inboxKey(org, page), selected: pos.selected}
+	a.active = &inboxView{org: org, name: name, page: page, key: a.inboxKey(org, page), selected: pos.selected, order: pos.order}
 	m.focus = view.List
 	return m, a.load()
 }

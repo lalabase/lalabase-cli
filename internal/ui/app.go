@@ -2,6 +2,7 @@ package ui
 
 import (
 	"context"
+	"slices"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
@@ -119,6 +120,8 @@ const (
 type position struct {
 	page     int
 	selected string
+	// order is the inbox's alone (inboxView).
+	order []string
 }
 
 // inboxView is the active inbox: one organisation (or all), one page.
@@ -134,6 +137,9 @@ type inboxView struct {
 	status
 	selected, opened     string // notification ids
 	offset, detailOffset int
+	// order is the ids of the page as the cursor last stood on it, which say
+	// what followed its row once that has left.
+	order []string
 	// corrected: the one page correction after a shrink was done; an
 	// explicit R frees it again.
 	corrected bool
@@ -152,17 +158,41 @@ func (v *inboxView) index(id string) int {
 }
 
 // reselect keeps the selected row by its id when it is still there, else
-// takes the first; opened details whose row is gone are closed.
+// takes the one that followed it; opened details whose row is gone are closed.
 func (v *inboxView) reselect() {
 	if v.index(v.selected) < 0 {
-		v.selected = ""
-		if len(v.rows) > 0 {
-			v.selected = v.rows[0].ID
-		}
+		v.selected = v.successor()
+	}
+	v.order = make([]string, len(v.rows))
+	for i, row := range v.rows {
+		v.order[i] = row.ID
 	}
 	if v.opened != "" && v.index(v.opened) < 0 {
 		v.opened = ""
 	}
+}
+
+// successor is the row the cursor goes to when its own has left, most often
+// because it was marked as read: the next one below that is still there, so that
+// r again is about the next row and not about one nobody looked at. Below the
+// last of them it is the row that moved up. The first where nothing is known.
+func (v *inboxView) successor() string {
+	if len(v.rows) == 0 {
+		return ""
+	}
+	if at := slices.Index(v.order, v.selected); at >= 0 {
+		for _, id := range v.order[at+1:] {
+			if v.index(id) >= 0 {
+				return id
+			}
+		}
+		for _, id := range slices.Backward(v.order[:at]) {
+			if i := v.index(id); i >= 0 {
+				return v.rows[min(i+1, len(v.rows)-1)].ID
+			}
+		}
+	}
+	return v.rows[0].ID
 }
 
 // app is the state of one session.

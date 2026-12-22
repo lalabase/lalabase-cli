@@ -2,6 +2,7 @@ package ui
 
 import (
 	"reflect"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -18,6 +19,63 @@ import (
 )
 
 // Mark as read (C1f). Every test names the change it would miss.
+
+// A row marked as read leaves the list and the cursor goes to the one that
+// followed: r again is about the next row, never about one far above that nobody
+// looked at. At the end of a page the row that moved up takes the place, on the
+// last page the one before.
+func TestTheCursorGoesOnAfterAMark(t *testing.T) {
+	t.Parallel()
+
+	h := newHarness(t)
+	h.start()
+	h.drive(h.choose(""))
+	a := h.m.app
+	rows := slices.Clone(a.active.rows)
+	on := func(when, want string) {
+		t.Helper()
+		if a.active.selected != want || h.m.focus != view.List {
+			t.Fatalf("%s: the cursor on %s at %d, want %s; focus %d", when, a.active.selected, a.active.index(a.active.selected), want, h.m.focus)
+		}
+	}
+	for range 3 {
+		h.press("down")
+	}
+	h.drive(h.press("r"))
+	on("after r", rows[4].ID)
+	h.drive(h.press("r"))
+	on("after r again", rows[5].ID)
+	h.drive(h.press("enter"))
+	h.drive(h.press("r"))
+	on("after r in the details", rows[6].ID)
+	if got := h.f.executed(); !slices.Equal(got, []string{rows[3].ID, rows[4].ID, rows[5].ID}) {
+		t.Fatalf("marked %q", got)
+	}
+
+	// The last row of a full page, and of the last one.
+	for range 30 {
+		h.press("down")
+	}
+	last := len(a.active.rows) - 1
+	h.drive(h.press("r"))
+	on("after the page's last row", a.active.rows[last].ID)
+	h.drive(h.press("]"))
+	for range 30 {
+		h.press("down")
+	}
+	before := a.active.rows[len(a.active.rows)-2].ID
+	h.drive(h.press("r"))
+	on("after the last row of all", before)
+
+	// New rows above do not move it, and what else has left is passed over.
+	h.drive(h.press("["))
+	h.press("down")
+	h.f.execute(a.active.rows[0].ID)
+	h.f.execute(a.active.rows[2].ID)
+	next := a.active.rows[3].ID
+	h.drive(h.press("r"))
+	on("after three rows left", next)
+}
 
 // 1. Permission: read_only false offers r, true hides and refuses it, a
 // missing field is unknown and hides it, a server without the tool hides
