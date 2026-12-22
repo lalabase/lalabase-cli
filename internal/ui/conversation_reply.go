@@ -96,11 +96,13 @@ func (m Model) pressReply() Model {
 // afterReply follows a confirmed reply (r) and one nobody knows the end of
 // (nil). A confirmed one stands in the pane from its answer where it follows
 // the last message held; else, and where nobody knows, what came after that one
-// is read. Where somebody else wrote in between, how much is unread is the
-// head's to say, read again before a mark of it goes out. What the memory holds of the conversation and of the lists it is in
-// is older than the reply and goes; a read of them on its way starts over. The
-// lists and the counts are read again, the inbox where the server read the
-// conversation's row in it with the message the person had seen.
+// is read. Where the reply does not follow the last post the head knew of,
+// somebody else wrote in between: how much is unread is the head's to say, read
+// again before a mark of it goes out. What the memory holds of the conversation
+// and of the lists it is in is older than the reply and goes; a read of them on
+// its way starts over. The lists and the counts are read again, the inbox where
+// the server read the conversation's row in it with the message the person had
+// seen.
 func (a *app) afterReply(op *ticketOp, r *gateway.WriteResult) tea.Cmd {
 	key := a.conversationKey(op.org, op.ticket)
 	d := a.conversation
@@ -116,8 +118,7 @@ func (a *app) afterReply(op *ticketOp, r *gateway.WriteResult) tea.Cmd {
 	}
 	a.dropResources(key.Resource(), a.conversationPostsKey(op.org, op.ticket).Resource(), a.messagesKey(op.org, 1).Resource(), a.messagesKey("", 1).Resource())
 	if d != nil && r != nil {
-		posts := d.posts.page.Data
-		between = len(posts) == 0 || r.Post.Position > posts[len(posts)-1].Position+1
+		between = r.Post.Position != d.head.record.LastPostPosition+1
 		newer = !d.join(r.Post) || newer
 		inbox = r.Position > d.head.record.ReadPosition
 		d.head.record.ReadPosition = max(d.head.record.ReadPosition, r.Position)

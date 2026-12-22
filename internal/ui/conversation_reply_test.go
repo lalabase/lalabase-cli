@@ -194,14 +194,30 @@ func TestAReplyBehindMessagesThePaneLacks(t *testing.T) {
 			return transport.Answer{Class: transport.Temporary, Status: 503, Sent: true}
 		})
 	})
-	heads := func() int { return strings.Count(strings.Join(h.f.talkReads(), "\n"), "head "+talkOffer) }
-	reads, before := len(h.f.talkReads()), heads()
+	heads := func(h *harness) int { return strings.Count(strings.Join(h.f.talkReads(), "\n"), "head "+talkOffer) }
+	reads, before := len(h.f.talkReads()), heads(h)
 	h.drive(h.reply("Yes."))
 	if !h.endsWith("Ben Berger", "Meanwhile.", "", "Anna Albers (you)", "Yes.") || strings.Count(h.talkText(), "Yes.") != 1 {
 		t.Errorf("the pane:\n%s", h.talkText())
 	}
-	if got := h.f.talkReads()[reads:]; h.f.readTo(talkOffer) != 6 || !slices.Contains(h.f.talkReads(), "posts "+talkOffer+" 100 after 4") || heads() != before+1 {
+	if got := h.f.talkReads()[reads:]; h.f.readTo(talkOffer) != 6 || !slices.Contains(h.f.talkReads(), "posts "+talkOffer+" 100 after 4") || heads(h) != before+1 {
 		t.Errorf("read to %d, reads %q", h.f.readTo(talkOffer), got)
+	}
+
+	// The pane has what came behind the box, the head does not: the reply
+	// follows the last message held, and the head is read again all the same.
+	h = newReadingHarness(t)
+	h.openTalk(orgA, talkOffer)
+	h.writeReply("Yes.")
+	h.f.say(talkOffer, "Behind the box.")
+	h.drive(h.m.app.readPosts(h.m.app.conversation))
+	h.f.setConversations(func(api.ConversationQuery) transport.Answer {
+		return transport.Answer{Class: transport.Temporary, Status: 503, Sent: true}
+	})
+	before = heads(h)
+	h.drive(h.press("ctrl+s"))
+	if !h.endsWith("Behind the box.", "", "Anna Albers (you)", "Yes.") || heads(h) != before+1 || h.f.readTo(talkOffer) != 6 {
+		t.Errorf("%d head reads, was %d, read to %d\n%s", heads(h), before, h.f.readTo(talkOffer), h.talkText())
 	}
 
 	h = newReadingHarness(t)

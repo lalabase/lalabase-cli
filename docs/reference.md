@@ -289,8 +289,9 @@ navigation again.
     text goes alone.
     * **Sent,** when the answer is a message behind the one you had seen: it
       stands at the end of the pane from that answer, or, where somebody else
-      wrote in between, once what came since is read, and what the
-      conversation is with it, before its mark. The pane goes to its
+      wrote in between, once what came since is read. Where it does not follow
+      the last message the conversation was known to have, what the
+      conversation is is read again too, before its mark. The pane goes to its
       end, unless there were messages below that you had not seen: then it
       keeps its place. The list and the counts of messages are read again,
       the inbox when the server moved your read position.
