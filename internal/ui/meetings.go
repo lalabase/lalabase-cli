@@ -369,17 +369,16 @@ func (m Model) meetingFactsColumn() present.Column {
 		return c
 	}
 	r := v.rows[v.index(v.selected)]
-	label := func(id uitext.ID, value string) string { return uitext.Inline(id).String() + ": " + value }
 	duration := durationOf(r)
 	if duration == "" {
 		duration = uitext.Inline(uitext.NoDuration).String()
 	}
 	c.Text = present.NewBody(strings.Join([]string{
-		label(uitext.LabelTitle, textOr(r.Title, uitext.UntitledMeeting)),
-		label(uitext.LabelDate, a.when(r.OccurredAt)),
-		label(uitext.LabelDuration, duration),
-		label(uitext.LabelCreator, creatorOf(r)),
-		label(uitext.LabelProject, textOr(v.projectName, uitext.UnnamedProject)),
+		labelLine(uitext.LabelTitle, textOr(r.Title, uitext.UntitledMeeting)),
+		labelLine(uitext.LabelDate, a.when(r.OccurredAt)),
+		labelLine(uitext.LabelDuration, duration),
+		labelLine(uitext.LabelCreator, creatorOf(r)),
+		labelLine(uitext.LabelProject, textOr(v.projectName, uitext.UnnamedProject)),
 	}, "\n"))
 	return c
 }

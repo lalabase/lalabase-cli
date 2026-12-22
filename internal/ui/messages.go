@@ -208,20 +208,24 @@ func (m Model) conversationColumn() present.Column {
 		return c
 	}
 	r := v.rows[i]
-	label := func(id uitext.ID, value string) string { return uitext.Inline(id).String() + ": " + value }
+	title := titleOf(r)
+	if title == "" {
+		title = uitext.Inline(uitext.UntitledConversation).String()
+	}
 	lines := []string{
-		label(uitext.LabelTitle, titleOf(r)),
-		label(uitext.LabelPeople, a.peopleOf(r)),
-		label(uitext.LabelOrganisation, textOr(r.Organisation.Name, uitext.UnnamedOrganisation)),
-		label(uitext.LabelUnreadMessages, uitext.Fill(uitext.CountValue, r.Unread).String()),
-		label(uitext.LabelLastMessage, a.when(r.LastPostAt)),
+		labelLine(uitext.LabelTitle, title),
+		labelLine(uitext.LabelPeople, a.peopleOf(r)),
+		labelLine(uitext.LabelOrganisation, textOr(r.Organisation.Name, uitext.UnnamedOrganisation)),
+		labelLine(uitext.LabelUnreadMessages, uitext.Fill(uitext.CountValue, r.Unread).String()),
+		labelLine(uitext.LabelLastMessage, a.when(r.LastPostAt)),
 	}
 	if l := r.LastMessage; l != nil {
-		words := firstWords(l)
+		var words string
 		if l.Text != nil {
-			if whole := present.NewBody(*l.Text).String(); strings.TrimSpace(whole) != "" {
-				words = whole
-			}
+			words = present.NewBody(*l.Text).String()
+		}
+		if strings.TrimSpace(words) == "" {
+			words = firstWords(l)
 		}
 		lines = append(lines, "", writerOf(l)+": "+words)
 	}
@@ -229,38 +233,44 @@ func (m Model) conversationColumn() present.Column {
 	return c
 }
 
-// titleOf is the title of a conversation, cleaned; many have none.
+// titleOf is the title of a conversation, cleaned, or "" when nothing
+// readable is left of it; many have none.
 func titleOf(r api.ConversationRow) string {
 	if r.Title == nil {
-		return uitext.Inline(uitext.UntitledConversation).String()
+		return ""
 	}
-	return textOr(*r.Title, uitext.UntitledConversation)
+	if text := present.NewInline(*r.Title).String(); strings.TrimSpace(text) != "" {
+		return text
+	}
+	return ""
 }
 
 // conversationName is the one line that names a conversation: its title, else
 // the names of the other people in it, else that it has no title.
 func (a *app) conversationName(r api.ConversationRow) string {
-	if r.Title != nil && strings.TrimSpace(present.NewInline(*r.Title).String()) != "" {
-		return titleOf(r)
+	if title := titleOf(r); title != "" {
+		return title
 	}
+	me := a.ownID()
 	var names []string
 	for _, p := range r.People {
-		if p.ID != a.me.User.ID {
-			names = append(names, personName(&p))
+		if p.ID != me {
+			names = append(names, personOf(&p))
 		}
 	}
 	if len(names) == 0 {
-		return titleOf(r)
+		return uitext.Inline(uitext.UntitledConversation).String()
 	}
 	return strings.Join(names, ", ")
 }
 
 // peopleOf names everybody in a conversation, the person as "Name (you)".
 func (a *app) peopleOf(r api.ConversationRow) string {
+	me := a.ownID()
 	names := make([]string, 0, len(r.People))
 	for _, p := range r.People {
-		name := personName(&p)
-		if p.ID == a.me.User.ID {
+		name := personOf(&p)
+		if p.ID == me {
 			name += " " + uitext.Inline(uitext.You).String()
 		}
 		names = append(names, name)
@@ -268,21 +278,13 @@ func (a *app) peopleOf(r api.ConversationRow) string {
 	return strings.Join(names, ", ")
 }
 
-// personName is a person's name, cleaned; an erased account (nil) and one
-// without a name have none.
-func personName(p *api.Person) string {
-	if p == nil || p.Name == nil {
-		return uitext.Inline(uitext.UnknownUser).String()
-	}
-	return textOr(*p.Name, uitext.UnknownUser)
-}
-
-// writerOf names who wrote the last message: "You" for one's own.
+// writerOf names who wrote the last message: "You" for one's own; an erased
+// account (nil) and one without a name are unknown (personOf).
 func writerOf(l *api.LastMessage) string {
 	if l.Own {
 		return uitext.Inline(uitext.OwnMessage).String()
 	}
-	return personName(l.Author)
+	return personOf(l.Author)
 }
 
 // firstWords is the first line of the last message that says something, else

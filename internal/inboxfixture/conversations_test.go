@@ -44,7 +44,7 @@ func TestTheConversationListWorksAgainstTheFixture(t *testing.T) {
 		3: func(r api.ConversationRow) bool { return r.Title == nil && r.LastMessage.Own },
 		4: func(r api.ConversationRow) bool { return r.LastMessage.Author == nil },
 		5: func(r api.ConversationRow) bool {
-			return *r.Title == HostileConversationTitle && *r.People[1].Name == HostilePersonName
+			return *r.Title == HostileConversationTitle && r.People[1].Name == HostilePersonName
 		},
 		6: func(r api.ConversationRow) bool { return r.LastMessage.Text == nil && r.LastMessage.FilesCount == 2 },
 	} {

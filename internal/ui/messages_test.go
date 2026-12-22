@@ -140,7 +140,7 @@ func TestAConversationIsCleanedWhereItIsShown(t *testing.T) {
 			t.Errorf("%s not cleaned: %q", name, text)
 		}
 	}
-	if strings.Contains(screen, "]52;") && strings.Contains(screen, "\x1b]52") || strings.Contains(screen, "\x1b[2Jline") {
+	if strings.Contains(screen, "\x1b]52;") || strings.Contains(screen, "\x1b[2Jline") {
 		t.Fatal("a sequence of the message reached the screen")
 	}
 	if !strings.Contains(row.Primary.String(), "Plan") || !strings.Contains(row.Secondary.String(), "Mallory") || !strings.Contains(row.Secondary.String(), "first") || strings.Contains(row.Secondary.String(), "second line") {

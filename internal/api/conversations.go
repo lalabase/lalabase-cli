@@ -33,30 +33,23 @@ var ConversationsRESTSpec = Spec{
 	MemoryOnly: true,
 }
 
-// Person is somebody a conversation names. Name is nil when the account has
-// none.
-type Person struct {
-	ID   string  `json:"id"`
-	Name *string `json:"name"`
-}
-
 // LastMessage is the last message of a conversation as its row shows it, its
 // text cut by the server. Text is nil for a message of files alone, Author
-// for an erased account.
+// for an erased account; a name the account does not have is "".
 type LastMessage struct {
 	Text       *string `json:"text"`
-	Author     *Person `json:"author"`
+	Author     *Ref    `json:"author"`
 	Own        bool    `json:"own"`
 	FilesCount int     `json:"files_count"`
 }
 
 // ConversationRow is one conversation of the list. The order of People means
-// nothing. Unread counts messages.
+// nothing; a name the account does not have is "". Unread counts messages.
 type ConversationRow struct {
 	ID           string       `json:"id"`
 	Title        *string      `json:"title"`
 	Organisation Ref          `json:"organisation"`
-	People       []Person     `json:"people"`
+	People       []Ref        `json:"people"`
 	LastPostAt   string       `json:"last_post_at"`
 	LastMessage  *LastMessage `json:"last_message"`
 	Unread       int          `json:"unread"`

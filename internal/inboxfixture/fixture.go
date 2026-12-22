@@ -135,8 +135,8 @@ type Request struct {
 	Tool   string // the tool of a tools/call
 	// Route is the capability of a REST read of the ticket view (K1):
 	// tickets.list, tickets.show, tickets.by_number, posts.show; of the
-	// meetings and the conversations, conversations.list; or of a
-	// booking (K6), time_sessions.book.
+	// meetings, meetings.list and meetings.show; of the conversations,
+	// conversations.list; or of a booking (K6), time_sessions.book.
 	Route string
 	// Args are the tool's arguments, or a REST read's path ids and query
 	// under the tools' names, numbers as numbers; for a booking the ticket

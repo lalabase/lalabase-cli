@@ -15,28 +15,26 @@ import (
 
 const conversationsGroup = "GET /api/v1/conversations"
 
-const nordlicht = "00000000-0000-4000-8000-000000000001"
-
 func TestTheConversationListSendsTheQueryAndReadsTheRecordedPage(t *testing.T) {
 	ctx := context.Background()
 	api, sent := restRecorded(t, conversationsGroup, "ok_organisation")
-	ans := api.ConversationsRESTAnswer(ctx, ConversationQuery{OrganisationID: nordlicht, Page: 2, PerPage: 25})
+	ans := api.ConversationsRESTAnswer(ctx, ConversationQuery{OrganisationID: org, Page: 2, PerPage: 25})
 	if !ans.OK() {
 		t.Fatalf("%v %s", ans.Class, ans.Message)
 	}
 	// organisation_ids[], a list of one, as the server demands it.
-	sentOnce(t, *sent, "/api/v1/conversations?organisation_ids%5B%5D="+nordlicht+"&page=2&per_page=25")
+	sentOnce(t, *sent, "/api/v1/conversations?organisation_ids%5B%5D="+org+"&page=2&per_page=25")
 	page, decoded := DecodeConversationsREST(ans)
 	if !decoded.OK() || len(page.Data) != 4 || page.Meta.Total != 4 || page.Meta.Unread != 3 || CheckConversationPage(page) != nil {
 		t.Fatalf("%v %+v", decoded.Class, page)
 	}
-	if len(page.Meta.ByOrganisation) != 1 || page.Meta.ByOrganisation[0].ID != nordlicht || page.Meta.ByOrganisation[0].Unread != 3 {
+	if len(page.Meta.ByOrganisation) != 1 || page.Meta.ByOrganisation[0].ID != org || page.Meta.ByOrganisation[0].Unread != 3 {
 		t.Fatalf("counts %+v", page.Meta.ByOrganisation)
 	}
 	offer, untitled, round := page.Data[0], page.Data[2], page.Data[3]
 	if offer.Title == nil || *offer.Title != "Angebot Relaunch" || offer.Unread != 2 || offer.Organisation.Name != "Nordlicht GmbH" ||
-		len(offer.People) != 2 || *offer.People[0].Name != "Ben Berger" || offer.LastPostAt != "2026-01-02T09:03:00Z" ||
-		offer.LastMessage == nil || *offer.LastMessage.Text != "Passt dir Donnerstag für die Durchsicht?" || *offer.LastMessage.Author.Name != "Ben Berger" || offer.LastMessage.Own {
+		len(offer.People) != 2 || offer.People[0].Name != "Ben Berger" || offer.LastPostAt != "2026-01-02T09:03:00Z" ||
+		offer.LastMessage == nil || *offer.LastMessage.Text != "Passt dir Donnerstag für die Durchsicht?" || offer.LastMessage.Author.Name != "Ben Berger" || offer.LastMessage.Own {
 		t.Fatalf("the offer: %+v", offer)
 	}
 	// A conversation without a title, its last message the person's own; one

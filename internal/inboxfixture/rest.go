@@ -169,8 +169,8 @@ func restArgs(r *http.Request, ids map[string]string) map[string]any {
 }
 
 // rest serves the REST routes of the ticket view, the meetings and the
-// conversations; anything else under /api/v1/projects/, /api/v1/tickets/ and /api/v1/meetings/ is
-// not here.
+// conversations; anything else under /api/v1/projects/, /api/v1/tickets/,
+// /api/v1/meetings/ and /api/v1/conversations is not here.
 func (f *Fixture) rest(w http.ResponseWriter, r *http.Request, req Request) {
 	parts := strings.Split(strings.TrimPrefix(r.URL.Path, "/api/v1/"), "/")
 	switch {

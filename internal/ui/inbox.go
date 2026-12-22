@@ -452,7 +452,7 @@ func (m Model) refreshPlan() []refreshRead {
 	if len(shown) > 0 {
 		// Healthy, R reads one thing in view, the first of shown as it
 		// is built above: the ticket of a notification, else the active
-		// page, else the section.
+		// page, else the messages, else the section.
 		return shown[:1]
 	}
 	var plan []refreshRead

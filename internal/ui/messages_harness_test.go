@@ -49,7 +49,6 @@ const (
 	talkOffer    = "00000000-0000-4000-8000-000000000121" // a title, two unread
 	talkAlone    = "00000000-0000-4000-8000-000000000122"
 	talkUntitled = "00000000-0000-4000-8000-000000000123" // the last word the person's own
-	talkRound    = "00000000-0000-4000-8000-000000000124" // its last writer erased
 	talkHostile  = "00000000-0000-4000-8000-000000000901" // B's
 	talkFiles    = "00000000-0000-4000-8000-000000000902" // B's
 )
@@ -78,7 +77,7 @@ func conversationRows(t *testing.T, org string) []api.ConversationRow {
 		title, name, words := hostileTalk, hostileName, hostileWords
 		hostile, files := rows[0], rows[2]
 		hostile.ID, hostile.Organisation, hostile.Title, hostile.LastPostAt, hostile.Unread = talkHostile, api.Ref{ID: orgB, Name: "Südwind AG"}, &title, "2026-01-03T09:00:00Z", 1
-		hostile.People = []api.Person{{ID: idOf(66), Name: &name}, rows[0].People[1]}
+		hostile.People = []api.Ref{{ID: idOf(66), Name: name}, rows[0].People[1]}
 		hostile.LastMessage = &api.LastMessage{Text: &words, Author: &hostile.People[0]}
 		files.ID, files.Organisation, files.LastPostAt = talkFiles, hostile.Organisation, "2025-10-01T09:00:00Z"
 		files.People = rows[1].People
@@ -97,7 +96,7 @@ func conversationRows(t *testing.T, org string) []api.ConversationRow {
 // answerConversations answers a page as the core does: a page past the end is
 // the last one, the counts are those of the organisations asked about, one
 // that is not the person's is not found.
-func answerConversations(t *testing.T, byOrg map[string][]api.ConversationRow) func(q api.ConversationQuery) transport.Answer {
+func answerConversations(byOrg map[string][]api.ConversationRow) func(q api.ConversationQuery) transport.Answer {
 	return func(q api.ConversationQuery) transport.Answer {
 		orgs := []string{orgA, orgB}
 		if q.OrganisationID != "" {
@@ -142,7 +141,7 @@ func newMessagesHarness(t *testing.T) *harness {
 
 func (h *harness) serveConversations(byOrg map[string][]api.ConversationRow) {
 	h.t.Helper()
-	h.f.setConversations(answerConversations(h.t, byOrg))
+	h.f.setConversations(answerConversations(byOrg))
 }
 
 // chooseMessages highlights the messages entry of an organisation ("" for

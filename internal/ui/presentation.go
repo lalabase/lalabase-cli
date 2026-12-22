@@ -40,6 +40,9 @@ func textOr(raw string, fallback uitext.ID) string {
 	return text
 }
 
+// labelLine is one fact of the object pane: its label, then its value.
+func labelLine(id uitext.ID, value string) string { return uitext.Inline(id).String() + ": " + value }
+
 // entry is one selectable row of the chooser: a section of all
 // organisations (the inbox alone) or of one.
 type entry struct {
@@ -475,7 +478,6 @@ func (m Model) objectColumn() present.Column {
 		return c
 	}
 	n := v.rows[i]
-	label := func(id uitext.ID, value string) string { return uitext.Inline(id).String() + ": " + value }
 	state := uitext.StateUnread
 	if n.Read {
 		state = uitext.StateRead
@@ -483,17 +485,17 @@ func (m Model) objectColumn() present.Column {
 	lines := []string{
 		messageBody(n),
 		"",
-		label(uitext.LabelActor, actorOf(n)),
-		label(uitext.LabelOrganisation, textOr(n.Organisation.Name, uitext.UnnamedOrganisation)),
-		label(uitext.LabelProject, projectOf(n)),
-		label(uitext.LabelTicket, ticketOf(n)),
-		label(uitext.LabelEvent, n.EventType),
-		label(uitext.LabelNotification, n.ID),
-		label(uitext.LabelState, uitext.Inline(state).String()),
-		label(uitext.LabelLastEvent, a.when(n.LastEventAt)),
+		labelLine(uitext.LabelActor, actorOf(n)),
+		labelLine(uitext.LabelOrganisation, textOr(n.Organisation.Name, uitext.UnnamedOrganisation)),
+		labelLine(uitext.LabelProject, projectOf(n)),
+		labelLine(uitext.LabelTicket, ticketOf(n)),
+		labelLine(uitext.LabelEvent, n.EventType),
+		labelLine(uitext.LabelNotification, n.ID),
+		labelLine(uitext.LabelState, uitext.Inline(state).String()),
+		labelLine(uitext.LabelLastEvent, a.when(n.LastEventAt)),
 	}
 	if text := a.markText(n.ID, !n.Read); text != "" {
-		lines = append(lines, label(uitext.LabelMarkRead, text))
+		lines = append(lines, labelLine(uitext.LabelMarkRead, text))
 	}
 	c.Text = present.NewBody(strings.Join(lines, "\n"))
 	c.Offset = v.detailOffset
