@@ -668,7 +668,8 @@ func TestNewsWhileOnePartIsOutReadsTheOtherOnce(t *testing.T) {
 }
 
 // A row that names an entry the pane holds, or an older one, is no news; one
-// that names a later one is. What is no time is news when it differs, "" never.
+// that names a later one is. What is no time comes before every time, so no two
+// parts can each be news to the other for ever.
 func TestWhatIsNewsToThePane(t *testing.T) {
 	t.Parallel()
 
@@ -678,7 +679,7 @@ func TestWhatIsNewsToThePane(t *testing.T) {
 		want bool
 	}{
 		{at, at, false}, {"2026-01-02T10:03:00+01:00", at, false}, {"2026-01-02T09:02:59Z", at, false}, {"2026-01-02T09:03:01Z", at, true},
-		{at, "", true}, {"", "", false}, {"", at, false}, {"soon", "soon", false}, {"soon", at, true},
+		{at, "", true}, {"", "", false}, {"", at, false}, {"soon", "soon", false}, {"soon", at, false}, {at, "soon", true}, {"b", "a", true}, {"a", "b", false}, {"soon", "", true}, {"", "soon", false},
 	} {
 		if got := later(c.a, c.b); got != c.want {
 			t.Errorf("%q after %q: %v", c.a, c.b, got)
@@ -700,11 +701,15 @@ func TestWhatIsNewsToThePane(t *testing.T) {
 	if got := h.f.talkReads(); len(got) != seen || !strings.Contains(h.talkText(), "One more.") {
 		t.Fatalf("%q", got[seen:])
 	}
-	// The head knows of an entry the posts lack: the list that names it is news
-	// to the posts alone.
+	// The head knows of an entry the posts lack: they are read on for it once,
+	// and the list that names it is no news any more.
 	head.LastPostAt, head.LastPostPosition = "2026-01-02T09:40:00Z", 6
 	h.f.setTalk(func(string) transport.Answer { return headAnswer(head) }, nil)
+	seen = len(h.f.talkReads())
 	h.drive(h.press("R"))
+	if n := len(h.f.talkReads()) - seen; n != 3 {
+		t.Fatalf("R read %d", n)
+	}
 	rows := conversationRows(t, orgA)
 	rows[0].LastPostAt = "2026-01-02T09:40:00Z"
 	h.serveConversations(map[string][]api.ConversationRow{orgA: rows})
@@ -712,7 +717,7 @@ func TestWhatIsNewsToThePane(t *testing.T) {
 	h.drive(h.press("R"))
 	seen = len(h.f.talkReads())
 	h.drive(h.press("enter"))
-	if n := len(h.f.talkReads()) - seen; n != 1 {
+	if n := len(h.f.talkReads()) - seen; n != 0 {
 		t.Fatalf("%d reads", n)
 	}
 }

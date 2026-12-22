@@ -251,9 +251,12 @@ navigation again.
     not know. One seen before shows from memory at once ("Cached")
     and is read again after the pause. `Enter` and `→` read again nothing the
     preview has read, and make a preview still waiting your own read. The
-    preview stays as it is until the list tells of a newer entry or counts
-    other unread messages; one that
+    preview stays as it is until the list tells of a newer entry, another
+    number of unread messages or another title; one that
     failed says so and is read again by `R`, with the list, or by `Enter`.
+    Somebody may have written since: when going in tells the client so (what
+    the conversation is, read then, or the server's answer to the read mark),
+    it reads what came and shows it.
     It marks nothing as read: that takes the focus (below).
   * **What is new:** while the server counts unread messages, a line "2 new"
     stands above the first message in the pane behind your read position that

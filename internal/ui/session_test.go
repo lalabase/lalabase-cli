@@ -480,10 +480,18 @@ func (h *harness) feed(msgs ...tea.Msg) []tea.Cmd {
 	return cmds
 }
 
-// drive runs the commands and feeds their messages, until nothing is left.
+// driveRounds is more rounds of commands than any case of the tests needs: more
+// are parts of the client reading each other for ever.
+const driveRounds = 200
+
+// drive runs the commands and feeds their messages, until nothing is left. A
+// client that never stops reading fails here, at once, not at the deadline.
 func (h *harness) drive(cmds ...tea.Cmd) {
 	h.t.Helper()
-	for len(cmds) > 0 {
+	for round := 0; len(cmds) > 0; round++ {
+		if round == driveRounds {
+			h.t.Fatalf("still reading after %d rounds", driveRounds)
+		}
 		var next []tea.Cmd
 		for _, cmd := range cmds {
 			next = append(next, h.feed(messages(h.t, cmd)...)...)
