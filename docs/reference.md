@@ -244,12 +244,15 @@ navigation again.
   * **The preview (N8):** when the cursor rests on a row for 300 ms and the
     pane is on the screen, its conversation is read as a ticket's preview is:
     behind your own actions, within the previews' 30 starts a minute, canceled
-    when the cursor moves on. Of a conversation with nothing unread the entries
+    when the cursor moves on. Of a conversation with nothing unread that you
+    were not in yet the entries
     alone are read, one request; what it is follows when you go into it, and
-    with it the project. One seen before shows from memory at once ("Cached")
+    with it the project, or at once when the entries tell of one the list did
+    not know. One seen before shows from memory at once ("Cached")
     and is read again after the pause. `Enter` and `→` read again nothing the
     preview has read, and make a preview still waiting your own read. The
-    preview stays as it is until the list tells of a newer entry; one that
+    preview stays as it is until the list tells of a newer entry or counts
+    other unread messages; one that
     failed says so and is read again by `R`, with the list, or by `Enter`.
     It marks nothing as read: that takes the focus (below).
   * **What is new:** while the server counts unread messages, a line "2 new"

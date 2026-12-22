@@ -253,10 +253,11 @@ func (a *app) readHeadAgain(id string, over bool) tea.Cmd {
 }
 
 // markNotice says that the conversation in the pane was not marked, while the
-// server has not read that far for all the client knows.
+// server has not read that far for all the client knows: of a head that was not
+// read it knows nothing.
 func (a *app) markNotice(d *conversationDetail) present.Inline {
 	c := a.conversationMarks[d.id]
-	if c == nil || d.head.record.ReadPosition >= c.position {
+	if c == nil || !d.head.known || d.head.record.ReadPosition >= c.position {
 		return present.Inline{}
 	}
 	return c.err

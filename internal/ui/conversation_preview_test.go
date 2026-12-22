@@ -280,6 +280,9 @@ func TestAPreviewThatFails(t *testing.T) {
 		seen := h.f.talkReads()
 		h.drive(h.feed(tea.WindowSizeMsg{Width: 130, Height: 40})...)
 		h.previewDue()
+		// Nor by a list a mark or a reply reads.
+		h.drive(h.m.app.refreshMessages())
+		h.previewDue()
 		if got := h.newReads(&seen); len(got) != 0 {
 			t.Errorf("%s: read again by itself: %q", name, got)
 		}
@@ -292,6 +295,195 @@ func TestAPreviewThatFails(t *testing.T) {
 		if got := h.newReads(&seen); !slices.Equal(got, c.want) || h.paneNotice() != "" || !strings.Contains(h.talkText(), "2 new") {
 			t.Errorf("%s: read %q, want %q, %q", name, got, c.want, h.paneNotice())
 		}
+	}
+}
+
+// What the pane holds of the conversation itself is kept in step like its posts,
+// with nothing unread too: from the memory it is read again, and going in finds
+// it fresh.
+func TestAPreviewRenewsAHeadThatWasRead(t *testing.T) {
+	t.Parallel()
+
+	h := newMessagesHarness(t)
+	h.openTalk(orgA, talkUntitled)
+	h.drive(h.press("esc"))
+	h.drive(h.press("down"))
+	h.drive(h.press("up"))
+	if h.paneNotice() != "Cached" {
+		t.Fatalf("%q", h.paneNotice())
+	}
+	seen := h.f.talkReads()
+	h.previewDue()
+	if got := h.newReads(&seen); !slices.Equal(got, opened(talkUntitled)) || h.paneNotice() != "" {
+		t.Errorf("read %q, %q", got, h.paneNotice())
+	}
+	h.drive(h.press("right"))
+	if got := h.newReads(&seen); len(got) != 0 || h.paneNotice() != "" {
+		t.Errorf("going in: read %q, %q", got, h.paneNotice())
+	}
+}
+
+// Somebody writes after the list was read: the posts of the preview tell of it
+// and the row does not, so the head is read behind them. The messages are new,
+// the row counts them, and going in marks them.
+func TestThePostsTellMoreThanTheirRow(t *testing.T) {
+	t.Parallel()
+
+	h := newReadingHarness(t)
+	h.f.setTalk(nil, longTalk(4))
+	h.f.reading.positions[talkOffer] = 4
+	h.openMessages(orgA)
+	seen, lists := h.f.talkReads(), len(h.f.conversationReads())
+	h.f.setTalk(nil, func(id string) transport.Answer {
+		page, _ := api.DecodeConversationPostsREST(longTalk(6)(id))
+		page.Data[5].CreatedAt = "2026-01-04T08:00:00Z"
+		return objectAnswer(page)
+	})
+	if h.m.app.messages.rows[0].Unread != 0 {
+		t.Fatal("the row counts it already")
+	}
+	h.previewDue()
+	if got := h.newReads(&seen); !slices.Equal(got, opened(talkOffer)) || !strings.Contains(h.talkText(), "2 new") {
+		t.Fatalf("read %q\n%s", got, h.talkText())
+	}
+	if h.m.app.messages.rows[0].Unread != 2 || len(h.f.conversationReads()) != lists+1 {
+		t.Errorf("the row counts %d, %d reads of the lists", h.m.app.messages.rows[0].Unread, len(h.f.conversationReads())-lists)
+	}
+	h.previewDue()
+	h.drive(h.press("right"))
+	if marks := h.f.readMarks(); len(marks) != 1 || len(h.newReads(&seen)) != 0 {
+		t.Errorf("marked %v", marks)
+	}
+}
+
+// The head comes from the memory and its read is lost, while the posts land:
+// they are no news of it, so the arrow asks for it again.
+func TestPostsAreNoNewsOfAHeadFromTheMemory(t *testing.T) {
+	t.Parallel()
+
+	h := newMessagesHarness(t)
+	h.openTalk(orgA, talkUntitled)
+	h.drive(h.press("esc"))
+	h.drive(h.press("up"))
+	h.drive(h.press("down"))
+	d := h.m.app.conversation
+	if d.heard(); d.head.asOf != "" || d.posts.asOf != "" {
+		t.Errorf("from the memory: the head follows %q, the posts %q", d.head.asOf, d.posts.asOf)
+	}
+	d.posts.fresh(h.now)
+	if d.heard(); d.head.asOf != "" || d.posts.asOf == "" {
+		t.Errorf("the head follows %q, the posts %q", d.head.asOf, d.posts.asOf)
+	}
+}
+
+// The cursor rests on a conversation, and the person reads it in the browser:
+// the list R reads counts nothing any more, and the line of what is new goes
+// with the number. Enter marks nothing the server has as read.
+func TestReadElsewhereBesideItsPreview(t *testing.T) {
+	t.Parallel()
+
+	for _, fast := range []bool{false, true} {
+		h := newReadingHarness(t)
+		h.openMessages(orgA)
+		h.previewDue()
+		h.f.reading.positions[talkOffer] = 4
+		seen := h.f.talkReads()
+		h.drive(h.press("R"))
+		if !fast {
+			h.previewDue()
+			if h.m.app.messages.rows[0].Unread != 0 || strings.Contains(h.talkText(), "new") {
+				t.Errorf("after R:\n%s", h.talkText())
+			}
+		}
+		h.drive(h.press("enter"))
+		if got := h.newReads(&seen); !slices.Equal(got, []string{"head " + talkOffer}) || strings.Contains(h.talkText(), "new") {
+			t.Errorf("fast %v: read %q\n%s", fast, got, h.talkText())
+		}
+		if marks := h.f.readMarks(); len(marks) != 0 {
+			t.Errorf("fast %v: marked %v", fast, marks)
+		}
+	}
+	// With the focus on the pane the line outlives such a list: it is being read.
+	h := newMessagesHarness(t) // a server without the mark
+	h.openTalk(orgA, talkOffer)
+	h.m.app.messages.rows[0].Unread = 0
+	rows := conversationRows(t, orgA)
+	rows[0].Unread = 0
+	h.serveConversations(map[string][]api.ConversationRow{orgA: rows})
+	seen := h.f.talkReads()
+	h.drive(h.m.app.refreshMessages())
+	if got := h.newReads(&seen); len(got) != 0 || !strings.Contains(h.talkText(), "2 new") {
+		t.Errorf("in the pane: read %q\n%s", got, h.talkText())
+	}
+}
+
+// R on the list reads a head that failed once more, with nothing unread too.
+func TestRReadsAFailedHeadOfAReadConversation(t *testing.T) {
+	t.Parallel()
+
+	h := newMessagesHarness(t)
+	heads := h.f.conversation
+	h.f.setTalk(func(string) transport.Answer { return failing(transport.Temporary, 503) }, nil)
+	h.openTalk(orgA, talkUntitled)
+	h.drive(h.press("esc"))
+	if got := h.paneNotice(); got != "Could not reach the server. R retry." {
+		t.Fatalf("%q", got)
+	}
+	h.f.setTalk(heads, nil)
+	seen := h.f.talkReads()
+	h.drive(h.press("R"))
+	h.previewDue()
+	if got := h.newReads(&seen); !slices.Equal(got, []string{"head " + talkUntitled}) || h.paneNotice() != "" {
+		t.Errorf("read %q, %q", got, h.paneNotice())
+	}
+}
+
+// Nobody knows the end of a mark, and by the list the server has it. Of a head
+// that was never read the pane does not say that it is less far.
+func TestAMarkOfAHeadNotReadSaysNothing(t *testing.T) {
+	t.Parallel()
+
+	h := newReadingHarness(t)
+	h.openMessages(orgA)
+	d := h.m.app.selectedConversation()
+	h.m.app.conversationMarks[d.id] = &conversationMark{conversation: d.id, position: 4, err: present.NewInline("lost")}
+	if got := h.m.app.markNotice(d); got.String() != "" {
+		t.Errorf("never read: %q", got)
+	}
+	d.head.known = true
+	if got := h.m.app.markNotice(d); got.String() != "lost" {
+		t.Errorf("read, less far: %q", got)
+	}
+}
+
+// Another title in the list is the pane's too while the row is all it has.
+func TestThePaneFollowsTheNameOfItsRow(t *testing.T) {
+	t.Parallel()
+
+	h := newMessagesHarness(t)
+	h.openMessages(orgA)
+	h.press("down")
+	h.press("down")
+	h.previewDue()
+	rows := conversationRows(t, orgA)
+	rows[2].Title = strPtr("Neuer Name")
+	h.serveConversations(map[string][]api.ConversationRow{orgA: rows})
+	h.drive(h.press("R"))
+	if got := h.m.objectColumn().Title.String(); got != "Neuer Name" {
+		t.Errorf("the pane is named %q", got)
+	}
+	// Once the conversation was read it knows better than a row read before it.
+	h = newMessagesHarness(t)
+	h.f.setTalk(func(string) transport.Answer {
+		head := recordedTalk(t).head("ok")
+		head.Title = strPtr("Neuer Name")
+		return headAnswer(head)
+	}, nil)
+	h.openMessages(orgA)
+	h.previewDue()
+	h.drive(h.feed(tea.WindowSizeMsg{Width: 130, Height: 40})...)
+	if got := h.m.objectColumn().Title.String(); got != "Neuer Name" {
+		t.Errorf("read since its row was, the pane is named %q", got)
 	}
 }
 
@@ -424,8 +616,9 @@ func TestThePreviewAndTheCounts(t *testing.T) {
 		h.openMessages(orgA)
 		h.m.app.messages.rows[0].Unread = c.row
 		if c.row == 0 {
-			// Its head in the memory still counts one: it is read again.
-			h.m.app.selectedConversation().head.unread = 1
+			// Its head is from the memory: it is read again.
+			head := &h.m.app.selectedConversation().head
+			head.known, head.cached = true, true
 		}
 		lists := len(h.f.conversationReads())
 		h.previewDue()

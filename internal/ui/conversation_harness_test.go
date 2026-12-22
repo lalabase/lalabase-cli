@@ -216,7 +216,9 @@ func (h *harness) serveTalk(rows ...api.ConversationRow) {
 		)
 	}
 	one := func(id string) api.ConversationPosts {
-		return postsOf(api.ConversationPost{Text: strPtr("The one message of " + heads[id].ID)})
+		page := postsOf(api.ConversationPost{Text: strPtr("The one message of " + heads[id].ID)})
+		page.Data[0].CreatedAt = heads[id].LastPostAt // the row names the same entry
+		return page
 	}
 	h.f.setTalk(func(id string) transport.Answer {
 		if c, ok := heads[id]; ok {
