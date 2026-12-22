@@ -465,9 +465,18 @@ func (m Model) listBindings() []binding {
 		}
 		out = append(out, binding{Back, uitext.EscapeKey, uitext.OrganisationsHelp})
 	case a.messages != nil:
-		// N1: the rows; the pane follows the row.
-		if len(a.messages.rows) > 1 {
+		// N1: the rows and the pages; the pane follows the row.
+		v := a.messages
+		if len(v.rows) > 1 {
 			out = append(out, binding{Up, uitext.UpDownKey, uitext.SelectHelp}, binding{PageUp, uitext.PageUpDownKey, uitext.MoveHelp})
+		}
+		if !v.loading {
+			if v.page > 1 {
+				out = append(out, binding{PrevPage, uitext.PrevPageKey, uitext.PrevPageHelp})
+			}
+			if v.known && v.page < lastPage(v.total, v.perPage) {
+				out = append(out, binding{NextPage, uitext.NextPageKey, uitext.NextPageHelp})
+			}
 		}
 		out = append(out, binding{Back, uitext.EscapeKey, uitext.OrganisationsHelp})
 	case a.tickets != nil:

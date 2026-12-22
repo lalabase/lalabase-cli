@@ -217,7 +217,11 @@ func (m Model) context() present.Inline {
 		return present.NewInline(text)
 	}
 	if v := a.messages; v != nil {
-		return present.NewInline(a.orgName(v.org, v.name) + step + uitext.Inline(uitext.Messages).String())
+		text := a.orgName(v.org, v.name) + step + uitext.Inline(uitext.Messages).String()
+		if v.known {
+			text += detail + uitext.Fill(uitext.PageOf, v.page, lastPage(v.total, v.perPage)).String()
+		}
+		return present.NewInline(text)
 	}
 	if p := a.projects; p != nil && p.section == sectionMeetings {
 		text := a.orgName(p.org, p.name) + step + uitext.Inline(uitext.Meetings).String()
@@ -289,18 +293,10 @@ func (m Model) chooserColumn() present.Column {
 		row := present.Row{Primary: present.NewInline("  " + uitext.Inline(sectionName(e.section)).String()), Marked: marked}
 		switch e.section {
 		case sectionInbox:
-			cnt := a.countOf(e.org)
-			row.Trailing = uitext.Inline(uitext.UnknownCount)
-			if cnt.known {
-				row.Trailing = uitext.Fill(uitext.CountValue, cnt.value)
-				// Nothing unread is quiet; unread asks for attention.
-				row.Quiet = cnt.value == 0
-				if cnt.value > 0 {
-					row.TrailingStyle = present.Strong
-				}
-			}
+			countRow(&row, a.countOf(e.org))
 			row.Active = a.active != nil && a.active.org == e.org
 		case sectionMessages:
+			countRow(&row, a.messageCounts[e.org])
 			row.Active = a.messages != nil && a.messages.org == e.org
 		default:
 			row.Active = a.projects != nil && a.projects.org == e.org && a.projects.section == e.section
@@ -308,6 +304,20 @@ func (m Model) chooserColumn() present.Column {
 		c.Rows = append(c.Rows, row)
 	}
 	return c
+}
+
+// countRow puts an unread count at the end of a chooser's row: "?" until it
+// is known; nothing unread is quiet, unread asks for attention.
+func countRow(row *present.Row, c count) {
+	row.Trailing = uitext.Inline(uitext.UnknownCount)
+	if !c.known {
+		return
+	}
+	row.Trailing = uitext.Fill(uitext.CountValue, c.value)
+	row.Quiet = c.value == 0
+	if c.value > 0 {
+		row.TrailingStyle = present.Strong
+	}
 }
 
 func (m Model) chooserNotice() present.Inline {

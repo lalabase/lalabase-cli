@@ -201,19 +201,26 @@ navigation again.
   (REST API 1.18.0) a Messages entry stands under the inbox of all
   organisations and of each one; without it there is none. `Enter` shows
   your conversations over REST, the one with the newest entry first, 25
-  of them: the title, or for one without a title the names of the other
+  a page: the title, or for one without a title the names of the other
   people in it, with the number of its unread messages at the end; below,
   the time of the last entry in your zone, then who wrote the last message
   ("You" for your own, "Unknown user" for an account that is gone) and its
   first line, or how many files it has when it has no words. The last entry
   is the message, or that somebody joined or left after it: the server names
-  no time of the message itself. `R` reads the list again,
-  `Esc` goes back. The object pane shows the selected row's facts (title,
+  no time of the message itself. `[`/`]` turn the pages, `R` reads the page
+  again, `Esc` goes back, and a return finds the remembered page and row.
+  The object pane shows the selected row's facts (title,
   people, organisation, unread messages, last activity, the last message,
   which the server cuts at 120 characters) from the row alone; reading a
   conversation, answering and starting one stay in the web app for now, and
   looking at the list marks nothing as read. Archived conversations stand in
   the list like any other: the server does not mark them.
+  The number beside the entry is that of the conversations with something
+  unread. It is "?" until a list was read, as the start asks for none; the
+  list of all organisations fills in all of them. An unread message may
+  count in the inbox too, where the server also sends a notification of it.
+  A conversation belongs to no project, so a token that reaches only some
+  projects of an organisation reads none there, and an empty list says so.
   Every text of a conversation is foreign and cleaned where it is shown.
   Conversations stay in memory for the session alone: nothing of them
   reaches the disk cache.

@@ -14,9 +14,10 @@ import (
 )
 
 // The messages section (N1) through a real terminal, against the loopback
-// fixture: the conversations of all organisations and of one, a title and
-// a name that try to reach the terminal, an organisation without a
-// conversation, the refresh, the way back, at 80 and 120 columns. The disk cache of the run holds the inbox and no word of
+// fixture: the conversations of all organisations and of one, a page
+// change, a title and a name that try to reach the terminal, an
+// organisation without a conversation, the refresh, the way back, at 80
+// and 120 columns. The disk cache of the run holds the inbox and no word of
 // a conversation.
 func TestPTYMessagesFlow(t *testing.T) {
 	t.Parallel()
@@ -28,15 +29,21 @@ func TestPTYMessagesFlow(t *testing.T) {
 			c := startDisk(t, inboxfixture.Normal, width, url, home)
 			c.expect(t, "the directory and the counters", width, "All organisations", "Nordlicht GmbH", "Südwind AG", "33", "30")
 			c.moveTo(t, keyDown, width, "All organisations", "Messages", 1)
-			c.act(t, keyEnter, width, "> Angebot Relaunch", "All organisations › Messages",
+			c.act(t, keyEnter, width, "> Angebot Relaunch", "All organisations › Messages · page 1 of 2",
 				"Title: Angebot Relaunch", "People: Ben Berger, Anna Albers (you)", "Unread messages: 2", "Ben Berger: Passt dir Donnerstag")
 			// Without a title the names stand in, the person's own aside.
 			c.act(t, keyDown+keyDown, width, "> Ben Berger", "You: Wann passt dir der Termin?")
 			c.act(t, keyDown+keyDown, width, "Mallory", "Unread messages: 1")
-			c.act(t, "R", width, "Mallory")
-			c.act(t, keyEsc, width, "enter open messages")
+			c.act(t, "]", width, "> Conversation 26", "All organisations › Messages · page 2 of 2")
+			c.act(t, "R", width, "> Conversation 26")
+			// The list told every organisation's count.
+			count := "Messages               4"
+			if width == 120 {
+				count = "Messages         4"
+			}
+			c.act(t, keyEsc, width, count, "enter open messages")
 			c.moveTo(t, keyDown, width, "Nordlicht GmbH", "Messages", 2)
-			c.act(t, keyEnter, width, "> Angebot Relaunch", "Nordlicht GmbH › Messages")
+			c.act(t, keyEnter, width, "> Angebot Relaunch", "Nordlicht GmbH › Messages · page 1 of 2")
 			c.act(t, keyEsc, width, "enter open messages")
 			c.moveTo(t, keyDown, width, "Südwind AG", "Messages", 4)
 			c.act(t, keyEnter, width, "No conversations.", "Südwind AG › Messages")
@@ -59,7 +66,7 @@ func TestPTYMessagesFlow(t *testing.T) {
 					pages = append(pages, fmt.Sprintf("%v %v", r.Args["organisation_ids[]"], r.Args["page"]))
 				}
 			}
-			if want := []string{"<nil> 1", "<nil> 1", orgA + " 1", inboxfixture.OrgB + " 1"}; !slices.Equal(pages, want) {
+			if want := []string{"<nil> 1", "<nil> 2", "<nil> 2", orgA + " 1", inboxfixture.OrgB + " 1"}; !slices.Equal(pages, want) {
 				t.Fatalf("the conversations were read as %q, want %q", pages, want)
 			}
 			noConversationOnDisk(t, home)
@@ -72,7 +79,7 @@ func TestPTYMessagesFlow(t *testing.T) {
 // write.
 func noConversationOnDisk(t *testing.T, home string, words ...string) {
 	t.Helper()
-	words = append(words, "Angebot Relaunch", "Donnerstag", "Wann passt", "Mallory", "Conversation 20", "last word", "conversations")
+	words = append(words, "Angebot Relaunch", "Donnerstag", "Wann passt", "Mallory", "Conversation 26", "last word", "conversations")
 	inbox := false
 	if err := filepath.WalkDir(home, func(path string, d os.DirEntry, err error) error {
 		if err != nil || d.IsDir() {

@@ -17,8 +17,8 @@ import (
 	"github.com/gboyke/lalabase-cli/internal/ui/view"
 )
 
-// N1: the person's conversations, under all organisations and under each;
-// read only, in memory only.
+// N1: the person's conversations, under all organisations and under each,
+// page by page; read only, in memory only.
 
 // With conversations.list the messages stand beside the inbox, of all
 // organisations and of each; without it there is no entry and nothing opens.
@@ -35,7 +35,10 @@ func TestMessagesStandBesideTheInboxWithTheirCapability(t *testing.T) {
 	if want := slices.Concat([]section{sectionInbox, sectionMessages}, each, each); !slices.Equal(got, want) {
 		t.Fatalf("sections %v, want %v", got, want)
 	}
-	// Nothing is read before the entry is opened.
+	// Nothing is read before the entry is opened: its count is not known.
+	if row := chooserRow(h.m, "", sectionMessages); row.Trailing.String() != "?" || !strings.Contains(row.Primary.String(), "Messages") {
+		t.Fatalf("row %+v", row)
+	}
 	if len(h.f.conversationReads()) != 0 {
 		t.Fatalf("the start read %+v", h.f.conversationReads())
 	}
@@ -83,12 +86,14 @@ func TestTheConversationsOfAllOrganisationsShowNewestFirst(t *testing.T) {
 			t.Errorf("row %d: the count's style %v", i, r.TrailingStyle)
 		}
 	}
-	if got := h.m.context().String(); got != "All organisations › Messages" {
+	if got := h.m.context().String(); got != "All organisations › Messages · page 1 of 2" {
 		t.Fatalf("path %q", got)
 	}
-	for _, org := range []string{"", orgA} {
-		if row := chooserRow(h.m, org, sectionMessages); row.Active != (org == "") {
-			t.Errorf("%q: %+v", org, row)
+	// Its counts stand at the entries: of all, and of every organisation.
+	for org, want := range map[string]string{"": "4", orgA: "3", orgB: "1"} {
+		row := chooserRow(h.m, org, sectionMessages)
+		if row.Trailing.String() != want || row.TrailingStyle != present.Strong || row.Active != (org == "") {
+			t.Errorf("%q: %+v, want %s", org, row, want)
 		}
 	}
 }
@@ -162,10 +167,9 @@ func TestAConversationIsCleanedWhereItIsShown(t *testing.T) {
 	}
 }
 
-// R, Esc and the way back behave as the inbox's: a list shown before stands
-// from memory at once, read again once; the inbox, the tickets and the
-// messages take each other's place.
-func TestTheMessagesShareTheListPaneWithTheOtherSections(t *testing.T) {
+// Pages, R, Esc and the remembered position behave as the inbox's, per
+// organisation.
+func TestMessagePagesRefreshAndTheRememberedPosition(t *testing.T) {
 	t.Parallel()
 
 	h := newMessagesHarness(t)
@@ -187,9 +191,18 @@ func TestTheMessagesShareTheListPaneWithTheOtherSections(t *testing.T) {
 		t.Fatalf("the inbox forgot its place: %+v", v)
 	}
 	h.drive(h.chooseMessages(orgA))
-	if !h.offers(Refresh) || h.offers(NextPage) || h.offers(OpenList) || h.offers(Search) {
-		t.Fatalf("the list offers %q", h.actionsOf())
+	if !h.offers(NextPage) || h.offers(PrevPage) || !h.offers(Refresh) || h.offers(OpenList) || h.offers(Search) {
+		t.Fatalf("page 1 offers %q", h.actionsOf())
 	}
+	h.drive(h.press("]"))
+	if c := h.m.listColumn(); len(c.Rows) != 5 || c.Rows[0].Primary.String() != "Conversation 26" || h.offers(NextPage) || !h.offers(PrevPage) {
+		t.Fatalf("page 2: %d rows, %q", len(c.Rows), h.actionsOf())
+	}
+	if cmd := h.press("]"); cmd != nil || h.m.app.messages.page != 2 {
+		t.Fatal("] went past the last page")
+	}
+	h.press("down")
+	selected := h.m.app.messages.selected
 	h.press("esc")
 	if h.m.focus != view.Navigation || h.m.app.messages == nil {
 		t.Fatal("esc did not lead to the chooser, the list kept")
@@ -198,21 +211,26 @@ func TestTheMessagesShareTheListPaneWithTheOtherSections(t *testing.T) {
 	if h.m.focus != view.List {
 		t.Fatal("esc did not lead back to the list")
 	}
+	// Another list and back: the page and the row, from memory at once.
 	h.drive(h.chooseMessages(orgB))
-	if v := h.m.app.messages; v.org != orgB || v.selected != talkHostile {
+	if v := h.m.app.messages; v.org != orgB || v.page != 1 || v.selected != talkHostile {
 		t.Fatalf("B's: %+v", v)
 	}
 	reads := len(h.f.conversationReads())
 	reload := h.chooseMessages(orgA)
-	if v := h.m.app.messages; !v.cached || len(v.rows) != 25 || v.selected != talkOffer {
-		t.Fatalf("not shown from memory: %+v", v)
+	if v := h.m.app.messages; v.page != 2 || v.selected != selected || !v.cached || len(v.rows) != 5 {
+		t.Fatalf("the position was not kept, or not shown from memory: %+v", v)
 	}
 	h.drive(reload)
 	h.drive(h.press("R"))
 	got := h.f.conversationReads()[reads:]
-	if want := (api.ConversationQuery{OrganisationID: orgA, Page: 1, PerPage: 25}); !slices.Equal(got, []api.ConversationQuery{want, want}) || h.m.app.messages.cached {
+	if want := (api.ConversationQuery{OrganisationID: orgA, Page: 2, PerPage: 25}); !slices.Equal(got, []api.ConversationQuery{want, want}) {
 		t.Fatalf("the return and R read %+v", got)
 	}
+	if h.m.app.messages.cached {
+		t.Fatal("still shown as cached after the reload")
+	}
+	// The inbox, the tickets and the messages take each other's place.
 	h.drive(h.choose(orgA))
 	if a := h.m.app; a.messages != nil || a.active == nil {
 		t.Fatal("the inbox did not take the messages' place")
@@ -226,19 +244,8 @@ func TestTheMessagesShareTheListPaneWithTheOtherSections(t *testing.T) {
 		t.Fatal("the tickets did not take the messages' place")
 	}
 	h.drive(h.chooseMessages(orgA))
-	if a := h.m.app; a.messages == nil || a.projects != nil {
+	if a := h.m.app; a.messages == nil || a.projects != nil || a.messages.page != 2 {
 		t.Fatal("the messages did not take the tickets' place")
-	}
-	// An empty list says so, and one out of reach that it is gone.
-	h.serveConversations(map[string][]api.ConversationRow{orgA: {}})
-	h.drive(h.press("R"))
-	if got := h.m.listColumn().Notice.String(); got != "No conversations." || h.m.objectColumn().Text.String() != "No item opened" {
-		t.Fatalf("notice %q", got)
-	}
-	h.serveConversations(map[string][]api.ConversationRow{})
-	h.drive(h.press("R"))
-	if got := h.m.listColumn().Notice.String(); got != "Not found or no longer accessible." {
-		t.Fatalf("notice %q", got)
 	}
 }
 
@@ -298,6 +305,12 @@ func TestTheListOfConversationsSaysWhatItIs(t *testing.T) {
 		if c := h.m.listColumn(); c.Notice.String() != name || len(c.Rows) != 0 || h.m.objectColumn().Text.String() != "No item opened" || h.m.focus != view.List {
 			t.Fatalf("notice %q, %d rows, focus %d", c.Notice.String(), len(c.Rows), h.m.focus)
 		}
+		// Who left for the chooser meanwhile stays there.
+		read := h.press("R")
+		h.press("esc")
+		if h.drive(read); h.m.focus != view.Navigation {
+			t.Fatalf("%s: the answer took the focus to %d", name, h.m.focus)
+		}
 	}
 }
 
@@ -326,7 +339,7 @@ func TestAConversationWithoutWordsOrNames(t *testing.T) {
 	}
 }
 
-// One read of the list is out at a time: R and opening the same list again
+// One read of the list is out at a time: R, ] and opening the same list again
 // add none, and another list in its place takes it back.
 func TestAListOfConversationsIsReadOnceAndTakenBack(t *testing.T) {
 	t.Parallel()
@@ -338,8 +351,10 @@ func TestAListOfConversationsIsReadOnceAndTakenBack(t *testing.T) {
 	h.f.gate, h.f.gateConversations = gate, true
 	result := h.background(h.press("R"))
 	h.waitFor("the read on the wire", func() bool { return len(h.f.conversationReads()) == 2 })
-	if h.press("R") != nil {
-		t.Fatal("R while the list is read")
+	for _, key := range []string{"R", "]"} {
+		if h.press(key) != nil || h.m.app.messages.page != 1 {
+			t.Fatalf("%s while the list is read", key)
+		}
 	}
 	if h.chooseMessages(orgA) != nil || len(h.m.app.messages.rows) != 25 || h.m.focus != view.List {
 		t.Fatal("the open list was opened anew")
@@ -393,12 +408,134 @@ func TestTheKeysOfTheMessagesReachTheirPane(t *testing.T) {
 		return transport.Answer{Class: transport.Unauthenticated, Status: 401, Sent: true}
 	})
 	h.drive(h.press("R"))
-	if a := h.m.app; !a.expired || a.messages != nil {
+	if a := h.m.app; !a.expired || a.messages != nil || len(a.messageCounts) != 0 || len(a.rememberedMessages) != 0 {
 		t.Fatalf("expired %v, still there: %+v", a.expired, a.messages)
 	}
 }
 
-// A page no waiter of the view asked for is not shown and not filed.
+// The list shrank below the page shown: the server answers with its last
+// page, and the view goes there under its own number.
+func TestAMessagePagePastTheEndGoesToTheLast(t *testing.T) {
+	t.Parallel()
+
+	h := newMessagesHarness(t)
+	h.openMessages(orgA)
+	h.drive(h.press("]"))
+	h.serveConversations(map[string][]api.ConversationRow{orgA: conversationRows(t, orgA)[:7]})
+	h.drive(h.press("R"))
+	v := h.m.app.messages
+	if v.page != 1 || v.key.Page != 1 || len(v.rows) != 7 || !v.known || v.err.String() != "" {
+		t.Fatalf("%+v", v)
+	}
+	if _, ok := h.m.app.store.Get(h.m.app.messagesKey(orgA, 2)); ok {
+		t.Fatal("the page past the end stayed in memory")
+	}
+	h.serveConversations(map[string][]api.ConversationRow{orgA: {}})
+	h.drive(h.press("R"))
+	if got := h.m.listColumn().Notice.String(); got != "No conversations." || chooserRow(h.m, orgA, sectionMessages).Trailing.String() != "0" {
+		t.Fatalf("notice %q", got)
+	}
+}
+
+// A list that shrinks again while the view follows it stops there, and R
+// goes on; a page from memory that answers another question is not shown.
+func TestAMessagePageIsCorrectedOnceAndCheckedFromMemory(t *testing.T) {
+	t.Parallel()
+
+	h := newMessagesHarness(t)
+	h.start()
+	a := h.m.app
+	a.rememberedMessages[orgA] = position{page: 3}
+	left := 30
+	h.f.setConversations(func(q api.ConversationQuery) transport.Answer {
+		left -= 4 // 26, then 22: page 3, then page 2 is past the end
+		return answerConversations(map[string][]api.ConversationRow{orgA: conversationRows(t, orgA)[:left]})(q)
+	})
+	h.drive(h.chooseMessages(orgA))
+	if v := a.messages; len(h.f.conversationReads()) != 2 || v.page != 2 || len(v.rows) != 0 || !strings.Contains(h.m.listColumn().Notice.String(), "R") {
+		t.Fatalf("%d reads, %+v", len(h.f.conversationReads()), v)
+	}
+	h.serveConversations(map[string][]api.ConversationRow{orgA: conversationRows(t, orgA)})
+	h.drive(h.press("R"))
+	second, ok := a.store.Get(a.messagesKey(orgA, 2))
+	if !ok || len(a.messages.rows) != 5 {
+		t.Fatalf("%+v", a.messages)
+	}
+	a.store.Apply(a.messagesKey(orgA, 1), cache.Replace, second.Payload, h.now)
+	h.press("[")
+	if v := a.messages; v.page != 1 || len(v.rows) != 0 || v.known {
+		t.Fatalf("page 2 is shown as page 1 from memory: %+v", v)
+	}
+}
+
+// A token that reaches some projects of an organisation alone reads no
+// conversation there: the empty list says why, of all organisations (the
+// server lists none) and of the one (the server says not found).
+func TestAnEmptyListNamesTheReachOfTheToken(t *testing.T) {
+	t.Parallel()
+
+	const why = "No conversations. Where the token reaches only some projects, it reads none."
+	h := newMessagesHarness(t)
+	some := false
+	h.setToken(h.d.me.Token.ReadOnly)
+	limited := h.f.me
+	h.f.me = func() (api.Me, transport.Answer) {
+		me, ans := limited()
+		me.ScopedOrganisations = []api.Reach{{Ref: api.Ref{ID: orgA, Name: "Nordlicht GmbH"}, AllProjects: &some}, {Ref: api.Ref{ID: orgB, Name: "Südwind AG"}}}
+		return me, ans
+	}
+	h.serveConversations(map[string][]api.ConversationRow{})
+	h.openMessages("")
+	if got := h.m.listColumn().Notice.String(); got != why {
+		t.Fatalf("of all: %q", got)
+	}
+	h.drive(h.chooseMessages(orgA))
+	if got := h.m.listColumn().Notice.String(); got != why {
+		t.Fatalf("of the one: %q", got)
+	}
+	// An organisation the server does not say it of is gone, no more.
+	h.drive(h.chooseMessages(orgB))
+	if got := h.m.listColumn().Notice.String(); got != "Not found or no longer accessible." {
+		t.Fatalf("of the other: %q", got)
+	}
+}
+
+// The counts follow the newest answer that names them, whichever list
+// brought it, and go when the server takes the list away.
+func TestTheMessageCountsFollowTheNewestAnswer(t *testing.T) {
+	t.Parallel()
+
+	h := newMessagesHarness(t)
+	h.openMessages("")
+	rows := conversationRows(t, orgA)
+	rows[0].Unread = 0
+	h.serveConversations(map[string][]api.ConversationRow{orgA: rows})
+	h.drive(h.chooseMessages(orgA))
+	count := func(org string) string { return chooserRow(h.m, org, sectionMessages).Trailing.String() }
+	if count(orgA) != "2" || count(orgB) != "1" || count("") != "4" {
+		t.Fatalf("A %s, B %s, all %s", count(orgA), count(orgB), count(""))
+	}
+	// An answer to an earlier request changes nothing.
+	var older api.ConversationPage
+	older.Meta.Unread = 9
+	h.m.app.countMessages(1, h.m.app.messagesKey(orgA, 1), older)
+	if count(orgA) != "2" {
+		t.Fatalf("an older answer counted: %s", count(orgA))
+	}
+	// B left the list of all: nothing is known of it.
+	h.drive(h.chooseMessages(""))
+	if count(orgA) != "2" || count(orgB) != "?" || count("") != "2" {
+		t.Fatalf("A %s, B %s, all %s", count(orgA), count(orgB), count(""))
+	}
+	h.serveConversations(map[string][]api.ConversationRow{})
+	h.drive(h.chooseMessages(orgA))
+	if v := h.m.app.messages; count(orgA) != "?" || len(v.rows) != 0 || v.selected != "" || h.m.objectColumn().Text.String() != "No item opened" {
+		t.Fatalf("A %s, %+v", count(orgA), v)
+	}
+}
+
+// A page no waiter of the view asked for is not shown, not counted and not
+// filed.
 func TestAMessagePageIsShownOnlyAfterTheScopeAcceptedIt(t *testing.T) {
 	t.Parallel()
 
@@ -410,13 +547,13 @@ func TestAMessagePageIsShownOnlyAfterTheScopeAcceptedIt(t *testing.T) {
 	forged.Page.Meta.Page, forged.Page.Meta.PerPage, forged.Page.Meta.Total, forged.Page.Meta.Unread = 1, 25, 1, 99
 	forged.Answer = objectAnswer(forged.Page)
 	h.feed(forged)
-	if len(v.rows) != 25 {
-		t.Fatal("a page no waiter asked for was shown")
+	if len(v.rows) != 25 || chooserRow(h.m, orgA, sectionMessages).Trailing.String() != "3" {
+		t.Fatal("a page no waiter asked for was shown or counted")
 	}
 }
 
 // Messages between people stay off the disk: a session that showed two
-// lists leaves none there, while the tickets beside them are written; the
+// pages leaves none there, while the tickets beside them are written; the
 // next session shows none before the server answers. (The files themselves are
 // read in cmd/lalabase, TestPTYMessagesFlow.)
 func TestNoConversationReachesTheDisk(t *testing.T) {
@@ -427,7 +564,8 @@ func TestNoConversationReachesTheDisk(t *testing.T) {
 	h.serveConversations(map[string][]api.ConversationRow{orgA: conversationRows(t, orgA), orgB: conversationRows(t, orgB)})
 	h.openMessages("")
 	h.drive(h.chooseMessages(orgA))
-	shown := []cache.Key{h.m.app.messagesKey(""), h.m.app.messagesKey(orgA)}
+	h.drive(h.press("]"))
+	shown := []cache.Key{h.m.app.messagesKey("", 1), h.m.app.messagesKey(orgA, 1), h.m.app.messagesKey(orgA, 2)}
 	h.drive(h.chooseTickets(orgA))
 	h.drive(h.openProject(website))
 	tickets := h.m.app.tickets.key
