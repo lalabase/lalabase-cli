@@ -298,13 +298,14 @@ func (m Model) openProjects(org string, s section) (Model, tea.Cmd) {
 	return m, cmd
 }
 
-// enterProjects leaves what is open in the list's place (an inbox, another
-// organisation's tickets), opens the projects of org there and loads
+// enterProjects leaves what is open in the list's place (an inbox, the
+// messages, another organisation's tickets), opens the projects of org there and loads
 // them. The selected project is the one selected when the person last
 // left them; openAgent selects the agent's project afterwards. The chooser
 // and an agent open the projects this one way.
 func (a *app) enterProjects(org string, s section) tea.Cmd {
 	a.leaveInbox()
+	a.leaveMessages()
 	a.leaveTickets()
 	name := ""
 	if o := a.organisation(org); o != nil {

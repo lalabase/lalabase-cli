@@ -51,6 +51,7 @@ type Source interface {
 	BookedTimeAnswer(ctx context.Context, projectID, ticketID string) transport.Answer
 	MeetingsRESTAnswer(ctx context.Context, q api.MeetingQuery) transport.Answer
 	MeetingRESTAnswer(ctx context.Context, id string) transport.Answer
+	ConversationsRESTAnswer(ctx context.Context, q api.ConversationQuery) transport.Answer
 }
 
 // Gateway turns tickets into commands.
@@ -154,6 +155,8 @@ func (g *Gateway) Read(ctx context.Context, t Ticket) tea.Cmd {
 		return g.Meetings(ctx, t)
 	case api.MeetingRESTSpec.Name:
 		return g.Meeting(ctx, t)
+	case api.ConversationsRESTSpec.Name:
+		return g.Conversations(ctx, t)
 	}
 	return func() tea.Msg {
 		err := fmt.Errorf("gateway: no read of %q", t.Key.Operation)
@@ -437,6 +440,8 @@ const (
 	PostsPageSize  = 25
 	// MeetingPageSize is K7a's.
 	MeetingPageSize = 25
+	// ConversationPageSize is N1's.
+	ConversationPageSize = 25
 )
 
 // CheckReadTicket says whether a ticket is one of the reads C1 sends, by
@@ -457,6 +462,8 @@ func CheckReadTicket(t Ticket) error {
 		return CheckMeetingsTicket(t)
 	case api.MeetingRESTSpec.Name:
 		return CheckMeetingTicket(t)
+	case api.ConversationsRESTSpec.Name:
+		return CheckConversationsTicket(t)
 	}
 	return fmt.Errorf("gateway: no read of %q", t.Key.Operation)
 }

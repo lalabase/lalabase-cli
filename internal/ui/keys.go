@@ -398,9 +398,9 @@ func (m Model) refreshBinding() []binding {
 	return []binding{{Refresh, uitext.RefreshKey, help}}
 }
 
-// shown: something is open in the list pane (an inbox or the tickets
-// section), so Esc from the chooser has somewhere to go.
-func (a *app) shown() bool { return a.active != nil || a.projects != nil }
+// shown: something is open in the list pane (an inbox, the messages or the
+// tickets section), so Esc from the chooser has somewhere to go.
+func (a *app) shown() bool { return a.active != nil || a.messages != nil || a.projects != nil }
 
 func (m Model) chooserBindings() []binding {
 	a := m.app
@@ -415,12 +415,16 @@ func (m Model) chooserBindings() []binding {
 			help = uitext.OpenTicketsHelp
 		case sectionMeetings:
 			help = uitext.OpenMeetingsHelp
+		case sectionMessages:
+			help = uitext.OpenMessagesHelp
 		}
 		out = append(out, binding{OpenList, uitext.EnterKey, help})
 	}
 	if a.shown() {
 		help := uitext.InboxHelp
 		switch {
+		case a.messages != nil:
+			help = uitext.MessagesHelp
 		case a.meetingsSection():
 			help = uitext.MeetingsHelp
 		case a.projects != nil:
@@ -458,6 +462,12 @@ func (m Model) listBindings() []binding {
 			if v.known && v.page < lastPage(v.total, v.perPage) {
 				out = append(out, binding{NextPage, uitext.NextPageKey, uitext.NextPageHelp})
 			}
+		}
+		out = append(out, binding{Back, uitext.EscapeKey, uitext.OrganisationsHelp})
+	case a.messages != nil:
+		// N1: the rows; the pane follows the row.
+		if len(a.messages.rows) > 1 {
+			out = append(out, binding{Up, uitext.UpDownKey, uitext.SelectHelp}, binding{PageUp, uitext.PageUpDownKey, uitext.MoveHelp})
 		}
 		out = append(out, binding{Back, uitext.EscapeKey, uitext.OrganisationsHelp})
 	case a.tickets != nil:
@@ -548,6 +558,12 @@ func (m Model) objectBindings() []binding {
 			out = append(out, binding{MarkRead, uitext.MarkReadKey, uitext.MarkReadHelp})
 		}
 		out = append(out, binding{Back, uitext.EscapeKey, uitext.CloseHelp})
+	case a.messages != nil:
+		// The facts of the selected conversation (N1).
+		if a.messages.index(a.messages.selected) >= 0 {
+			out = append(out, binding{Up, uitext.UpDownKey, uitext.ScrollHelp}, binding{PageUp, uitext.PageUpDownKey, uitext.PageScrollHelp})
+		}
+		out = append(out, binding{Back, uitext.EscapeKey, uitext.ListHelp})
 	case a.tickets != nil:
 		out = append(out, m.ticketBindings()...)
 		help := uitext.ListHelp

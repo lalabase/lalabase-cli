@@ -117,6 +117,8 @@ var All = []Feature{
 	// K7b: one meeting, whole, in the object pane; without it the pane
 	// shows the row's facts as in K7a.
 	{Name: "meeting", Spec: api.MeetingRESTSpec, Since: "R8", Capabilities: []string{"meetings.show"}},
+	// N1: the person's conversations, the REST way alone.
+	{Name: "conversations", Spec: api.ConversationsRESTSpec, Since: "API 1.18", Capabilities: []string{"conversations.list"}},
 }
 
 // Report is what one server supports.
