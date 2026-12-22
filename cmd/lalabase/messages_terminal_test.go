@@ -308,13 +308,13 @@ func TestPTYTheInboxRowOfAConversation(t *testing.T) {
 			c := startDisk(t, inboxfixture.Normal, width, url, home)
 			openInboxA(t, c, width)
 			c.act(t, strings.Repeat(keyDown, inboxfixture.RowConversation-1), width, row, "enter open")
-			c.act(t, keyEnter, width, "Hier ist es.", "Passt dir Donnerstag für die Durchsicht?", offerReply, "esc inbox")
+			c.act(t, keyEnter, width, "Hier ist es.", "Passt dir Donnerstag für die Durchsicht?", offerReply, "esc notifications")
 			if err := c.until("the inbox read after the mark", readyLimit, func() bool { return inboxReadAfterMarks(f, 1) }); err != nil {
 				t.Fatal(err)
 			}
-			c.act(t, keyEsc, width, "Nordlicht GmbH › Inbox · page 1 of 2", "enter details")
+			c.act(t, keyEsc, width, "Nordlicht GmbH › Notifications · page 1 of 2", "enter details")
 			c.rowGone(t, width, "2 neue Nachrichten")
-			c.act(t, keyEsc, width, "enter open inbox", "32", "29", unreadCount(width, 3))
+			c.act(t, keyEsc, width, "enter open notifications", "32", "29", unreadCount(width, 3))
 			c.quit(t)
 			if err := terminalOutputError(c.bytes()); err != nil {
 				t.Fatal(err)

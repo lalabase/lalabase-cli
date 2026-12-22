@@ -48,7 +48,7 @@ func TestRowsRenderMarkerValueAndSecondLine(t *testing.T) {
 			t.Errorf("line %d is %d cells wide", i, w)
 		}
 	}
-	two := present.Column{Title: present.NewInline("Inbox"), Rows: []present.Row{
+	two := present.Column{Title: present.NewInline("Notifications"), Rows: []present.Row{
 		entry("#1 Login bricht ab", "", "Ben Berger · Website · 2026-01-05 09:30", false),
 		entry("#2 Zweites", "", "Anna Albers · No project · 2026-01-05 09:31", false),
 	}, Cursor: 0}

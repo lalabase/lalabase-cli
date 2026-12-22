@@ -214,7 +214,7 @@ func TestTheBarFillsThePaneInEveryLayout(t *testing.T) {
 	}{
 		"overflow": {present.Column{Cursor: 0, Rows: []present.Row{entry("A very long organisation name", "12345", "", false)}}, 10, 2, []int{0}},
 		"compact":  {present.Column{Cursor: 1, Rows: []present.Row{entry("a", "", "b", false), entry("c", "", "d", false)}}, 12, 4, []int{1}},
-		"heading":  {present.Column{Cursor: 0, Rows: []present.Row{entry("Inbox", "", "", false)}}, 12, 2, []int{0}},
+		"heading":  {present.Column{Cursor: 0, Rows: []present.Row{entry("Notifications", "", "", false)}}, 12, 2, []int{0}},
 		"wide":     {present.Column{Cursor: 0, Rows: []present.Row{entry("x", "1", "", false)}}, 90, 2, []int{0}},
 	}
 	for name, tc := range cases {

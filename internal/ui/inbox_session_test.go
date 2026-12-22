@@ -152,7 +152,7 @@ func TestHighlightingSendsNothingAndEnterChooses(t *testing.T) {
 	if a.active == nil || a.active.org != orgA || len(a.active.rows) != 25 || h.m.focus != view.List {
 		t.Fatalf("active %+v focus %d", a.active, h.m.focus)
 	}
-	if got := h.m.screen().Context.String(); got != "Nordlicht GmbH › Inbox · page 1 of 2" {
+	if got := h.m.screen().Context.String(); got != "Nordlicht GmbH › Notifications · page 1 of 2" {
 		t.Fatalf("context %q", got)
 	}
 	// Enter in the list opens the details from the row, without a request.
@@ -293,7 +293,7 @@ func TestAShrunkInboxIsCorrectedOnce(t *testing.T) {
 	if a.active.page != 2 || len(a.active.rows) != 5 || len(h.f.inboxCalls()) != before+2 {
 		t.Fatalf("after the shrink: page %d, %d rows, %d reads", a.active.page, len(a.active.rows), len(h.f.inboxCalls())-before)
 	}
-	if got := h.m.screen().Context.String(); got != "Nordlicht GmbH › Inbox · page 2 of 2" {
+	if got := h.m.screen().Context.String(); got != "Nordlicht GmbH › Notifications · page 2 of 2" {
 		t.Fatalf("context %q", got)
 	}
 	// Another shrink during the correction: stop, offer R.
@@ -317,7 +317,7 @@ func TestAShrunkInboxIsCorrectedOnce(t *testing.T) {
 	if len(h.f.inboxCalls()) != before+2 || a.active.page != 2 {
 		t.Fatalf("second shrink: %d reads, page %d", len(h.f.inboxCalls())-before, a.active.page)
 	}
-	if got := h.m.screen().List.Notice.String(); got != "The inbox shrank again. R refresh." {
+	if got := h.m.screen().List.Notice.String(); got != "The list shrank again. R refresh." {
 		t.Fatalf("notice %q", got)
 	}
 	if !h.m.allowed()[Refresh] {

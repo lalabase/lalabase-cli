@@ -77,7 +77,7 @@ func TestTheAreaLeavesTheChooserARow(t *testing.T) {
 	h := newHarness(t)
 	h.withWatcher(agentIn(1, orgA, 6, agents.Working, h.now))
 	h.start()
-	h.m.app.report.Enabled["inbox"] = false // "Inbox is not supported."
+	h.m.app.report.Enabled["inbox"] = false // "Notifications are not supported."
 	split := 0
 	for height := 9; height <= 16; height++ {
 		h.m.width, h.m.height, h.m.focus = 120, height, view.Navigation

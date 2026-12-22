@@ -338,7 +338,7 @@ func TestCapabilitiesComeFromTheSchemasAlone(t *testing.T) {
 			t.Fatalf("inbox reads %d, counters %d", len(h.f.inboxCalls()), a.steps[stepCounters].state)
 		}
 		s := h.m.screen()
-		if s.Chooser.Notice.String() != "Inbox is not supported by this server." || countShown(h.m, "") != "?" {
+		if s.Chooser.Notice.String() != "Notifications are not supported by this server." || countShown(h.m, "") != "?" {
 			t.Fatalf("notice %q, count %q", s.Chooser.Notice.String(), countShown(h.m, ""))
 		}
 		for _, org := range []string{"", orgA} {

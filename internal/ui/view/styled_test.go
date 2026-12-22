@@ -117,14 +117,14 @@ func TestRowValuesAlignAndWeigh(t *testing.T) {
 		t.Fatalf("the second line is not faint: %q", got[1])
 	}
 	nav := present.Column{Title: present.NewInline("Organisations"), Cursor: -1, Rows: []present.Row{
-		{Primary: present.NewInline("Inbox"), Trailing: present.NewInline("0"), Quiet: true},
-		{Primary: present.NewInline("Inbox"), Trailing: present.NewInline("12"), TrailingStyle: present.Strong},
+		{Primary: present.NewInline("Notifications"), Trailing: present.NewInline("0"), Quiet: true},
+		{Primary: present.NewInline("Notifications"), Trailing: present.NewInline("12"), TrailingStyle: present.Strong},
 	}}
 	got = content(nav, 20, 3, false, ansi.WcWidth)
 	if !strings.HasPrefix(got[0], faint) || strings.Contains(got[0], bold) {
 		t.Fatalf("the quiet entry: %q", got[0])
 	}
-	if strings.Contains(got[1], faint) || !strings.Contains(got[1], bold+"12") || strings.Contains(got[1], bold+"  Inbox") {
+	if strings.Contains(got[1], faint) || !strings.Contains(got[1], bold+"12") || strings.Contains(got[1], bold+"  Notifications") {
 		t.Fatalf("the highlighted value: %q", got[1])
 	}
 }

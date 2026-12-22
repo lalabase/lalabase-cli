@@ -29,11 +29,11 @@ func agentRows(n int, second bool) []present.Row {
 func areaScreen(rows []present.Row, cursor int) present.Screen {
 	return present.Screen{
 		Context: present.NewInline("Organisations"),
-		Crumbs:  [3]present.Inline{present.NewInline("Organisations"), present.NewInline("Inbox"), present.NewInline("Details")},
+		Crumbs:  [3]present.Inline{present.NewInline("Organisations"), present.NewInline("Notifications"), present.NewInline("Details")},
 		Chooser: present.Column{Title: present.NewInline("Organisations"), Cursor: 1, Rows: []present.Row{
-			{Primary: present.NewInline("All organisations")}, {Primary: present.NewInline("  Inbox"), Trailing: present.NewInline("3")},
+			{Primary: present.NewInline("All organisations")}, {Primary: present.NewInline("  Notifications"), Trailing: present.NewInline("3")},
 		}},
-		List:   present.Column{Title: present.NewInline("Inbox"), Cursor: -1, Text: present.NewBody("list")},
+		List:   present.Column{Title: present.NewInline("Notifications"), Cursor: -1, Text: present.NewBody("list")},
 		Object: present.Column{Title: present.NewInline("Details"), Cursor: -1, Text: present.NewBody("details")},
 		Agents: present.Column{Title: present.NewInline("Agents"), Cursor: cursor, Rows: rows},
 	}
@@ -212,7 +212,7 @@ func TestTheAreaLeavesTheChooserAnEntry(t *testing.T) {
 	t.Parallel()
 
 	s := areaScreen(agentRows(2, false), -1)
-	s.Chooser.Notice = present.NewInline("Inbox is not supported.")
+	s.Chooser.Notice = present.NewInline("Notifications are not supported.")
 	for height := 4; height <= 12; height++ {
 		area := AgentsHeight(s.Chooser, s.Agents, height, false)
 		if area > 0 && height-area < frameLines+2 {

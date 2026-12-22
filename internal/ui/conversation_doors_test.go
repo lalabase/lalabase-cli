@@ -78,7 +78,7 @@ func TestEnterOnAnInboxRowOpensItsConversation(t *testing.T) {
 		if got := h.talkText(); !strings.HasPrefix(got, "Übergabe\n") || a.messages.selected != talkAlone || h.m.focus != view.Object {
 			t.Errorf("focus %d, the cursor on %s\n%s", h.m.focus, a.messages.selected, got)
 		}
-		if help := h.helpText(); !strings.Contains(help, "esc inbox") {
+		if help := h.helpText(); !strings.Contains(help, "esc notifications") {
 			t.Errorf("help %q", help)
 		}
 		h.drive(h.press("esc"))
@@ -239,7 +239,7 @@ func TestTheDoorToAConversationBesideItsPage(t *testing.T) {
 		t.Fatalf("back from the agents: focus %d", h.m.focus)
 	}
 	inPane("back from the agents")
-	if got := h.f.talkReads(); !slices.Equal(got, opened(far)) || !strings.Contains(h.helpText(), "esc inbox") {
+	if got := h.f.talkReads(); !slices.Equal(got, opened(far)) || !strings.Contains(h.helpText(), "esc notifications") {
 		t.Errorf("read %q, help %q", got, h.helpText())
 	}
 	h.drive(h.press("left"))

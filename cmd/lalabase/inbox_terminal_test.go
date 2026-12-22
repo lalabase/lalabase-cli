@@ -128,16 +128,16 @@ func TestPTYInboxFlow(t *testing.T) {
 		t.Run(fmt.Sprintf("%d", width), func(t *testing.T) {
 			c, f := startInbox(t, inboxfixture.Temporary, width)
 			c.expect(t, "the directory and the counters", width, "All organisations", "Nordlicht GmbH", "Südwind AG", "33", "30")
-			c.moveTo(t, keyDown, width, "Nordlicht GmbH", "Inbox", 2)
-			c.act(t, keyEnter, width, "#1 Benachrichtigung", "Nordlicht GmbH › Inbox · page 1 of 2")
+			c.moveTo(t, keyDown, width, "Nordlicht GmbH", "Notifications", 2)
+			c.act(t, keyEnter, width, "#1 Benachrichtigung", "Nordlicht GmbH › Notifications · page 1 of 2")
 			if width == 120 {
 				// Highlighting another organisation relabels nothing: the
 				// heading is the open inbox's, not the cursor's.
-				c.act(t, keyEsc, width, "esc inbox")
+				c.act(t, keyEsc, width, "esc notifications")
 				// Messages (N1), Tickets and Meetings (K7a) lie between the
 				// two inboxes.
-				c.moveTo(t, keyDown, width, "Südwind AG", "Inbox", 4)
-				if !c.screenShows(width, "Nordlicht GmbH › Inbox · page 1 of 2") {
+				c.moveTo(t, keyDown, width, "Südwind AG", "Notifications", 4)
+				if !c.screenShows(width, "Nordlicht GmbH › Notifications · page 1 of 2") {
 					t.Fatalf("the heading followed the cursor:\n%s", strings.Join(c.screen(24, int(width)), "\n"))
 				}
 				c.act(t, keyEsc, width, "esc organisations")
@@ -194,8 +194,8 @@ func TestPTYInboxExpiresOn401(t *testing.T) {
 	t.Parallel()
 
 	c, _ := startInbox(t, inboxfixture.Unauthorized, 80)
-	c.moveTo(t, keyDown, 80, "Nordlicht GmbH", "Inbox", 2)
-	c.act(t, keyEnter, 80, "#1 Benachrichtigung", "Nordlicht GmbH › Inbox")
+	c.moveTo(t, keyDown, 80, "Nordlicht GmbH", "Notifications", 2)
+	c.act(t, keyEnter, 80, "#1 Benachrichtigung", "Nordlicht GmbH › Notifications")
 	c.act(t, "]", 80, "Session expired. Restart lalabase.")
 	if c.screenShows(80, "Benachrichtigung") || c.screenShows(80, "Nordlicht") || c.screenShows(80, "Anna Albers") {
 		t.Fatalf("the expiry left data on screen:\n%s", strings.Join(c.screen(24, 80), "\n"))
@@ -223,8 +223,8 @@ func TestPTYInboxShowsTheRateLimitPause(t *testing.T) {
 	t.Parallel()
 
 	c, f := startInbox(t, inboxfixture.RateLimited, 80)
-	c.moveTo(t, keyDown, 80, "Nordlicht GmbH", "Inbox", 2)
-	c.act(t, keyEnter, 80, "#1 Benachrichtigung", "Nordlicht GmbH › Inbox")
+	c.moveTo(t, keyDown, 80, "Nordlicht GmbH", "Notifications", 2)
+	c.act(t, keyEnter, 80, "#1 Benachrichtigung", "Nordlicht GmbH › Notifications")
 	c.act(t, "]", 80, "Rate limited until")
 	c.expect(t, "the retry after the window", 80, "#26 Benachrichtigung")
 	if err := c.send("q"); err != nil {
@@ -247,7 +247,7 @@ func TestPTYInboxWithoutTheOrganisationFilter(t *testing.T) {
 
 	c, f := startInbox(t, inboxfixture.Older, 80)
 	c.expect(t, "the limitation", 80, "first page only")
-	c.moveTo(t, keyDown, 80, "Nordlicht GmbH", "Inbox", 2)
+	c.moveTo(t, keyDown, 80, "Nordlicht GmbH", "Notifications", 2)
 	before := len(f.Requests())
 	if err := c.send(keyEnter); err != nil {
 		t.Fatal(err)
@@ -256,8 +256,8 @@ func TestPTYInboxWithoutTheOrganisationFilter(t *testing.T) {
 	if len(f.Requests()) != before {
 		t.Fatal("an organisation opened without the filter")
 	}
-	c.moveTo(t, keyUp, 80, "All organisations", "Inbox", 1)
-	c.act(t, keyEnter, 80, "#1 Benachrichtigung", "All organisations › Inbox")
+	c.moveTo(t, keyUp, 80, "All organisations", "Notifications", 1)
+	c.act(t, keyEnter, 80, "#1 Benachrichtigung", "All organisations › Notifications")
 	if err := c.send("]"); err != nil {
 		t.Fatal(err)
 	}
@@ -281,8 +281,8 @@ func TestPTYInboxInterrupt(t *testing.T) {
 	t.Parallel()
 
 	c, _ := startInbox(t, inboxfixture.Normal, 80)
-	c.moveTo(t, keyDown, 80, "Nordlicht GmbH", "Inbox", 2)
-	c.act(t, keyEnter, 80, "#1 Benachrichtigung", "Nordlicht GmbH › Inbox")
+	c.moveTo(t, keyDown, 80, "Nordlicht GmbH", "Notifications", 2)
+	c.act(t, keyEnter, 80, "#1 Benachrichtigung", "Nordlicht GmbH › Notifications")
 	if err := c.send("\x03"); err != nil {
 		t.Fatal(err)
 	}

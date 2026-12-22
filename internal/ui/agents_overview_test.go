@@ -146,7 +146,7 @@ func TestAnOrganisationCarriesItsMostUrgentAgent(t *testing.T) {
 	for _, r := range h.m.chooserColumn().Rows {
 		name := strings.TrimSpace(r.Primary.String())
 		switch name {
-		case "Inbox", "Tickets":
+		case "Notifications", "Tickets":
 			if !r.Marked || r.Mark.String() != "" {
 				t.Errorf("a section row: %+v", r)
 			}

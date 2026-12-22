@@ -146,8 +146,8 @@ func TestPTYDiskCacheRestartFlow(t *testing.T) {
 				t.Fatalf("/me was asked %d times", n)
 			}
 			c.expect(t, "the directory and the counters", width, "All organisations", "Nordlicht GmbH", "Südwind AG", "33", "30")
-			c.moveTo(t, keyDown, width, "Nordlicht GmbH", "Inbox", 2)
-			c.act(t, keyEnter, width, "Cached", "#1 Benachrichtigung", "Nordlicht GmbH › Inbox · page 1 of 2")
+			c.moveTo(t, keyDown, width, "Nordlicht GmbH", "Notifications", 2)
+			c.act(t, keyEnter, width, "Cached", "#1 Benachrichtigung", "Nordlicht GmbH › Notifications · page 1 of 2")
 			c.noticeGone(t, width, "Cached", "#1 Benachrichtigung", "page 1 of 2")
 			openRow6Details(t, c, width)
 			c.act(t, "o", width, "Cached", "#6 Ticket 6", "Description of six")
@@ -268,7 +268,7 @@ func TestPTYDiskCache401ClearsTheDirectory(t *testing.T) {
 	before := len(f.Requests())
 	c = startDisk(t, inboxfixture.Unauthorized, width, url, home)
 	c.expect(t, "the directory and the counters", width, "All organisations", "Nordlicht GmbH", "33", "30")
-	c.moveTo(t, keyDown, width, "Nordlicht GmbH", "Inbox", 2)
+	c.moveTo(t, keyDown, width, "Nordlicht GmbH", "Notifications", 2)
 	if err := c.send(keyEnter); err != nil {
 		t.Fatal(err)
 	}
