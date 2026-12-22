@@ -27,7 +27,7 @@ import (
 // The server says what is unread, and nothing here computes it: the answer to
 // the mark, or a read when that answer may be the older of the two. The line
 // "n new" is the head's as it was read, so it outlives the mark and goes with
-// the next read of the head.
+// the person's next read of the head.
 
 // conversationMark is the last mark of one conversation.
 type conversationMark struct {
@@ -129,7 +129,7 @@ func (m Model) markShown() tea.Cmd {
 
 // markAgain: the person asked for the conversation in the pane once more, so a
 // mark of it that ended without success may go out again, and the head that
-// lands next is theirs, even one a mark asked for. A mark still on its way is
+// lands next is theirs, even one a write asked for. A mark still on its way is
 // not asked for again: its end is shown first.
 func (a *app) markAgain() {
 	if d := a.conversation; d != nil {

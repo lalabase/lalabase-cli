@@ -302,8 +302,8 @@ navigation again.
     * **When nobody knows,** nothing is sent again. The box holds, what came
       after the newest entry in the pane is read, and you see whether your
       message is there. `k` is back once that read has reached the end
-      (after a failed one `R` reads again), with the text as a draft: sending it is a new
-      message with a new key.
+      (after a failed one `R` reads again), with the text as a draft: sending
+      it is a new message with a new key.
   * `Esc` goes back to the list, where the pane keeps the conversation while
     its row is the selected one: `Enter` and `→` show it again without a
     request, unless the list has learned of a newer entry since; `Enter` goes

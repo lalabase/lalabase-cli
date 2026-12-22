@@ -373,6 +373,32 @@ func TestAReadBeforeAnUnclearEndClearsNothingUp(t *testing.T) {
 	if h.press("k"); h.offers(AddComment) || h.m.dialog != nil {
 		t.Fatalf("k before the conversation was read back: %s", h.helpText())
 	}
+
+	// Nor does the page before the ones held, whatever it says of newer ones.
+	h = newReadingHarness(t)
+	h.withoutWaiting()
+	h.f.setTalk(nil, longTalk(70))
+	h.openTalk(orgA, talkOffer)
+	h.up()
+	posts := h.f.posts
+	h.f.answerReplies(func() transport.Answer {
+		h.f.setTalk(nil, func(string) transport.Answer {
+			return transport.Answer{Class: transport.Temporary, Status: 503, Sent: true}
+		})
+		return replyLost
+	}, false)
+	h.drive(h.reply("Thursday."))
+	h.press("esc")
+	h.f.setTalk(nil, posts)
+	older := messages(t, h.press("u"))
+	if len(older) != 1 {
+		t.Fatalf("%d reads of the page before", len(older))
+	}
+	page := older[0].(gateway.ConversationPostsResult)
+	page.Posts.Meta.Newer = false
+	if h.feed(page); len(h.m.app.conversation.posts.page.Data) != 60 || h.offers(AddComment) {
+		t.Fatalf("%d posts, %s", len(h.m.app.conversation.posts.page.Data), h.helpText())
+	}
 }
 
 // More came than one page holds: k waits for the last one, where the message

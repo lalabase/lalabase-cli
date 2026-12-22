@@ -75,7 +75,7 @@ type (
 	}
 )
 
-// take puts a head that was read into the pane. A read a mark asked for leaves
+// take puts a head that was read into the pane. A read a write asked for leaves
 // the line "n new" as the person's last look read it.
 func (h *conversationHead) take(record api.Conversation) {
 	h.record = record
@@ -385,7 +385,7 @@ func (m Model) receiveConversationPosts(r gateway.ConversationPostsResult) (Mode
 		return m, nil
 	}
 	s.fresh(a.now())
-	if !r.Posts.Meta.Newer { // never so for the page before
+	if s == &d.posts.status && !r.Posts.Meta.Newer {
 		a.readBack(d.id)
 	}
 	held := d.posts.page
