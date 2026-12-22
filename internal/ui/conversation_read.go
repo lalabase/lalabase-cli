@@ -100,10 +100,13 @@ func (m Model) markShown() tea.Cmd {
 }
 
 // markAgain: the person asked for the conversation in the pane once more, so a
-// mark of it that ended without success may go out again.
+// mark of it that ended without success may go out again, and the head that
+// lands next is theirs, even one a mark asked for. A mark still on its way is
+// not asked for again: its end is shown first.
 func (a *app) markAgain() {
 	if d := a.conversation; d != nil {
-		if c := a.conversationMarks[d.id]; c != nil {
+		d.head.ownRead = false
+		if c := a.conversationMarks[d.id]; c != nil && !c.running {
 			c.again = true
 		}
 	}
@@ -141,7 +144,7 @@ func (m Model) receiveConversationMark(r gateway.WriteResult) (Model, tea.Cmd) {
 		if r.Answer.Class == transport.NotFound {
 			// A refused write takes nothing away; the head says whether the
 			// conversation is gone.
-			return m, a.readHeadAgain(c)
+			return m, a.readHeadAgain(c, false)
 		}
 	}
 	return m, nil
@@ -157,7 +160,8 @@ func (m Model) receiveConversationMark(r gateway.WriteResult) (Model, tea.Cmd) {
 func (a *app) afterConversationMark(c *conversationMark, mark *api.ConversationMark) tea.Cmd {
 	key, org, all := a.conversationKey(c.org, c.conversation), a.messagesKey(c.org, 1), a.messagesKey("", 1)
 	v := a.messages
-	head := mark == nil || a.pending(key)
+	over := a.pending(key)
+	head := mark == nil || over
 	list := v != nil && (v.org == "" || v.org == c.org) && (mark == nil || a.pending(v.key))
 	counts := mark == nil || c.unread || a.pending(all)
 	a.dropResources(key.Resource(), org.Resource(), all.Resource())
@@ -186,18 +190,20 @@ func (a *app) afterConversationMark(c *conversationMark, mark *api.ConversationM
 		cmds = append(cmds, a.refreshMessages())
 	}
 	if head {
-		cmds = append(cmds, a.readHeadAgain(c))
+		cmds = append(cmds, a.readHeadAgain(c, over))
 	}
 	return tea.Batch(cmds...)
 }
 
 // readHeadAgain reads what the conversation of c is, if the pane still has it.
-func (a *app) readHeadAgain(c *conversationMark) tea.Cmd {
+// The read is the mark's, unless it starts over one that was out (over): that
+// stays whoever's it was.
+func (a *app) readHeadAgain(c *conversationMark, over bool) tea.Cmd {
 	d := a.conversation
 	if d == nil || d.id != c.conversation || a.pending(d.head.key) {
 		return nil
 	}
-	d.head.loading, d.head.ownRead = true, true
+	d.head.loading, d.head.ownRead = true, d.head.ownRead || !over
 	return a.issue(gateway.Conversation, d.head.key, forConversation, queue.User)
 }
 

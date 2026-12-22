@@ -341,6 +341,56 @@ func TestAReadOutDuringAMarkStartsOver(t *testing.T) {
 		if a.messages.loading || a.conversation.head.loading || a.messages.err.String() != "" {
 			t.Errorf("%s: still loading", name)
 		}
+		// The read started over is still the person's R: what was new goes.
+		if !leave && strings.Contains(h.talkText(), "new") {
+			t.Errorf("%s: the line outlived R\n%s", name, h.talkText())
+		}
+	}
+}
+
+// R while the head an unknown end asked for is out makes that read the
+// person's: the line "n new" goes when it lands.
+func TestRDuringTheReadOfAnUnknownMark(t *testing.T) {
+	t.Parallel()
+
+	h := newReadingHarness(t)
+	h.f.answerReads(func() transport.Answer {
+		return transport.Answer{Class: transport.Temporary, Message: "EOF", Sent: true}
+	}, true)
+	landed, open := h.openWithMarkHeld(talkOffer)
+	open()
+	after := h.feed(h.receive(landed))
+	if !h.m.app.pending(h.m.app.conversation.head.key) {
+		t.Fatal("the unknown end read no head")
+	}
+	h.drive(h.press("R"))
+	h.drive(after...)
+	if strings.Contains(h.talkText(), "new") || len(h.f.readMarks()) != 1 {
+		t.Fatalf("marks %v\n%s", h.f.readMarks(), h.talkText())
+	}
+}
+
+// R while a mark is out asks for the reads, not for that mark once more: when
+// it ends without success nothing is sent until the person asks after the end.
+func TestRDuringAMarkDoesNotSendItAgain(t *testing.T) {
+	t.Parallel()
+
+	h := newReadingHarness(t)
+	h.f.answerReads(func() transport.Answer {
+		return transport.Answer{Class: transport.NoAccess, Status: 403, Sent: true}
+	}, false)
+	landed, open := h.openWithMarkHeld(talkOffer)
+	old := messages(t, h.press("R"))
+	open()
+	h.drive(h.feed(h.receive(landed))...)
+	h.drive(h.feed(old...)...)
+	if n := len(h.f.readMarks()); n != 1 || h.paneNotice() == "" {
+		t.Fatalf("%d marks, notice %q", n, h.paneNotice())
+	}
+	h.f.answerReads(nil, false)
+	h.drive(h.press("R"))
+	if got := h.f.readMarks(); len(got) != 2 || got[0].key != got[1].key || h.paneNotice() != "" {
+		t.Fatalf("marks %v, notice %q", got, h.paneNotice())
 	}
 }
 
