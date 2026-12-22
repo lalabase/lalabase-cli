@@ -257,19 +257,19 @@ navigation again.
     The number at the row and the total under "All organisations" come from
     the server's answer. The number of the organisation is in no answer to a
     mark, so the list of all is read again when the conversation counted as
-    unread, and the inbox counts after every mark, as the server reads the
-    conversation's notification with it. A conversation read elsewhere since
-    the list was read says so when you go into it: its row and the counts
-    follow, and no mark is sent.
+    unread or does now, and the inbox counts after every mark, as the server
+    reads the conversation's notification with it. A conversation read
+    elsewhere since the list was read says so when you go into it: its row and
+    the counts of messages follow, and no mark is sent.
     A mark that was refused or never arrived says so in the pane ("Not marked
     as read; …"); `R`, or going into the conversation again, sends it once
     more with the same key. When no usable answer came back, or its numbers may
     be older than others (a key used before, a read that landed meanwhile), the
-    conversation, the list and the counts are read again, and nothing is sent
-    again by itself, nor for a key pressed while the mark was out: the pane says "Result of marking as read unknown" only while the
-    server still has you read less far. A server before API 1.30.1 keeps no
-    key and marks once more; a mark moves forward alone, so that changes
-    nothing.
+    conversation, the list and the counts are read again. Nothing is sent
+    again by itself, nor for a key pressed while the mark was out. The pane
+    says "Result of marking as read unknown" only while the server still has
+    you read less far. A server before API 1.30.1 keeps no key and marks once
+    more; a mark moves forward alone, so that changes nothing.
   * **Older messages:** a line at the top says that there are some; `u` there
     reads the 30 before, and what is in sight stays where it is. A read that
     failed says so in that line, and `u` tries again.

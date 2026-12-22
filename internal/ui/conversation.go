@@ -326,7 +326,8 @@ func (a *app) dropConversation() {
 // stays as it is: only the pane says what was refused. The unread number at the
 // row follows the head, which was asked for later than the list. Read elsewhere
 // meanwhile, the conversation counts no more: the counts are read again. One
-// that counts now is about to be marked, and the mark reads them.
+// that counts now is about to be marked, and the mark reads them; where nothing
+// is marked they are read here too.
 func (m Model) receiveConversation(r gateway.ConversationResult) (Model, tea.Cmd) {
 	a := m.app
 	dec, ok := m.receive(r)
@@ -341,7 +342,7 @@ func (m Model) receiveConversation(r gateway.ConversationResult) (Model, tea.Cmd
 				if i := v.index(d.id); i >= 0 {
 					counted := v.rows[i].Unread > 0
 					v.rows[i].Unread = r.Conversation.Unread
-					if counted && r.Conversation.Unread == 0 {
+					if counts := r.Conversation.Unread > 0; counts != counted && (counted || !a.readMarkAllowed()) {
 						return m, a.issueMessageCounts()
 					}
 				}

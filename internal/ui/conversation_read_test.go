@@ -308,8 +308,8 @@ func TestTheEndOfAMarkFindsItsConversation(t *testing.T) {
 	if v.rows[v.index(talkOffer)].Unread != 0 || h.m.app.conversation.id != talkAlone || messageCountShown(h.m, orgA) != "2" {
 		t.Fatalf("row %+v, pane %s, count %q", v.rows[v.index(talkOffer)], h.m.app.conversation.id, messageCountShown(h.m, orgA))
 	}
-	if after := h.m.app.conversation.head.record; after.Unread != before.Unread {
-		t.Fatalf("the other conversation has %d unread, had %d", after.Unread, before.Unread)
+	if after := h.m.app.conversation.head.record; after.Unread != before.Unread || after.ReadPosition != before.ReadPosition {
+		t.Fatalf("the other conversation: %+v, was %+v", after, before)
 	}
 }
 
@@ -479,14 +479,17 @@ func TestAMarkOfAConversationWithoutUnreadMessages(t *testing.T) {
 	for name, c := range map[string]struct {
 		answer  func() transport.Answer
 		counted bool // the counts were being read when the mark landed
+		unread  int  // somebody wrote between the head and the mark
 		lists   int
 	}{
-		"confirmed":               {nil, false, 0},
-		"confirmed, counts out":   {nil, true, 2},
-		"nobody knows, all lists": {lost, false, 2},
+		"confirmed":               {nil, false, 0, 0},
+		"confirmed, counts out":   {nil, true, 0, 2},
+		"confirmed, unread again": {nil, false, 1, 1},
+		"nobody knows, all lists": {lost, false, 0, 2},
 	} {
 		h := newReadingHarness(t)
 		h.f.answerReads(c.answer, true)
+		h.f.editMark(func(m api.ConversationMark) api.ConversationMark { m.Unread = c.unread; return m })
 		landed, open := h.openWithMarkHeld(talkUntitled)
 		lists, inboxes := len(h.f.conversationReads()), len(h.f.inboxCalls())
 		var older tea.Msg
@@ -898,6 +901,21 @@ func TestTheRowFollowsTheConversation(t *testing.T) {
 	h.drive(h.press("R"))
 	if n := len(h.f.conversationReads()) - lists; n != 1 {
 		t.Errorf("%d reads of the lists after R", n)
+	}
+
+	// Written to since the list was, under a token that marks nothing: the row
+	// and the counts follow all the same.
+	h = newReadingHarness(t)
+	yes := true
+	h.setToken(&yes)
+	h.openMessages(orgA)
+	h.m.app.messages.selected = talkUntitled
+	head.ID, head.Unread = talkUntitled, 1
+	h.f.setTalk(func(string) transport.Answer { return headAnswer(head) }, nil)
+	lists = len(h.f.conversationReads())
+	h.drive(h.press("enter"))
+	if v := h.m.app.messages; v.rows[v.index(talkUntitled)].Unread != 1 || len(h.f.conversationReads())-lists != 1 {
+		t.Errorf("read-only: row %+v, %d reads of the lists", v.rows[v.index(talkUntitled)], len(h.f.conversationReads())-lists)
 	}
 }
 
