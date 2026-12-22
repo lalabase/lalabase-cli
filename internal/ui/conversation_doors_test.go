@@ -8,6 +8,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/gboyke/lalabase-cli/internal/agents"
 	"github.com/gboyke/lalabase-cli/internal/api"
+	"github.com/gboyke/lalabase-cli/internal/gateway"
 	"github.com/gboyke/lalabase-cli/internal/transport"
 	"github.com/gboyke/lalabase-cli/internal/ui/view"
 )
@@ -124,6 +125,17 @@ func TestAnInboxRowThatOpensNoConversation(t *testing.T) {
 		h.setToken(h.d.me.Token.ReadOnly, "conversations.read", missing)
 		details("without "+missing, h)
 	}
+	// A token that reaches some projects of the organisation alone reads no
+	// conversation there: the door would lead to a list that is not there.
+	h := newMessagesHarness(t)
+	h.aboutTalks(talkOffer)
+	some, limited := false, h.f.me
+	h.f.me = func() (api.Me, transport.Answer) {
+		me, ans := limited()
+		me.ScopedOrganisations = []api.Reach{{Ref: api.Ref{ID: orgA, Name: "Nordlicht GmbH"}, AllProjects: &some}}
+		return me, ans
+	}
+	details("some projects", h)
 }
 
 // The way back is the pane's alone: who went to the list is in the messages,
@@ -216,6 +228,41 @@ func TestTheAgentsBesideTheListHoldNoConversation(t *testing.T) {
 	h.drive(h.m.app.refreshMessages())
 	if h.m.focus != view.Agents || h.m.app.conversation != nil {
 		t.Errorf("focus %d, still there: %+v", h.m.focus, h.m.app.conversation)
+	}
+}
+
+// The two parts and the list beside them land in any order, and each part is
+// read once: a list that lands after the posts and before the head names no news
+// the head does not settle.
+func TestTheDoorReadsEachPartOnceInAnyOrder(t *testing.T) {
+	t.Parallel()
+
+	kind := func(m tea.Msg) int {
+		switch m.(type) {
+		case gateway.ConversationResult:
+			return 0
+		case gateway.ConversationPostsResult:
+			return 1
+		case gateway.ConversationsResult:
+			return 2
+		}
+		return 3
+	}
+	for _, order := range [][3]int{{0, 1, 2}, {0, 2, 1}, {1, 0, 2}, {1, 2, 0}, {2, 0, 1}, {2, 1, 0}} {
+		h := newMessagesHarness(t)
+		h.aboutTalks(talkAlone)
+		landing := messages(t, h.throughTheDoor(orgA, 0))
+		rank := func(m tea.Msg) int {
+			if k := kind(m); k < 3 {
+				return slices.Index(order[:], k)
+			}
+			return 3
+		}
+		slices.SortStableFunc(landing, func(a, b tea.Msg) int { return rank(a) - rank(b) })
+		h.drive(h.feed(landing...)...)
+		if got := h.f.talkReads(); !slices.Equal(got, opened(talkAlone)) || !strings.HasPrefix(h.talkText(), "Übergabe\n") {
+			t.Errorf("order %v: read %q\n%s", order, got, h.talkText())
+		}
 	}
 }
 

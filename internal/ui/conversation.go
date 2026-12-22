@@ -252,12 +252,16 @@ func (a *app) readConversation(d *conversationDetail, again func(status) bool) t
 		}
 		return true
 	}
+	// A conversation opened without a time (an inbox row names none) has posts
+	// the list cannot be measured against until its head has landed: heard
+	// does that then, so a list landing before it brings no news to the posts.
+	unmeasured := d.head.asOf == "" && a.pending(d.head.key)
 	var cmds []tea.Cmd
 	if wanted(d.head.status, &d.head.asOf, a.pending(d.head.key)) {
 		d.head.loading, d.head.ownRead = true, false
 		cmds = append(cmds, a.issue(gateway.Conversation, d.head.key, forConversation, queue.User))
 	}
-	if wanted(d.posts.status, &d.posts.asOf, a.postsOut(d)) {
+	if wanted(d.posts.status, &d.posts.asOf, a.postsOut(d) || unmeasured) {
 		cmds = append(cmds, a.readPosts(d))
 	}
 	return tea.Batch(cmds...)

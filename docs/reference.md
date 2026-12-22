@@ -318,8 +318,9 @@ navigation again.
     memory; what the list says of it stands until `R` reads the list.
 * **The conversation of an inbox row (N5).** A row whose `notifiable` is of
   the type `Conversation` is a door: `Enter` opens that conversation where the
-  server lists and reads conversations, else the row's details as for any
-  other. The row names the conversation by its id alone, and its details would
+  server lists and reads conversations and the token reaches all of the row's
+  organisation (one that reaches some projects alone reads no conversation
+  there), else the row's details as for any other. The row names the conversation by its id alone, and its details would
   say no more than the row does. It opens in the messages of the same choice, of
   all organisations or of one: both parts of it are read, whatever the memory
   holds, and page 1 of the list beside it. `Esc` goes back to the inbox while the
