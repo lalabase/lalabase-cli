@@ -646,7 +646,7 @@ func (m Model) back() (Model, tea.Cmd) {
 			}
 			m.focus = view.List
 		case a.messages != nil:
-			if a.backToInbox() {
+			if a.openedFromInbox() {
 				return m.activate(a.messages.org)
 			}
 			m.focus = view.List

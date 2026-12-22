@@ -584,7 +584,7 @@ func (m Model) objectBindings() []binding {
 			out = append(out, binding{AddComment, uitext.AddCommentKey, uitext.ReplyHelp})
 		}
 		help := uitext.ListHelp
-		if a.backToInbox() {
+		if a.openedFromInbox() {
 			help = uitext.InboxHelp
 		}
 		out = append(out, binding{Back, uitext.EscapeKey, help})

@@ -308,9 +308,7 @@ func TestPTYTheInboxRowOfAConversation(t *testing.T) {
 				t.Fatal(err)
 			}
 			c.act(t, keyEsc, width, "Nordlicht GmbH › Inbox · page 1 of 2", "enter details")
-			if c.screenShows(width, "2 neue Nachrichten") {
-				t.Fatalf("the row is still there:\n%s", strings.Join(c.screen(24, int(width)), "\n"))
-			}
+			c.rowGone(t, width, "2 neue Nachrichten")
 			c.act(t, keyEsc, width, "enter open inbox", "32", "29", unreadCount(width, 3))
 			c.quit(t)
 			if err := terminalOutputError(c.bytes()); err != nil {

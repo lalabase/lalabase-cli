@@ -177,10 +177,11 @@ func (m Model) conversationSelectionChanged() tea.Cmd {
 		return nil
 	}
 	if m.focus != view.Object {
-		if d != nil && d.id != a.messages.selected {
-			a.dropConversation()
-		} else if d != nil {
+		if d != nil {
 			d.fromInbox = false
+			if d.id != a.messages.selected {
+				a.dropConversation()
+			}
 		}
 		return nil
 	}
@@ -528,7 +529,8 @@ func (m Model) conversationColumn() present.Column {
 			return m.conversationFactsColumn(a.messages.selected)
 		}
 		c := m.conversationFactsColumn(d.id)
-		if c.Notice = d.notice(a.standing(d)); a.messages.index(d.id) < 0 {
+		c.Notice = d.notice(a.standing(d))
+		if a.messages.index(d.id) < 0 {
 			c.Text = present.Body{} // the notice says it all
 		}
 		return c

@@ -306,10 +306,8 @@ func (f *Fixture) readTo(id string, position int) map[string]any {
 		}
 	}
 	f.conversations = rows
-	for _, row := range f.rows[OrgA] {
-		if about, _ := row["notifiable"].(map[string]any); unread == 0 && about["id"] == id {
-			row["read"], row["read_at"], row["state"] = true, writeStamp, "read"
-		}
+	if unread == 0 {
+		f.readRowsAbout("notifiable", id)
 	}
 	return map[string]any{"id": id, "read_position": position, "unread": unread, "unread_conversations": left}
 }

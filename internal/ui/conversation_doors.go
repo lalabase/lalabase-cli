@@ -39,10 +39,9 @@ func (m Model) openLinkedConversation(n api.Notification) (Model, tea.Cmd) {
 		d = a.holdConversation(api.ConversationHead{ID: id, Organisation: n.Organisation})
 	}
 	m.focus, d.fromInbox = view.Object, true
-	a.markAgain()
-	return m, tea.Batch(a.readConversation(d, func(status) bool { return true }), list)
+	return m, tea.Batch(a.refreshConversation(), list)
 }
 
-// backToInbox: Esc leaves the conversation in the pane for the inbox it was
-// opened from.
-func (a *app) backToInbox() bool { return a.conversation != nil && a.conversation.fromInbox }
+// openedFromInbox: the conversation in the pane came from its inbox row, so Esc
+// goes back there.
+func (a *app) openedFromInbox() bool { return a.conversation != nil && a.conversation.fromInbox }
