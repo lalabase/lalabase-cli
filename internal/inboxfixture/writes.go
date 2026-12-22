@@ -43,6 +43,7 @@ const (
 	MutationAssign   = "assign"
 	MutationTitle    = "title"
 	MutationBook     = "book"
+	MutationRead     = "read"
 )
 
 // writeStamp is the time every write stamps on what it changed.

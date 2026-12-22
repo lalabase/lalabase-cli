@@ -210,7 +210,7 @@ func (m Model) endOnTicket(w ticketWrites, r gateway.WriteResult) (Model, tea.Cm
 }
 
 // notDoneWords are a kind's words for what kept a write from happening.
-type notDoneWords struct{ notSent, rateLimited, forbidden uitext.ID }
+type notDoneWords struct{ notSent, rateLimited, forbidden, gone uitext.ID }
 
 // notDone is why a write did not happen: what stopped it from reaching the
 // server, else the server's text, cleaned here where it is shown; the API's
@@ -231,7 +231,7 @@ func notDone(words notDoneWords, end writeEnd, ans transport.Answer) present.Inl
 	case transport.ReadOnly:
 		return uitext.Inline(uitext.ReadOnlyToken)
 	case transport.NotFound:
-		return uitext.Inline(uitext.BookGone)
+		return uitext.Inline(words.gone)
 	}
 	return uitext.Inline(uitext.DialogRefused)
 }

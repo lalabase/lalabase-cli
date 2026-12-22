@@ -3,6 +3,7 @@ package ui
 import (
 	"slices"
 	"strings"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
@@ -19,7 +20,7 @@ import (
 // The conversation in the object pane (N2a): read when Enter or the arrow
 // brings the focus to it, two reads (what it is, its newest posts), never for
 // a row the cursor only rests on: the pane shows that row's facts. Messages
-// stand oldest first and the pane opens at its end, at the newest. Read only.
+// stand oldest first and the pane opens at its end, at the newest.
 // Like the list it stays in memory alone, and the disk is never asked.
 //
 // From there the posts add up (N2b): page up at the top reads the page before
@@ -50,9 +51,9 @@ type conversationDetail struct {
 	wraps int
 }
 
-// asOf, of either part, is the time of the last entry the list's row named
-// when that part was asked for: a row that names another one has news the pane
-// lacks.
+// asOf, of either part, is the time of the last entry that part is known to
+// follow: the one the list's row named when it was asked for, or a later one its
+// answer brought (heard). A row that names a later one has news the pane lacks.
 type (
 	conversationHead struct {
 		status
@@ -60,6 +61,11 @@ type (
 		asOf string
 		// record is the row's facts until the head was read, with no project.
 		record api.Conversation
+		// readTo and unread are the record's as the person's last look read
+		// it: what the line "n new" stands on. A read mark moves the
+		// record's, not these, nor does ownRead, the read a mark asked for.
+		readTo, unread int
+		ownRead        bool
 	}
 	conversationPosts struct {
 		status
@@ -68,6 +74,15 @@ type (
 		page api.ConversationPosts
 	}
 )
+
+// take puts a head that was read into the pane. A read a mark asked for leaves
+// the line "n new" as the person's last look read it.
+func (h *conversationHead) take(record api.Conversation) {
+	h.record = record
+	if !h.ownRead {
+		h.readTo, h.unread = record.ReadPosition, record.Unread
+	}
+}
 
 // conversationWrap is the pane's text wrapped once, and what it was wrapped
 // from and at. posts are the positions of the posts and the line each starts
@@ -142,6 +157,7 @@ func (m Model) openConversation() (Model, tea.Cmd) {
 		return m, nil
 	}
 	m.focus, d.atEnd, d.below = view.Object, true, false
+	a.markAgain()
 	return m, a.readConversation(d, func(s status) bool { return !s.holds() })
 }
 
@@ -187,7 +203,7 @@ func (a *app) selectedConversation() *conversationDetail {
 	d.head.key, d.posts.key = a.conversationKey(org, d.id), a.conversationPostsKey(org, d.id)
 	if e, ok := a.store.Get(d.head.key); ok {
 		if record, ans := api.DecodeConversationREST(transport.Answer{Class: transport.Object, Payload: e.Payload, Status: 200, Sent: true}); ans.OK() && gateway.CheckConversation(d.head.key, record) == nil {
-			d.head.record = record
+			d.head.take(record)
 			d.head.fromCache(e)
 		} else {
 			a.forget(d.head.key)
@@ -211,18 +227,18 @@ func (a *app) selectedConversation() *conversationDetail {
 func (a *app) readConversation(d *conversationDetail, again func(status) bool) tea.Cmd {
 	i := a.messages.index(d.id)
 	wanted := func(s status, asOf *string, out bool) bool {
-		news := i >= 0 && a.messages.rows[i].LastPostAt != *asOf
+		news := i >= 0 && later(a.messages.rows[i].LastPostAt, *asOf)
 		if out || !news && !again(s) {
 			return false
 		}
-		if i >= 0 {
+		if news {
 			*asOf = a.messages.rows[i].LastPostAt
 		}
 		return true
 	}
 	var cmds []tea.Cmd
 	if wanted(d.head.status, &d.head.asOf, a.pending(d.head.key)) {
-		d.head.loading = true
+		d.head.loading, d.head.ownRead = true, false
 		cmds = append(cmds, a.issue(gateway.Conversation, d.head.key, forConversation, queue.User))
 	}
 	if wanted(d.posts.status, &d.posts.asOf, a.postsOut(d)) {
@@ -236,6 +252,30 @@ func (a *app) readConversation(d *conversationDetail, again func(status) bool) t
 		cmds = append(cmds, a.issue(gateway.Conversation, k, forConversation, queue.User))
 	}
 	return tea.Batch(cmds...)
+}
+
+// later: the server's time a is after b. One that is no time, "" for none yet,
+// is later than any other.
+func later(a, b string) bool {
+	at, err := time.Parse(time.RFC3339, a)
+	before, none := time.Parse(time.RFC3339, b)
+	if err != nil || none != nil {
+		return a != b
+	}
+	return at.After(before)
+}
+
+// heard follows a part that landed: the head names the last entry and its time,
+// and the posts follow it too once they hold it. A list that names the same
+// entry later is no news.
+func (d *conversationDetail) heard() {
+	at, posts := d.head.record.LastPostAt, d.posts.page.Data
+	if later(at, d.head.asOf) {
+		d.head.asOf = at
+	}
+	if len(posts) > 0 && posts[len(posts)-1].Position >= d.head.record.LastPostPosition && later(at, d.posts.asOf) {
+		d.posts.asOf = at
+	}
 }
 
 // postsOut: the newest page or what came after it is being read.
@@ -261,6 +301,7 @@ func (a *app) readOlder(d *conversationDetail) tea.Cmd {
 
 // refreshConversation is R on the conversation.
 func (a *app) refreshConversation() tea.Cmd {
+	a.markAgain()
 	return a.readConversation(a.conversation, func(status) bool { return true })
 }
 
@@ -282,15 +323,30 @@ func (a *app) dropConversation() {
 
 // receiveConversation applies what a conversation is, receiveConversationPosts
 // a page of its posts, each through the one way any result takes. The list
-// stays as it is: only the pane says what was refused.
+// stays as it is: only the pane says what was refused. The unread number at the
+// row follows the head, which was asked for later than the list. Read elsewhere
+// meanwhile, the conversation counts no more: the counts are read again. One
+// that counts now is about to be marked, and the mark reads them; where nothing
+// is marked they are read here too.
 func (m Model) receiveConversation(r gateway.ConversationResult) (Model, tea.Cmd) {
 	a := m.app
 	dec, ok := m.receive(r)
 	if d := a.conversation; ok && d != nil && d.head.key == r.Key {
 		switch dec {
 		case cache.Replace:
-			d.head.record = r.Conversation
+			d.head.take(r.Conversation)
 			d.head.fresh(a.now())
+			d.heard()
+			a.overtakeMarks(r.Key.Organisation, d.id)
+			if v := a.messages; v != nil {
+				if i := v.index(d.id); i >= 0 {
+					counted := v.rows[i].Unread > 0
+					v.rows[i].Unread = r.Conversation.Unread
+					if counts := r.Conversation.Unread > 0; counts != counted && (counted || !a.readMarkAllowed()) {
+						return m, a.issueMessageCounts()
+					}
+				}
+			}
 		case cache.Remove:
 			a.conversationGone()
 		default:
@@ -368,6 +424,7 @@ func (d *conversationDetail) show(page api.ConversationPosts) {
 	d.below = !d.atEnd && (d.below || last(page.Data) > held)
 	d.posts.page = page
 	d.gen++
+	d.heard()
 }
 
 // overHeld is the newest page over the posts held: the older ones stay where
@@ -430,11 +487,11 @@ func (m Model) conversationColumn() present.Column {
 			return m.conversationFactsColumn(a.messages.selected)
 		}
 		c := m.conversationFactsColumn(d.id)
-		c.Notice = d.notice()
+		c.Notice = d.notice(a.markNotice(d))
 		return c
 	}
 	head := d.head.record
-	c := present.Column{Title: present.NewInline(a.conversationName(head.ConversationHead)), Cursor: -1, Notice: d.notice()}
+	c := present.Column{Title: present.NewInline(a.conversationName(head.ConversationHead)), Cursor: -1, Notice: d.notice(a.markNotice(d))}
 	g := layoutWith(m.width, m.height, 1, m.focus)
 	meta := view.MetaFits(view.InnerWidth(g, view.Object))
 	if meta {
@@ -450,8 +507,8 @@ func (m Model) conversationColumn() present.Column {
 
 // notice says what the reads of the two parts brought: an error first, the
 // posts' before the head's, then what the posts are, then the head, then that
-// there is more below.
-func (d *conversationDetail) notice() present.Inline {
+// there is more below, then what became of the read mark.
+func (d *conversationDetail) notice(mark present.Inline) present.Inline {
 	posts, head := d.posts.notice(uitext.NoMessages, len(d.posts.page.Data) == 0), d.head.notice(uitext.NoItem, false)
 	switch {
 	case d.posts.err.String() != "":
@@ -460,6 +517,8 @@ func (d *conversationDetail) notice() present.Inline {
 		return head
 	case posts.String() == "" && d.below:
 		return uitext.Inline(uitext.NewBelow)
+	case posts.String() == "":
+		return mark
 	}
 	return posts
 }
@@ -469,11 +528,11 @@ func (d *conversationDetail) notice() present.Inline {
 // is the server's, and it says whether there is one: the person's own messages
 // and the system's entries behind the position are not new.
 func (a *app) firstNew(d *conversationDetail) int {
-	if !d.head.known || d.head.record.Unread == 0 {
+	if !d.head.known || d.head.unread == 0 {
 		return -1
 	}
 	return slices.IndexFunc(d.posts.page.Data, func(p api.ConversationPost) bool {
-		return p.Position > d.head.record.ReadPosition && p.Kind != api.PostSystem && !a.ownPost(p)
+		return p.Position > d.head.readTo && p.Kind != api.PostSystem && !a.ownPost(p)
 	})
 }
 
@@ -515,9 +574,9 @@ func (a *app) conversationLines(d *conversationDetail, r api.Conversation, c pre
 	}
 	t.add(plainLine, "")
 	d.addOlder(&t)
-	key := conversationWrapKey{width: width, method: method, gen: d.gen, head: strings.Join(t.lines, "\n"), newAt: a.firstNew(d), unread: r.Unread}
+	key := conversationWrapKey{width: width, method: method, gen: d.gen, head: strings.Join(t.lines, "\n"), newAt: a.firstNew(d), unread: d.head.unread}
 	if d.wrap.lines == nil || d.wrap.key != key {
-		posts := a.addTalk(&t, d.posts.page.Data, key.newAt, r.Unread)
+		posts := a.addTalk(&t, d.posts.page.Data, key.newAt, key.unread)
 		c.Text, c.Styles = present.NewBody(strings.Join(t.lines, "\n")), t.styles
 		lines, styles, origins := view.Wrap(c, width, method)
 		w := conversationWrap{key: key, lines: lines, styles: styles}

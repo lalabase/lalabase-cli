@@ -219,14 +219,15 @@ navigation again.
   unread. It is "?" until a list was read, as the start asks for none; the
   list of all organisations fills in all of them, but for one the token
   reads no conversation in, which keeps its "?". From then on `R` in the
-  chooser reads them again with the inbox's (one request more). An unread message may
-  count in the inbox too, where the server also sends a notification of it.
+  chooser reads them again with the inbox's (one request more). An unread message
+  counts under Inbox too, where the server also sends a notification of it;
+  reading the conversation clears both (below).
   A conversation belongs to no project, so a token that reaches only some
   projects of an organisation reads none there, and an empty list says so.
   Every text of a conversation is foreign and cleaned where it is shown.
   Conversations stay in memory for the session alone: nothing of them
   reaches the disk cache.
-* **A conversation (N2a, N2b).** Where `/me` also lists `conversations.show`
+* **A conversation (N2a, N2b, N3).** Where `/me` also lists `conversations.show`
   and `conversations.posts`, `Enter` (or `→`) on a row reads that conversation
   into the object pane, in two requests: what it is and its newest 30
   entries. A row the cursor only rests on is not read. The pane carries the
@@ -242,8 +243,33 @@ navigation again.
     stands above the first message in the pane behind your read position that
     somebody else wrote. The number is the server's. Where the unread ones
     begin before the oldest message in the pane, the line stands at the top
-    of them and moves up as older ones come. Reading marks nothing as read
-    for now.
+    of them and moves up as older ones come. It stays while you read, and
+    goes when `R` or the next open reads the conversation again.
+  * **The read mark (N3)** follows the focus. Where `/me` lists
+    `conversations.read` and the token may write, a conversation that has the
+    focus is marked as read up to its newest entry, once both reads have
+    landed and that entry was in sight. A row the cursor only rests on is
+    never marked, nor is a message that came below what is in sight before
+    you scroll to it, nor anything under a read-only token: there the counts
+    stay. Your `Enter`, `→` or `R` is the action: a newest entry is marked
+    once, one mark of a conversation is on its way at a time, and nothing is
+    sent when the server has you read that far already.
+    The number at the row and the total under "All organisations" come from
+    the server's answer. The number of the organisation is in no answer to a
+    mark, so the list of all is read again when the conversation counted as
+    unread or does now, and the inbox counts after every mark, as the server
+    reads the conversation's notification with it. A conversation read
+    elsewhere since the list was read says so when you go into it: its row and
+    the counts of messages follow, and no mark is sent.
+    A mark that was refused or never arrived says so in the pane ("Not marked
+    as read; …"); `R`, or going into the conversation again, sends it once
+    more with the same key. When no usable answer came back, or its numbers may
+    be older than others (a key used before, a read that landed meanwhile), the
+    conversation, the list and the counts are read again. Nothing is sent
+    again by itself, nor for a key pressed while the mark was out. The pane
+    says "Result of marking as read unknown" only while the server still has
+    you read less far. A server before API 1.30.1 keeps no key and marks once
+    more; a mark moves forward alone, so that changes nothing.
   * **Older messages:** a line at the top says that there are some; `u` there
     reads the 30 before, and what is in sight stays where it is. A read that
     failed says so in that line, and `u` tries again.
@@ -256,10 +282,10 @@ navigation again.
     request, unless the list has learned of a newer entry since; `Enter` goes
     to its end and reads again what failed. While the pane has the focus it
     keeps its conversation wherever a refreshed list moves the row, or without
-    one, and reads what is new when the list tells of a newer entry; only a
-    list the server answers as not found takes it away. After another row
-    the newest page as it was last read whole shows from memory ("Cached"),
-    and it is read whole again.
+    one, and reads what is new when the list tells of an entry newer than it
+    holds; only a list the server answers as not found takes it away. After
+    another row the newest page as it was last read whole shows from memory
+    ("Cached"), and it is read whole again.
   * A conversation the server answers as not found leaves the pane and the
     memory; what the list says of it stands until `R` reads the list.
 * **Meetings (K7a).** On a server whose `/me` lists `meetings.list` (the
@@ -1153,7 +1179,7 @@ Website-Relaunch's tickets (row 6 names ticket #6), the second's name
 tickets the fixture does not have. It
 binds to 127.0.0.1 only, accepts one synthetic token (`inboxfixture.Token`)
 and refuses everything but the reads of C1, K7a, K7b, N1 and N2 and the
-writes of C1f, C2, K6 and K3a.
+writes of C1f, C2, K6, K3a and N3.
 Meetings (K7a) are listed over REST (`/api/v1/projects/:id/meetings`)
 when R1's capabilities are on: 30 in Website-Relaunch (two pages of 25,
 newest first; #2 has no duration, #3 a creator who is gone, #4 a title
@@ -1178,8 +1204,10 @@ screen, a right-to-left override), #6 a last message of two files without a
 word. Each can be read (N2, `/api/v1/conversations/:id` and its `/posts`, the
 newest page or the one `before` or `after` a position): #1 to #4 as recorded, with a file in #1 and a system entry
 in #2 and #4; #5 has a file whose name tries to reach the terminal too; #7
-has 70 messages, more than two pages. A test lets somebody write in one while
-the client runs (`Fixture.Say`).
+has 70 messages, more than two pages. The read mark (N3, `POST …/read`) moves
+forward alone, and the conversation, the list and the counts follow it; the
+inbox here has no row about a conversation, so its counts stay. A test lets
+somebody write in one while the client runs (`Fixture.Say`).
 The ticket view is served on both ways (K1): its `/me` is the contract's,
 with R1's capabilities, so the client reads the list and the tickets over
 REST (`/api/v1/projects/:id/tickets`, `/api/v1/tickets/:id` with or

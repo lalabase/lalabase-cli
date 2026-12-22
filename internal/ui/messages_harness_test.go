@@ -151,13 +151,15 @@ func shrinking(rows []api.ConversationRow, sizes ...int) func(q api.Conversation
 	}
 }
 
-// newMessagesHarness is a session whose server has conversations.
+// newMessagesHarness is a session whose server has conversations and no read
+// mark (newReadingHarness has it), so a test of reading counts reads alone.
 func newMessagesHarness(t *testing.T) *harness {
 	t.Helper()
 	h := newRESTHarness(t)
 	a, b := conversationRows(t, orgA), conversationRows(t, orgB)
 	h.serveConversations(map[string][]api.ConversationRow{orgA: a, orgB: b})
 	h.serveTalk(slices.Concat(a, b)...)
+	h.setToken(h.d.me.Token.ReadOnly, "conversations.read")
 	return h
 }
 
@@ -166,7 +168,7 @@ func newMessagesHarness(t *testing.T) *harness {
 func newFactsHarness(t *testing.T) *harness {
 	t.Helper()
 	h := newMessagesHarness(t)
-	h.setToken(h.d.me.Token.ReadOnly, "conversations.show")
+	h.setToken(h.d.me.Token.ReadOnly, "conversations.show", "conversations.read")
 	return h
 }
 

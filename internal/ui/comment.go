@@ -60,7 +60,7 @@ func notPosted(end writeEnd, r gateway.WriteResult) present.Inline {
 	if end == writeRefused && r.Way == features.MCP && r.Answer.Message != "" {
 		return present.NewInline(bounded(r.Answer.Message, maxRefusal))
 	}
-	return notDone(notDoneWords{uitext.CommentNotSent, uitext.CommentRateLimited, uitext.CommentForbidden}, end, r.Answer)
+	return notDone(notDoneWords{uitext.CommentNotSent, uitext.CommentRateLimited, uitext.CommentForbidden, uitext.BookGone}, end, r.Answer)
 }
 
 // commentTarget is the ticket k would comment on right now.

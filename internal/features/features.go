@@ -122,6 +122,9 @@ var All = []Feature{
 	// N2: one conversation and its posts in the object pane; without it the
 	// pane shows the row's facts as in N1.
 	{Name: "conversation", Spec: api.ConversationRESTSpec, Since: "API 1.18", Capabilities: []string{"conversations.show", "conversations.posts"}},
+	// N3: the read mark follows what the pane shows; without it the unread
+	// counts stay.
+	{Name: "conversation_read", Spec: api.MarkConversationSpec, Since: "API 1.18", Capabilities: []string{"conversations.read"}},
 }
 
 // Report is what one server supports.

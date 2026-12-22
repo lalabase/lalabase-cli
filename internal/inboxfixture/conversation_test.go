@@ -2,6 +2,9 @@ package inboxfixture
 
 import (
 	"context"
+	"encoding/json"
+	"net/http"
+	"reflect"
 	"strconv"
 	"testing"
 
@@ -152,4 +155,92 @@ func TestSomebodyWritesInAConversation(t *testing.T) {
 	if len(page.Data) != 1 || *page.Data[0].Text != "One more." || page.Data[0].Author.Name != "Ben Berger" || page.Data[0].CreatedAt != head.LastPostAt || api.CheckConversationPosts(page) != nil {
 		t.Errorf("the post: %+v", page)
 	}
+}
+
+// The read mark (N3) as the core carries it out: forward alone, up to a post of
+// the conversation, and what others wrote behind it stays unread in the head,
+// the row and the counts. A key seen before answers the same again.
+func TestTheReadMarkMovesForwardAlone(t *testing.T) {
+	f, a, _ := serve(t, Normal)
+	ctx := context.Background()
+	id := ConversationID(1)
+	page, _ := api.DecodeConversationPostsREST(a.ConversationPostsRESTAnswer(ctx, id, api.PostsQuery{}))
+	post := func(position int) string { return page.Data[position-1].ID }
+	for i, c := range []struct {
+		upTo, key               string
+		read, unread, all, left int
+	}{
+		{post(3), "key-00000001", 3, 1, UnreadConversations, 1},
+		{post(1), "key-00000002", 3, 1, UnreadConversations, 1},
+		{post(4), "key-00000003", 4, 0, UnreadConversations - 1, 0},
+		{post(3), "key-00000001", 3, 1, UnreadConversations, 0}, // the first answer again
+	} {
+		mark, ans := a.MarkConversationRead(ctx, id, c.upTo, c.key)
+		if want := (api.ConversationMark{ID: id, ReadPosition: c.read, Unread: c.unread, UnreadConversations: c.all}); mark != want || ans.Status != http.StatusOK {
+			t.Errorf("%d: %d %+v, want %+v", i, ans.Status, mark, want)
+		}
+		head, _ := api.DecodeConversationREST(a.ConversationRESTAnswer(ctx, id))
+		list, _ := api.DecodeConversationsREST(a.ConversationsRESTAnswer(ctx, api.ConversationQuery{}))
+		if head.Unread != c.left || list.Data[0].Unread != c.left {
+			t.Errorf("%d: %d unread in the head, %d in the row, want %d", i, head.Unread, list.Data[0].Unread, c.left)
+		}
+	}
+	if n := len(f.Mutations()); n != 3 {
+		t.Errorf("%d marks carried out", n)
+	}
+	if _, ans := a.MarkConversationRead(ctx, id, post(4), "key-00000001"); ans.Class != transport.InvalidInput {
+		t.Errorf("a key with another post: %v", ans.Class)
+	}
+	if _, ans := a.MarkConversationRead(ctx, id, TicketID(ProjectWebsite, 1), "key-00000004"); ans.Class != transport.Refused || ans.Reason != "invalid_post" || !sameJSON(t, ans.Message, recordedReadMark(t, "refused_invalid_post")) {
+		t.Errorf("a post of nothing: %v %q %s", ans.Class, ans.Reason, ans.Message)
+	}
+	if _, ans := a.MarkConversationRead(ctx, ConversationID(ConversationCount+1), post(4), "key-00000005"); ans.Class != transport.NotFound {
+		t.Errorf("no conversation: %v", ans.Class)
+	}
+	// A system entry behind the mark is not unread.
+	system, _ := api.DecodeConversationPostsREST(a.ConversationPostsRESTAnswer(ctx, ConversationID(5), api.PostsQuery{}))
+	if mark, ans := a.MarkConversationRead(ctx, ConversationID(5), system.Data[0].ID, "key-00000008"); !ans.OK() || mark.ReadPosition != 1 || mark.Unread != 0 {
+		t.Errorf("before a system entry: %v %+v", ans.Class, mark)
+	}
+	readOnly, b, _ := serve(t, ReadOnly)
+	if _, ans := b.MarkConversationRead(ctx, id, post(4), "key-00000006"); ans.Class != transport.ReadOnly || len(readOnly.Mutations()) != 0 {
+		t.Errorf("a read-only token: %v", ans.Class)
+	}
+	lost, l, _ := serve(t, Lost)
+	if _, ans := l.MarkConversationRead(ctx, id, post(4), "key-00000007"); ans.Class != transport.Temporary || !ans.Sent || len(lost.Mutations()) != 1 {
+		t.Errorf("an answer lost: %v sent %v, %d marks", ans.Class, ans.Sent, len(lost.Mutations()))
+	}
+	// A server before R1 has no conversations to mark.
+	before, err := New(Normal, contract.Raw(), BeforeR1())
+	if err != nil {
+		t.Fatal(err)
+	}
+	old, _ := clientOf(t, before)
+	if _, ans := old.MarkConversationRead(ctx, id, post(4), "key-00000009"); ans.Class != transport.NotFound || len(before.Mutations()) != 0 {
+		t.Errorf("before R1: %v, %d marks", ans.Class, len(before.Mutations()))
+	}
+}
+
+// recordedReadMark is the body the core answered a read mark with in case.
+func recordedReadMark(t *testing.T, name string) []byte {
+	t.Helper()
+	file, err := contract.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	ex, ok := file.Contract.REST["POST /api/v1/conversations/:id/read"][name]
+	if !ok {
+		t.Fatalf("no recorded case %q", name)
+	}
+	return ex.Response.Body
+}
+
+// sameJSON: a and b say the same in JSON.
+func sameJSON(t *testing.T, a string, b []byte) bool {
+	t.Helper()
+	var x, y any
+	if json.Unmarshal([]byte(a), &x) != nil || json.Unmarshal(b, &y) != nil {
+		return false
+	}
+	return reflect.DeepEqual(x, y)
 }

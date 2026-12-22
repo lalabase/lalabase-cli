@@ -225,3 +225,76 @@ func (f *Fixture) restConversationPosts(w http.ResponseWriter, r *http.Request, 
 	}
 	restObject(w, req, f, map[string]any{"data": append([]map[string]any{}, t.posts[from:to]...), "meta": meta})
 }
+
+// textInvalidPost is the core's sentence for a post of no use, as recorded.
+const textInvalidPost = "Diese Nachricht gehört nicht zu der Unterhaltung."
+
+// markConversation is POST /api/v1/conversations/:id/read (N3): the person's
+// mark moves forward to the post named, never back, and what others wrote
+// behind it stays unread. The fixture's inbox has no row about a conversation
+// that the core would read with it. What was served before is not changed: the
+// maps are copies.
+func (f *Fixture) markConversation(w http.ResponseWriter, r *http.Request, req Request) {
+	id := recordWrite(r.URL.Path, "conversations", "read")
+	var body struct {
+		UpTo string `json:"up_to"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBody)).Decode(&body); err != nil || !f.r1 {
+		restError(w, req, f, http.StatusNotFound, "not_found", "")
+		return
+	}
+	req.Route, req.Args = "conversations.read", map[string]any{"id": id, "up_to": body.UpTo}
+	key := r.Header.Get("Idempotency-Key")
+	if f.restWriteGate(w, req, key, "read:"+id, http.StatusOK) {
+		return
+	}
+	f.mu.Lock()
+	t := f.talks[id]
+	if t == nil {
+		f.mu.Unlock()
+		restError(w, req, f, http.StatusNotFound, "not_found", "")
+		return
+	}
+	i := slices.IndexFunc(t.posts, func(p map[string]any) bool { return p["id"] == body.UpTo })
+	if i < 0 {
+		f.mu.Unlock()
+		f.restUnprocessable(w, req, map[string]any{"error": "invalid_post", "code": "refused", "reason": "invalid_post", "errors": []string{textInvalidPost}})
+		return
+	}
+	mark := f.readTo(id, intOf(t.posts[i]["position"]))
+	f.mutations = append(f.mutations, Mutation{Kind: MutationRead, Conversation: id, Key: key})
+	f.remember(key, req.Args, mark)
+	f.mu.Unlock()
+	if f.answerDue(w, r, req) {
+		f.restWritten(w, req, http.StatusOK, mark)
+	}
+}
+
+// readTo moves the person's mark of a conversation forward to position and
+// answers how it stands. Called with f.mu held.
+func (f *Fixture) readTo(id string, position int) map[string]any {
+	old := f.talks[id]
+	position = max(position, intOf(old.head["read_position"]))
+	unread := 0
+	for _, p := range old.posts {
+		author, _ := p["author"].(map[string]any)
+		if intOf(p["position"]) > position && p["kind"] == "message" && (author == nil || author["id"] != f.meID) {
+			unread++
+		}
+	}
+	t := &talk{head: maps.Clone(old.head), posts: old.posts}
+	t.head["read_position"], t.head["unread"] = position, unread
+	f.talks[id] = t
+	rows, left := slices.Clone(f.conversations), 0
+	for n, row := range rows {
+		if row["id"] == id {
+			row = maps.Clone(row)
+			row["unread"], rows[n] = unread, row
+		}
+		if intOf(row["unread"]) > 0 {
+			left++
+		}
+	}
+	f.conversations = rows
+	return map[string]any{"id": id, "read_position": position, "unread": unread, "unread_conversations": left}
+}

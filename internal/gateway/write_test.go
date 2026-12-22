@@ -234,3 +234,53 @@ func TestA401OnAWriteRevokesTheSession(t *testing.T) {
 		t.Fatalf("after the revocation: %v sent %v", r.Answer.Class, r.Answer.Sent)
 	}
 }
+
+// N3: the read mark of a conversation. It counts only when the server names
+// the conversation and has read as far as the post sent, or farther: the mark
+// moves forward alone. Anything else is an answer nobody can place, sent.
+func TestAReadMarkConfirmsItsConversationAlone(t *testing.T) {
+	data := func(b map[string]any) map[string]any { return b["data"].(map[string]any) }
+	recorded := api.ConversationMark{ID: talk, ReadPosition: 3, Unread: 1, UnreadConversations: 3}
+	nothingLeft := recorded
+	nothingLeft.Unread, nothingLeft.UnreadConversations = 0, 0
+	for name, tc := range map[string]struct {
+		edit     func(b map[string]any)
+		position int
+		ok       bool
+		// mark is the answer confirmed, the recorded one when empty.
+		mark api.ConversationMark
+	}{
+		"as far as sent":       {nil, 3, true, recorded},
+		"farther":              {nil, 2, true, recorded},
+		"not as far":           {nil, 4, false, api.ConversationMark{}},
+		"another conversation": {func(b map[string]any) { data(b)["id"] = login }, 3, false, api.ConversationMark{}},
+		"unread below zero":    {func(b map[string]any) { data(b)["unread"] = -1 }, 3, false, api.ConversationMark{}},
+		"a count below zero":   {func(b map[string]any) { data(b)["unread_conversations"] = -1 }, 3, false, api.ConversationMark{}},
+		// Zero is a count like any other: the last unread conversation read.
+		"nothing left unread": {func(b map[string]any) { data(b)["unread"], data(b)["unread_conversations"] = 0, 0 }, 3, true, nothingLeft},
+	} {
+		srv := serveRecorded(t, "POST /api/v1/conversations/:id/read", "ok", tc.edit)
+		gw, _, _ := meetingsGateway(t, srv)
+		w := WriteTicket{Session: 7, Op: 1, Kind: MarkConversation, Key: "lalabase-read-7-1-1", Conversation: talk, Value: "post-1", Position: tc.position}
+		r := writeResult(t, gw.Write(context.Background(), w))
+		if r.Answer.OK() != tc.ok || !tc.ok && r.Answer.Class != transport.Protocol || !r.Answer.Sent || r.WriteTicket != w || r.Mark != tc.mark {
+			t.Errorf("%s: %v %q sent %v, %+v", name, r.Answer.Class, r.Answer.Message, r.Answer.Sent, r.Mark)
+		}
+	}
+	whole := WriteTicket{Op: 1, Kind: MarkConversation, Conversation: talk, Value: "post-1", Position: 1}
+	if err := CheckWriteTicket(whole); err != nil {
+		t.Fatal(err)
+	}
+	for name, change := range map[string]func(w *WriteTicket){
+		"no conversation": func(w *WriteTicket) { w.Conversation = "" },
+		"no post":         func(w *WriteTicket) { w.Value = "" },
+		"no position":     func(w *WriteTicket) { w.Position = 0 },
+		"below zero":      func(w *WriteTicket) { w.Position = -1 },
+	} {
+		w := whole
+		change(&w)
+		if CheckWriteTicket(w) == nil {
+			t.Errorf("%s: accepted", name)
+		}
+	}
+}

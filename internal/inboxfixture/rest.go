@@ -94,20 +94,25 @@ func restObject(w http.ResponseWriter, req Request, f *Fixture, body any) {
 	_, _ = w.Write(out)
 }
 
-// restCreated answers 201 with the row under data.
-func (f *Fixture) restCreated(w http.ResponseWriter, req Request, row map[string]any) {
-	req.Status = http.StatusCreated
+// restWritten answers a write with its status and the row under data.
+func (f *Fixture) restWritten(w http.ResponseWriter, req Request, status int, row map[string]any) {
+	req.Status = status
 	f.record(req)
 	out, _ := json.Marshal(map[string]any{"data": row})
-	w.WriteHeader(http.StatusCreated)
+	w.WriteHeader(status)
 	_, _ = w.Write(out)
 }
 
 // restRefusal answers a write the input or the model refuses.
 func (f *Fixture) restRefusal(w http.ResponseWriter, req Request, messages ...string) {
+	f.restUnprocessable(w, req, map[string]any{"error": "validation_failed", "code": "invalid_input", "errors": messages})
+}
+
+// restUnprocessable answers 422 with body.
+func (f *Fixture) restUnprocessable(w http.ResponseWriter, req Request, body map[string]any) {
 	req.Status = http.StatusUnprocessableEntity
 	f.record(req)
-	out, _ := json.Marshal(map[string]any{"error": "validation_failed", "code": "invalid_input", "errors": messages})
+	out, _ := json.Marshal(body)
 	w.WriteHeader(http.StatusUnprocessableEntity)
 	_, _ = w.Write(out)
 }
@@ -115,8 +120,9 @@ func (f *Fixture) restRefusal(w http.ResponseWriter, req Request, messages ...st
 // restWriteGate is what every REST write meets first, in the core's order,
 // and says whether it answered: the key is logged; the token (a read-only one,
 // a revoked one, the rate limit at place); a key seen before gets its first
-// answer again, with other arguments the mismatch.
-func (f *Fixture) restWriteGate(w http.ResponseWriter, req Request, key, place string) bool {
+// answer again, with status, the write's success, and with other arguments the
+// mismatch.
+func (f *Fixture) restWriteGate(w http.ResponseWriter, req Request, key, place string, status int) bool {
 	f.mu.Lock()
 	f.keys = append(f.keys, key)
 	stored, seen := f.results[key]
@@ -137,14 +143,10 @@ func (f *Fixture) restWriteGate(w http.ResponseWriter, req Request, key, place s
 		return false
 	}
 	if stored.fingerprint != fingerprint(req.Args) {
-		req.Status = http.StatusUnprocessableEntity
-		f.record(req)
-		out, _ := json.Marshal(map[string]any{"error": "idempotency_key_reused", "code": "invalid_input", "message": textKeyMismatch})
-		w.WriteHeader(http.StatusUnprocessableEntity)
-		_, _ = w.Write(out)
+		f.restUnprocessable(w, req, map[string]any{"error": "idempotency_key_reused", "code": "invalid_input", "message": textKeyMismatch})
 		return true
 	}
-	f.restCreated(w, req, stored.result)
+	f.restWritten(w, req, status, stored.result)
 	return true
 }
 

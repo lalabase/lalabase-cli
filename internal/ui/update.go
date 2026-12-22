@@ -22,6 +22,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	next.fitDialog()
 	next.settleFind()
 	if a := next.app; a != nil {
+		if mark := next.markShown(); mark != nil {
+			cmd = tea.Batch(cmd, mark)
+		}
 		// The find's page out goes on before the flush sends what it asks
 		// of the disk (F2).
 		if pages := a.settleFindPages(); pages != nil {
@@ -104,8 +107,13 @@ func (m Model) update(msg tea.Msg) (Model, tea.Cmd) {
 	case gateway.MarkReadResult:
 		return m.receiveMark(msg)
 	case gateway.WriteResult:
-		if msg.Kind == gateway.Comment && m.app != nil {
-			return m.endOnTicket(m.app.commentWrites(), msg)
+		if m.app != nil {
+			switch msg.Kind {
+			case gateway.Comment:
+				return m.endOnTicket(m.app.commentWrites(), msg)
+			case gateway.MarkConversation:
+				return m.receiveConversationMark(msg)
+			}
 		}
 		return m.receiveBooking(msg)
 	case launch.Done:
@@ -277,6 +285,7 @@ func (m Model) sessionKey(kind Action) (Model, tea.Cmd) {
 			m.focus++
 			if m.focus == view.Object {
 				cmd := m.selectionChanged()
+				a.markAgain()
 				return m, tea.Batch(cmd, a.timeOnFocus())
 			}
 		}

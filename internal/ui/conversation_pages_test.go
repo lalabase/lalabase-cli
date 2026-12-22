@@ -666,3 +666,53 @@ func TestNewsWhileOnePartIsOutReadsTheOtherOnce(t *testing.T) {
 		t.Fatalf("with both in: %q, want %q", got, want)
 	}
 }
+
+// A row that names an entry the pane holds, or an older one, is no news; one
+// that names a later one is. A time that is none is news when it differs.
+func TestWhatIsNewsToThePane(t *testing.T) {
+	t.Parallel()
+
+	const at = "2026-01-02T09:03:00Z"
+	for _, c := range []struct {
+		a, b string
+		want bool
+	}{
+		{at, at, false}, {"2026-01-02T10:03:00+01:00", at, false}, {"2026-01-02T09:02:59Z", at, false}, {"2026-01-02T09:03:01Z", at, true},
+		{at, "", true}, {"", "", false}, {"soon", "soon", false}, {"soon", at, true},
+	} {
+		if got := later(c.a, c.b); got != c.want {
+			t.Errorf("%q after %q: %v", c.a, c.b, got)
+		}
+	}
+
+	// R brought a message the list does not name: going to the list and back
+	// reads nothing again.
+	h := newMessagesHarness(t)
+	h.openTalk(orgA, talkOffer)
+	head, page := recordedTalk(t).head("ok"), recordedTalk(t).posts("ok")
+	page.Data = append(page.Data, api.ConversationPost{ID: idOf(999), Position: 5, Kind: api.PostMessage, Text: strPtr("One more."), CreatedAt: "2026-01-02T09:30:00Z", Files: []api.Attachment{}})
+	head.LastPostAt, head.LastPostPosition = "2026-01-02T09:30:00Z", 5
+	h.f.setTalk(func(string) transport.Answer { return headAnswer(head) }, func(string) transport.Answer { return objectAnswer(page) })
+	h.drive(h.press("R"))
+	seen := len(h.f.talkReads())
+	h.drive(h.press("esc"))
+	h.drive(h.press("enter"))
+	if got := h.f.talkReads(); len(got) != seen || !strings.Contains(h.talkText(), "One more.") {
+		t.Fatalf("%q", got[seen:])
+	}
+	// The head knows of an entry the posts lack: the list that names it is news
+	// to the posts alone.
+	head.LastPostAt, head.LastPostPosition = "2026-01-02T09:40:00Z", 6
+	h.f.setTalk(func(string) transport.Answer { return headAnswer(head) }, nil)
+	h.drive(h.press("R"))
+	rows := conversationRows(t, orgA)
+	rows[0].LastPostAt = "2026-01-02T09:40:00Z"
+	h.serveConversations(map[string][]api.ConversationRow{orgA: rows})
+	h.drive(h.press("esc"))
+	h.drive(h.press("R"))
+	seen = len(h.f.talkReads())
+	h.drive(h.press("enter"))
+	if n := len(h.f.talkReads()) - seen; n != 1 {
+		t.Fatalf("%d reads", n)
+	}
+}

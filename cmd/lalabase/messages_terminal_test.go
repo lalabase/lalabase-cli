@@ -37,11 +37,7 @@ func TestPTYMessagesFlow(t *testing.T) {
 			c.act(t, "]", width, "> Conversation 26", "All organisations › Messages · page 2 of 2")
 			c.act(t, "R", width, "> Conversation 26")
 			// The list told every organisation's count.
-			count := "Messages               4"
-			if width == 120 {
-				count = "Messages         4"
-			}
-			c.act(t, keyEsc, width, count, "enter open messages")
+			c.act(t, keyEsc, width, unreadCount(width, 4), "enter open messages")
 			c.moveTo(t, keyDown, width, "Nordlicht GmbH", "Messages", 2)
 			c.act(t, keyEnter, width, "> Angebot Relaunch", "Nordlicht GmbH › Messages · page 1 of 2")
 			c.act(t, keyEsc, width, "enter open messages")
@@ -78,8 +74,9 @@ func TestPTYMessagesFlow(t *testing.T) {
 // columns: Enter opens it and shows its messages from their end, with a
 // file, a system entry, a name and a file name that try to reach the
 // terminal, and a conversation longer than its newest page, whose older posts
-// page up brings (N2b). R reads what is new, Esc goes back to the list. No word
-// of a message is on the disk.
+// page up brings (N2b). R reads what is new, Esc goes back to the list. Each is
+// marked as read once its newest message was in sight (N3). No word of a message
+// is on the disk.
 func TestPTYConversationFlow(t *testing.T) {
 	t.Parallel()
 
@@ -91,7 +88,24 @@ func TestPTYConversationFlow(t *testing.T) {
 			c.moveTo(t, keyDown, width, "All organisations", "Messages", 1)
 			c.act(t, keyEnter, width, "> Angebot Relaunch", "Unread messages: 2", "enter open")
 			c.act(t, keyEnter, width, "Hier ist es.", "test_document.pdf", "Anna Albers (you)", "Passt dir Donnerstag für die Durchsicht?", "esc list")
-			c.act(t, "R", width, "Hier ist es.", "esc list")
+			// It was read (N3): the count goes, what was new stays marked until
+			// R reads the conversation again.
+			c.expect(t, "the line of what is new", width, "2 new")
+			if err := c.until("the read mark and the counts after it", readyLimit, func() bool {
+				reads := conversationReads(f)
+				return reads["conversations.read"] == 1 && reads["conversations.list"] == 2
+			}); err != nil {
+				t.Fatal(err)
+			}
+			from := c.screen(24, int(width))
+			if err := c.send("R"); err != nil {
+				t.Fatal(err)
+			}
+			if err := c.until("the line gone", readyLimit, func() bool {
+				return !slices.Equal(c.screen(24, int(width)), from) && !c.screenShows(width, "2 new")
+			}); err != nil {
+				t.Fatalf("%v\n%s", err, strings.Join(c.screen(24, int(width)), "\n"))
+			}
 			// R's two reads reach the server before Down drops the
 			// conversation and cancels what of them is still queued.
 			if err := c.until("R's reads", readyLimit, func() bool {
@@ -101,6 +115,9 @@ func TestPTYConversationFlow(t *testing.T) {
 				t.Fatal(err)
 			}
 			c.act(t, keyEsc, width, "> Angebot Relaunch", "enter open")
+			c.act(t, keyEsc, width, "Messages", "enter open messages")
+			c.expect(t, "the counts after the mark", width, unreadCount(width, 3))
+			c.act(t, keyEsc, width, "> Angebot Relaunch", "esc organisations")
 			c.act(t, keyDown, width, "> Übergabe", "Unread messages: 1")
 			c.act(t, keyEnter, width, "Ich übernehme ab Montag.", "Anna Albers removed somebody.")
 			c.act(t, keyEsc, width, "> Übergabe", "enter open")
@@ -131,6 +148,17 @@ func TestPTYConversationFlow(t *testing.T) {
 			c.act(t, "R", width, "New messages below.", "Message 41 of a long")
 			c.act(t, keyEsc, width, "> Conversation 7", "enter open")
 			c.act(t, keyEnter, width, "1 new", "Written just now.")
+			if err := c.until("the mark of the new message", readyLimit, func() bool { return conversationReads(f)["conversations.read"] == 4 }); err != nil {
+				t.Fatal(err)
+			}
+			// The mark takes the inbox out of the memory and reads its counts
+			// again; until they land they are "?". q before that would leave
+			// no inbox on the disk.
+			if err := c.until("the inbox read after the mark", readyLimit, func() bool { return inboxReadAfterMarks(f, 4) }); err != nil {
+				t.Fatal(err)
+			}
+			c.act(t, keyEsc, width, "> Conversation 7", "enter open")
+			c.act(t, keyEsc, width, "enter open messages", "33", "30")
 			if err := c.send("q"); err != nil {
 				t.Fatal(err)
 			}
@@ -143,6 +171,21 @@ func TestPTYConversationFlow(t *testing.T) {
 				if strings.Contains(out, bad) {
 					t.Fatalf("%q from a conversation reached the terminal", bad)
 				}
+			}
+			// One mark for each newest post seen with something in it to read:
+			// #1, #2, #5, and the message that came to #7.
+			var marks []string
+			for _, r := range f.Requests() {
+				if r.Route == "conversations.read" {
+					marks = append(marks, fmt.Sprintf("%v %d", r.Args["id"], r.Status))
+				}
+			}
+			var want []string
+			for _, n := range []int{1, 2, 5, inboxfixture.LongConversation} {
+				want = append(want, inboxfixture.ConversationID(n)+" 200")
+			}
+			if !slices.Equal(marks, want) {
+				t.Fatalf("marked %q, want %q", marks, want)
 			}
 			// Two reads for each open and for each refresh, none for a row the
 			// cursor rested on, one for the older page.
@@ -161,6 +204,30 @@ func TestPTYConversationFlow(t *testing.T) {
 			noConversationOnDisk(t, home, "Hier ist es", "test_document", "Montag", "long conversation", "voice", "just now")
 		})
 	}
+}
+
+// unreadCount is the chooser's entry of the messages with n unread
+// conversations.
+func unreadCount(width uint16, n int) string {
+	if width == 120 {
+		return fmt.Sprintf("Messages         %d", n)
+	}
+	return fmt.Sprintf("Messages               %d", n)
+}
+
+// inboxReadAfterMarks: the fixture was asked for the inbox after the n-th read
+// mark.
+func inboxReadAfterMarks(f *inboxfixture.Fixture, n int) bool {
+	marks := 0
+	for _, r := range f.Requests() {
+		if r.Route == "conversations.read" {
+			marks++
+		}
+		if marks == n && r.Tool == "list_notifications" {
+			return true
+		}
+	}
+	return false
 }
 
 // conversationReads counts the fixture's reads of conversations by route.

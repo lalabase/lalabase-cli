@@ -224,6 +224,9 @@ type app struct {
 	// conversation is the conversation in the object pane (N2), of the list's
 	// selected row or, with the focus there, the one opened.
 	conversation *conversationDetail
+	// conversationMarks are the read marks (N3), by conversation, each the
+	// last of its conversation.
+	conversationMarks map[string]*conversationMark
 	// previewToken names the timer of the row the cursor rests on: only the
 	// wake-up with the current token reads a preview.
 	previewToken uint64
@@ -289,7 +292,7 @@ func (a *app) reset() {
 	a.projects, a.tickets, a.detail, a.meetings, a.meeting = nil, nil, nil, nil, nil
 	a.rememberedProject, a.rememberedTickets, a.previewToken = map[string]string{}, map[string]ticketPosition{}, 0
 	a.rememberedMeetings = map[string]meetingPosition{}
-	a.conversation = nil
+	a.conversation, a.conversationMarks = nil, map[string]*conversationMark{}
 	a.messages, a.rememberedMessages, a.messageCounts = nil, map[string]position{}, map[string]count{}
 	a.titles = map[string]*title{}
 	a.marks, a.origin = map[string]*markOp{}, nil

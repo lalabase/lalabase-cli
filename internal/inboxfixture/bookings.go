@@ -48,9 +48,13 @@ func recordedAnswer(file contractFile, route, name string) (map[string]any, erro
 
 // ticketWrite is the ticket id of a path /api/v1/tickets/:id/<route>, "" for
 // any other.
-func ticketWrite(path, route string) string {
+func ticketWrite(path, route string) string { return recordWrite(path, "tickets", route) }
+
+// recordWrite is the id of a path /api/v1/<records>/:id/<route>, "" for any
+// other.
+func recordWrite(path, records, route string) string {
 	parts := strings.Split(strings.TrimPrefix(path, "/api/v1/"), "/")
-	if len(parts) == 3 && parts[0] == "tickets" && parts[2] == route {
+	if len(parts) == 3 && parts[0] == records && parts[2] == route {
 		return parts[1]
 	}
 	return ""
@@ -132,7 +136,7 @@ func (f *Fixture) bookTime(w http.ResponseWriter, r *http.Request, req Request) 
 		req.Args["description"] = body.Session.Description
 	}
 	key := r.Header.Get("Idempotency-Key")
-	if f.restWriteGate(w, req, key, "book:"+id) {
+	if f.restWriteGate(w, req, key, "book:"+id, http.StatusCreated) {
 		return
 	}
 	// The read gate: a missing, a hidden and a vanished ticket answer alike.
@@ -175,6 +179,6 @@ func (f *Fixture) bookTime(w http.ResponseWriter, r *http.Request, req Request) 
 	f.remember(key, req.Args, row)
 	f.mu.Unlock()
 	if f.answerDue(w, r, req) {
-		f.restCreated(w, req, row)
+		f.restWritten(w, req, http.StatusCreated, row)
 	}
 }
