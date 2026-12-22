@@ -200,6 +200,7 @@ func TestAConversationTicketOutsideItsShapeSendsNothing(t *testing.T) {
 		"another size":    {Conversation, func(k *cache.Key) { k.PostsPerPage++ }},
 		"a page of posts": {Conversation, func(k *cache.Key) { k.PostsPage = 1 }},
 		"both sides":      {Conversation, func(k *cache.Key) { k.PostsBefore, k.PostsAfter = 3, 1 }},
+		"both, as after":  {Conversation, func(k *cache.Key) { k.PostsBefore, k.PostsAfter, k.PostsPerPage = 3, 1, ConversationNewerSize }},
 		"before nothing":  {Conversation, func(k *cache.Key) { k.PostsBefore = -1 }},
 		"after nothing":   {Conversation, func(k *cache.Key) { k.PostsAfter, k.PostsPerPage = -1, ConversationNewerSize }},
 		"a small after":   {Conversation, func(k *cache.Key) { k.PostsAfter = 3 }},

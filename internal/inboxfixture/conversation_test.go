@@ -94,7 +94,7 @@ func TestEveryConversationOfTheListOpens(t *testing.T) {
 // The pages beside a post, as the server cuts them: by position, the ones
 // right before it or right after it. Both cursors at once are refused.
 func TestThePagesOfTheLongConversation(t *testing.T) {
-	_, a, _ := serve(t, Normal)
+	_, a, c := serve(t, Normal)
 	for name, c := range map[string]struct {
 		q           api.PostsQuery
 		first, last int
@@ -121,6 +121,13 @@ func TestThePagesOfTheLongConversation(t *testing.T) {
 	}
 	if ans := a.ConversationPostsRESTAnswer(context.Background(), ConversationID(1), api.PostsQuery{Before: 3, After: 1}); ans.Class != transport.InvalidInput {
 		t.Errorf("both cursors: %v", ans.Class)
+	}
+	// A cursor below 0 is refused, not taken for none (the adapter sends no
+	// cursor of 0 or less, so it goes out by hand).
+	for _, cursor := range []string{"before", "after"} {
+		if ans := c.Get(context.Background(), "/api/v1/conversations/"+ConversationID(1)+"/posts?"+cursor+"=-1"); ans.Class != transport.InvalidInput {
+			t.Errorf("%s -1: %v", cursor, ans.Class)
+		}
 	}
 }
 

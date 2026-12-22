@@ -136,6 +136,11 @@ func TestTheReadOfOlderPostsSaysWhereItIs(t *testing.T) {
 	if h.press("pgup") != nil {
 		t.Fatal("page up read a second time")
 	}
+	// Another read that lands meanwhile leaves the line as it is.
+	h.drive(h.press("R"))
+	if line() != "Loading older messages…" {
+		t.Fatalf("after another read: %q", line())
+	}
 	h.f.setTalk(nil, func(string) transport.Answer { return failing(transport.Temporary, 503) })
 	h.drive(read)
 	if line() != "Older messages could not be loaded: u tries again." || len(h.shownMessages()) != 30 {
