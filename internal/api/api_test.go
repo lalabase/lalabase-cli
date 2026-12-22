@@ -165,13 +165,18 @@ func TestNotificationsReadsTheRecordedInbox(t *testing.T) {
 }
 
 // A row about a conversation (core API 1.18.0) has no ticket and no project,
-// and its writer may be gone: the inbox takes it like any other row.
+// and its writer may be gone: the inbox takes it like any other row, through
+// the spec and the check of the page alike.
 func TestNotificationsReadsRowsAboutConversations(t *testing.T) {
-	api, _ := replayCase(t, "conversation_notifications", "ok")
+	api, sent := replayCase(t, "conversation_notifications", "ok")
 	page, ans := api.Notifications(context.Background(), NotificationQuery{Status: "unread", Page: 1, PerPage: 25})
 	if !ans.OK() || len(page.Data) != 3 || page.Meta.UnreadTotal != 3 {
 		t.Fatalf("%v %s, %d rows", ans.Class, ans.Message, len(page.Data))
 	}
+	if err := CheckNotificationPage(page); err != nil {
+		t.Fatalf("the page check refused the rows about conversations: %v", err)
+	}
+	assertSentDeclared(t, NotificationsSpec, *sent)
 	for i, row := range page.Data {
 		if row.Ticket != nil || row.Project != nil || row.Organisation.ID != org || row.Message == "" || row.Actor == nil {
 			t.Errorf("row %d: %+v", i, row)

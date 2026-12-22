@@ -308,4 +308,25 @@ func TestTheGatewayRefusesAPageThatContradictsItsQuestion(t *testing.T) {
 	}
 }
 
+// The inbox rows about a conversation (core API 1.18.0) carry no ticket and
+// no project: the gateway's read passes them on, on the global page and on
+// the page of their organisation alike.
+func TestTheGatewayPassesRowsAboutConversations(t *testing.T) {
+	for _, org := range []string{"", "00000000-0000-4000-8000-000000000001"} {
+		f := setup(t, "conversation_notifications/ok")
+		ticket := f.scope.Begin(Inbox, unreadPage(f.ns, org, 1), queue.User)
+		res := run(f.gw.Inbox(context.Background(), ticket))
+		close(f.srv.release)
+		r, _ := result(t, res).(InboxResult)
+		if !r.Answer.OK() || len(r.Page.Data) != 3 {
+			t.Fatalf("organisation %q: %v %q, %d rows", org, r.Answer.Class, r.Answer.Message, len(r.Page.Data))
+		}
+		for i, row := range r.Page.Data {
+			if row.Ticket != nil || row.Project != nil {
+				t.Errorf("organisation %q, row %d: %+v", org, i, row)
+			}
+		}
+	}
+}
+
 var _ = cache.NewStore

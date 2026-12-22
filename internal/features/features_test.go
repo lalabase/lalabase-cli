@@ -2,6 +2,7 @@ package features
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"slices"
 	"testing"
@@ -219,6 +220,33 @@ func TestTheVersionDecidesNothing(t *testing.T) {
 		}
 		if (v == "" || v == "x") && !r.BelowTested {
 			t.Errorf("%q not flagged as unknown", v)
+		}
+	}
+}
+
+// The tested version is the boundary itself: the last version before it is
+// older, the version and every one after it are not. The neighbours are
+// derived from the constant, so the test keeps its edge across a refresh.
+func TestBelowTestedEndsAtTheTestedVersion(t *testing.T) {
+	v, ok := parse(MinTestedServerVersion)
+	if !ok || v[1] == 0 {
+		t.Fatalf("the tested version %q has no minor version to step below", MinTestedServerVersion)
+	}
+	versions := map[string]bool{
+		fmt.Sprintf("%d.%d.99", v[0], v[1]-1):       true,
+		MinTestedServerVersion:                      false,
+		fmt.Sprintf("%d.%d", v[0], v[1]):            v[2] > 0,
+		fmt.Sprintf("%d.%d.%d", v[0], v[1], v[2]+1): false,
+		fmt.Sprintf("%d.%d.0", v[0], v[1]+1):        false,
+		fmt.Sprintf("%d.0.0", v[0]+1):               false,
+	}
+	if v[2] > 0 {
+		versions[fmt.Sprintf("%d.%d.%d", v[0], v[1], v[2]-1)] = true
+	}
+	tools, _ := contractTools(t)
+	for version, below := range versions {
+		if got := Detect(transport.ServerInfo{Name: "lalabase", Version: version}, tools, nil).BelowTested; got != below {
+			t.Errorf("%s against the tested %s: below %v, want %v", version, MinTestedServerVersion, got, below)
 		}
 	}
 }

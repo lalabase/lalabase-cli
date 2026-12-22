@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -38,9 +39,15 @@ func replay(t *testing.T, name string) *server {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ex, ok := file.Contract.MCP.Calls["list_notifications"][name]
+	// A name of list_notifications, or group/name for an inbox answer
+	// recorded in a group of its own (conversation_notifications/ok).
+	group := "list_notifications"
+	if g, n, ok := strings.Cut(name, "/"); ok {
+		group, name = g, n
+	}
+	ex, ok := file.Contract.MCP.Calls[group][name]
 	if !ok {
-		t.Fatalf("no list_notifications/%s", name)
+		t.Fatalf("no %s/%s", group, name)
 	}
 	s := &server{release: make(chan struct{}), aborted: make(chan struct{}, 4)}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
