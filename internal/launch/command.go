@@ -20,40 +20,59 @@ func checkTicket(t Ticket) bool {
 	return agents.ForeignID(t.Project) && agents.ForeignID(t.ID) && agents.TicketNumber(t.Number)
 }
 
-// fileWords are the proxy's words for the kinds of file.
+// fileWords are the proxy's words for the kinds of file it serves.
 var fileWords = map[FileKind]string{TicketFile: "ticket_document", CommentFile: "post_document"}
 
-// fileAddress is where the core shows a file of a ticket or of a comment: its
-// file proxy, which asks the browser's login and the file's rights on every
-// read. The address is built here from the profile's server, a word of the
-// client's own for the kind and two ids of the form the launch trusts, so no
-// string of an answer becomes one, and with https or http the system hands
-// it to the browser, never to a file or another program. A token has no
-// place in it: the browser has its own login.
-func fileAddress(server, org string, kind FileKind, document string) (string, bool) {
+// fileAddress is where the core shows a file: of a ticket or of a comment on
+// its file proxy, of a message below the message and its conversation (N5).
+// Each asks the browser's login and the file's rights on every read. The
+// address is built here from the profile's server, words of the client's own
+// for the kind and ids of the form the launch trusts, so no string of an answer
+// becomes one, and with https or http the system hands it to the browser, never
+// to a file or another program. A token has no place in it: the browser has its
+// own login.
+func fileAddress(server string, t Ticket, f File) (string, bool) {
 	base, ok := serverBase(server)
-	word, known := fileWords[kind]
-	if !ok || !known || !agents.ForeignID(org) || !agents.ForeignID(document) {
+	if !ok || !agents.ForeignID(t.Org) || !agents.ForeignID(f.ID) {
 		return "", false
 	}
-	return base + "/org/" + org + "/files/" + word + "/" + document, true
+	org := base + "/org/" + t.Org
+	if f.Kind == MessageFile {
+		if !agents.ForeignID(t.ID) || !agents.ForeignID(f.Post) {
+			return "", false
+		}
+		return org + "/conversations/" + t.ID + "/posts/" + f.Post + "/files/" + f.ID, true
+	}
+	word, known := fileWords[f.Kind]
+	if !known {
+		return "", false
+	}
+	return org + "/files/" + word + "/" + f.ID, true
 }
 
-// pageWords are the core's words for the kinds of page.
+// pageWords are the core's words for the kinds of page of a project.
 var pageWords = map[PageKind]string{TicketPage: "tickets", MeetingPage: "meetings"}
 
-// pageAddress is where the core shows a ticket or a meeting, built as a
-// file's address is (fileAddress): the profile's server, the client's own
-// word for the kind and three ids of the form the launch trusts. The
+// pageAddress is where the core shows a ticket, a meeting or a conversation,
+// built as a file's address is (fileAddress): the profile's server, the
+// client's own word for the kind and ids of the form the launch trusts. The
 // meeting's answer carries a path of its own; it is not read, so no string
-// of an answer becomes an address.
+// of an answer becomes an address. A conversation's page is the
+// organisation's (N5): it asks for no project.
 func pageAddress(server string, p Page) (string, bool) {
 	base, ok := serverBase(server)
-	word, known := pageWords[p.Kind]
-	if !ok || !known || !agents.ForeignID(p.Org) || !agents.ForeignID(p.Project) || !agents.ForeignID(p.ID) {
+	if !ok || !agents.ForeignID(p.Org) || !agents.ForeignID(p.ID) {
 		return "", false
 	}
-	return base + "/org/" + p.Org + "/projects/" + p.Project + "/" + word + "/" + p.ID, true
+	org := base + "/org/" + p.Org
+	if p.Kind == ConversationPage {
+		return org + "/conversations/" + p.ID, true
+	}
+	word, known := pageWords[p.Kind]
+	if !known || !agents.ForeignID(p.Project) {
+		return "", false
+	}
+	return org + "/projects/" + p.Project + "/" + word + "/" + p.ID, true
 }
 
 // serverBase is the profile's server without a trailing slash, when it is

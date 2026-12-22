@@ -207,6 +207,8 @@ const (
 	CommentHelp
 	FileHelp
 	OpenFileHelp
+	// N5: Tab in a conversation.
+	NextFileHelp
 	// C12: a comment's files.
 	CommentOrFileHelp
 	FileNotListed
@@ -267,13 +269,16 @@ const (
 	FileNotHandedOver
 	FileOpenFailed
 	FileNoAnswer
-	// w: the page of the ticket or the meeting shown, in the browser.
+	// w: the page of the ticket, the meeting or the conversation shown, in
+	// the browser.
 	OpenPageKey
 	OpenPageHelp
 	OpeningTicketPage
 	OpeningMeetingPage
+	OpeningConversationPage
 	TicketPageOpened
 	MeetingPageOpened
+	ConversationPageOpened
 	PageNotHandedOver
 	// C9a: the agent's line in the ticket's head, its states' words and
 	// the age of a state.
@@ -572,7 +577,7 @@ var english = map[ID]string{
 	TextAvailable: "text available", TextUnsupported: "text not supported", TextUnavailable: "text unavailable",
 	TextEmpty: "no text", TextStatusUnknown: "text status unknown",
 	TabKey: "tab", NextAreaHelp: "next section", OrderKey: "o", ExpandKey: "e", ExpandHelp: "expand",
-	CollapseHelp: "collapse", CommentHelp: "comment", FileHelp: "file", OpenFileHelp: "open file",
+	CollapseHelp: "collapse", CommentHelp: "comment", FileHelp: "file", OpenFileHelp: "open file", NextFileHelp: "next file",
 	CommentOrFileHelp: "comment or file", FileNotListed: "1 file, not listed by this server",
 	FilesNotListed: "%d files, not listed by this server",
 
@@ -615,6 +620,7 @@ var english = map[ID]string{
 	FileNoAnswer:        "The browser did not answer in time; it may still open",
 	OpenPageKey:         "w", OpenPageHelp: "open in browser",
 	OpeningTicketPage: "Opening ticket #%d in the browser\u2026", OpeningMeetingPage: "Opening the meeting in the browser\u2026",
+	OpeningConversationPage: "Opening the conversation in the browser\u2026", ConversationPageOpened: "Sent the conversation to the browser",
 	TicketPageOpened: "Sent ticket #%d to the browser", MeetingPageOpened: "Sent the meeting to the browser",
 	PageNotHandedOver: "The page's address did not pass its check",
 	AgentLine:         "Agent %s · for %s",

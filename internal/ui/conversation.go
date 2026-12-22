@@ -49,7 +49,9 @@ type conversationDetail struct {
 	// away from it to offset. below: posts came under what is in sight then.
 	atEnd, below bool
 	offset       int
-	wrap         conversationWrap
+	// file is the file Tab marked (conversation_files.go).
+	file talkFile
+	wrap conversationWrap
 	// wraps counts the wraps of the text, for the tests of the cache.
 	wraps int
 }
@@ -89,12 +91,13 @@ func (h *conversationHead) take(record api.Conversation) {
 
 // conversationWrap is the pane's text wrapped once, and what it was wrapped
 // from and at. posts are the positions of the posts and the line each starts
-// at.
+// at, files the files that can be opened and theirs.
 type conversationWrap struct {
 	key    conversationWrapKey
 	lines  []string
 	styles []present.LineStyle
 	posts  []postLine
+	files  []talkFilePlace
 }
 
 type conversationWrapKey struct {
@@ -105,6 +108,7 @@ type conversationWrapKey struct {
 	// post newAt, -1 for none.
 	head          string
 	newAt, unread int
+	file          talkFile
 }
 
 type postLine struct{ position, line int }
@@ -159,7 +163,7 @@ func (m Model) openConversation() (Model, tea.Cmd) {
 	if d == nil {
 		return m, nil
 	}
-	m.focus, d.atEnd, d.below = view.Object, true, false
+	m.focus, d.atEnd, d.below, d.file = view.Object, true, false, talkFile{}
 	a.markAgain()
 	return m, a.readConversation(d, func(s status) bool { return !s.holds() })
 }
@@ -541,7 +545,7 @@ func (m Model) conversationColumn() present.Column {
 	g := layoutWith(m.width, m.height, 1, m.focus)
 	meta := view.MetaFits(view.InnerWidth(g, view.Object))
 	if meta {
-		c.Meta = a.conversationBar(head)
+		c.Meta = append(a.conversationBar(head), m.actionsMeta(slices.Concat(m.pageBinding(), m.replyBinding(), m.refreshBinding()))...)
 	}
 	c.Wrapped, c.Styles = a.conversationLines(d, head, c, view.TextWidth(c, g, view.Object), meta, m.widthMethod)
 	c.Offset = d.offset
@@ -629,15 +633,18 @@ func (a *app) conversationLines(d *conversationDetail, r api.Conversation, c pre
 	}
 	t.add(plainLine, "")
 	d.addOlder(&t)
-	key := conversationWrapKey{width: width, method: method, gen: d.gen, head: strings.Join(t.lines, "\n"), newAt: a.firstNew(d), unread: d.head.unread}
+	key := conversationWrapKey{width: width, method: method, gen: d.gen, head: strings.Join(t.lines, "\n"), newAt: a.firstNew(d), unread: d.head.unread, file: d.file}
 	if d.wrap.lines == nil || d.wrap.key != key {
-		posts := a.addTalk(&t, d.posts.page.Data, key.newAt, key.unread)
+		posts, files := a.addTalk(&t, d.posts.page.Data, key.newAt, key.unread, d.file)
 		c.Text, c.Styles = present.NewBody(strings.Join(t.lines, "\n")), t.styles
 		lines, styles, origins := view.Wrap(c, width, method)
 		w := conversationWrap{key: key, lines: lines, styles: styles}
 		for line, o := range origins {
 			if n := len(w.posts); n < len(posts) && o.Line == posts[n].line {
 				w.posts = append(w.posts, postLine{posts[n].position, line})
+			}
+			if n := len(w.files); n < len(files) && o.Line == files[n].line {
+				w.files = append(w.files, talkFilePlace{files[n].talkFile, line})
 			}
 		}
 		d.offset = w.place(d.wrap, d.offset)
@@ -697,9 +704,9 @@ func (d *conversationDetail) addOlder(t *ticketLines) {
 // addTalk appends the posts, oldest first: a message as a ticket's comment
 // (who wrote it, the time, its text and its files), a system entry as one
 // faint line, and above the post newAt how many are new. It returns the line
-// each post starts at. Every text is foreign and cleaned here.
-func (a *app) addTalk(t *ticketLines, posts []api.ConversationPost, newAt, unread int) []postLine {
-	var starts []postLine
+// each post starts at and those of the files that can be opened, marked the one
+// with the mark. Every text is foreign and cleaned here.
+func (a *app) addTalk(t *ticketLines, posts []api.ConversationPost, newAt, unread int, marked talkFile) (starts []postLine, files []talkFilePlace) {
 	for i, p := range posts {
 		if i > 0 {
 			t.add(plainLine, "")
@@ -709,15 +716,15 @@ func (a *app) addTalk(t *ticketLines, posts []api.ConversationPost, newAt, unrea
 			t.add(plainLine, "")
 		}
 		starts = append(starts, postLine{p.Position, len(t.lines)})
-		a.addPost(t, p)
+		files = append(files, a.addPost(t, p, marked)...)
 	}
-	return starts
+	return starts, files
 }
 
-func (a *app) addPost(t *ticketLines, p api.ConversationPost) {
+func (a *app) addPost(t *ticketLines, p api.ConversationPost, marked talkFile) (files []talkFilePlace) {
 	if p.Kind == api.PostSystem {
 		t.addLead("", present.Faint, systemEntry(p)+" · "+a.when(p.CreatedAt), present.Faint)
-		return
+		return nil
 	}
 	author, tone := personOf(p.Author), present.Author
 	if a.ownPost(p) {
@@ -728,9 +735,17 @@ func (a *app) addPost(t *ticketLines, p api.ConversationPost) {
 	if words {
 		t.add(bodyLine, *p.Text)
 	}
+	stops := selectable(p.Files)
 	for _, f := range p.Files {
+		selected := ""
+		if n := len(files); n < len(stops) && f.ID != nil && *f.ID == *stops[n].ID {
+			files = append(files, talkFilePlace{talkFile{p.ID, *f.ID}, len(t.lines)})
+			if files[n].talkFile == marked {
+				selected = marked.id
+			}
+		}
 		name, rest := fileLine(f)
-		t.addFile(f, name, rest, "")
+		t.addFile(f, name, rest, selected)
 	}
 	switch n := p.WithdrawnFiles; {
 	case n == 1:
@@ -740,6 +755,7 @@ func (a *app) addPost(t *ticketLines, p api.ConversationPost) {
 	case !words && len(p.Files) == 0:
 		t.add(noteLine, uitext.Inline(uitext.NoText).String())
 	}
+	return files
 }
 
 // systemEntries are the sentences of the keys the client knows. The server

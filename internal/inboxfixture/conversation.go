@@ -81,9 +81,11 @@ func conversationTalks(file contractFile, rows []map[string]any) (map[string]*ta
 			post["created_at"] = end.Add(time.Duration(p+1-len(texts)) * time.Minute).Format(time.RFC3339)
 			t.posts = append(t.posts, post)
 		}
+		files := 0
 		recordedFile := func(name string) map[string]any {
 			f := maps.Clone(template[2]["files"].([]any)[0].(map[string]any))
-			f["filename"] = name
+			files++
+			f["id"], f["filename"] = ConversationFileID(n, files), name
 			return f
 		}
 		switch n {
@@ -120,6 +122,12 @@ func conversationTalks(file contractFile, rows []map[string]any) (map[string]*ta
 // the contract records none.
 func conversationPostID(n, p int) string {
 	return fmt.Sprintf("00000000-0000-4000-8000-%012d", 500_000+n*1000+p)
+}
+
+// ConversationFileID is the id of file i of conversation n, both from 1, where
+// the contract records none.
+func ConversationFileID(n, i int) string {
+	return fmt.Sprintf("00000000-0000-4000-8000-%012d", 850_000+n*100+i)
 }
 
 // Say is somebody else writing in conversation n (from 1) while a client runs:

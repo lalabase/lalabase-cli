@@ -84,3 +84,33 @@ func TestPTYOpenACommentsFileHandsTheAddressToTheOpener(t *testing.T) {
 		t.Fatalf("args %q, want one argument %q", got, want)
 	}
 }
+
+// N5: a conversation's page and a file of one of its messages, each at its own
+// address below the conversation.
+func TestPTYOpenFromAConversationHandsTheAddressesToTheOpener(t *testing.T) {
+	t.Parallel()
+
+	_, url := fixtureServer(t, inboxfixture.Normal)
+	bin, probe := openerStub(t)
+	c := startTerminalWith(t, "inbox-normal", 120, terminalOptions{
+		url: url, marker: "Token can write: yes", limit: inboxLimit,
+		env: []string{"PATH=" + bin + ":/usr/bin:/bin"},
+	})
+	if err := c.ready(); err != nil {
+		t.Fatalf("%v\n%s", err, c.bytes())
+	}
+	openOffer(t, c, 120)
+	page := url + "/org/" + inboxfixture.OrgA + "/conversations/" + inboxfixture.ConversationID(1)
+	handed := func(want string) {
+		t.Helper()
+		if got := strings.Fields(read(t, probe)); len(got) != 2 || got[0] != "1" || got[1] != want {
+			t.Fatalf("args %q, want one argument %q", got, want)
+		}
+	}
+	c.act(t, "w", 120, "Sent the conversation to the browser")
+	handed(page)
+	c.act(t, keyTab, 120, "> test_document.pdf")
+	c.act(t, keyEnter, 120, "Sent test_document.pdf to the browser")
+	handed(page + "/posts/00000000-0000-4000-8000-000000000133/files/00000000-0000-4000-8000-000000000139")
+	c.quit(t)
+}

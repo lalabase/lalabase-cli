@@ -339,6 +339,9 @@ func (m Model) sessionKey(kind Action) (Model, tea.Cmd) {
 		if a.meetingsSection() {
 			return m.nextMeetingArea(), nil
 		}
+		if a.messages != nil {
+			return m.nextFile(), nil
+		}
 		return m.nextArea(), nil
 	case Order:
 		// o is contextual: in the details of a notification it opens the

@@ -577,12 +577,17 @@ func (m Model) objectBindings() []binding {
 		out = append(out, binding{Back, uitext.EscapeKey, uitext.CloseHelp})
 	case a.messages != nil:
 		// The conversation (N2), or the facts of the selected one (N1).
-		if m.shownConversation() != nil || a.messages.index(a.messages.selected) >= 0 {
+		d := m.shownConversation()
+		if d != nil || a.messages.index(a.messages.selected) >= 0 {
 			out = append(out, binding{Up, uitext.UpDownKey, uitext.ScrollHelp}, binding{PageUp, uitext.PageUpDownKey, uitext.PageScrollHelp})
 		}
-		if _, ok := m.replyTarget(); ok {
-			out = append(out, binding{AddComment, uitext.AddCommentKey, uitext.ReplyHelp})
+		if d != nil && a.deps.Launcher != nil && d.hasFiles() {
+			out = append(out, binding{NextArea, uitext.TabKey, uitext.NextFileHelp})
 		}
+		if _, _, ok := m.fileTarget(); ok {
+			out = append(out, binding{OpenList, uitext.EnterKey, uitext.OpenFileHelp})
+		}
+		out = append(append(out, m.pageBinding()...), m.replyBinding()...)
 		help := uitext.ListHelp
 		if a.openedFromInbox() {
 			help = uitext.InboxHelp
@@ -689,13 +694,21 @@ func (m Model) ticketBindings() []binding {
 	return append(out, binding{PageUp, uitext.PageUpDownKey, uitext.PageScrollHelp})
 }
 
-// pageBinding is w where it acts: the pane shows a ticket or a meeting
-// whose page can be opened (pageTarget).
+// pageBinding is w where it acts: the pane shows a ticket, a meeting or a
+// conversation whose page can be opened (pageTarget).
 func (m Model) pageBinding() []binding {
 	if _, ok := m.pageTarget(); !ok {
 		return nil
 	}
 	return []binding{{OpenPage, uitext.OpenPageKey, uitext.OpenPageHelp}}
+}
+
+// replyBinding is k on a conversation, where it acts (N4).
+func (m Model) replyBinding() []binding {
+	if _, ok := m.replyTarget(); !ok {
+		return nil
+	}
+	return []binding{{AddComment, uitext.AddCommentKey, uitext.ReplyHelp}}
 }
 
 // writeBindings are the keys that write on the ticket in the pane, each

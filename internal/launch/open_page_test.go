@@ -14,7 +14,8 @@ import (
 // page in the core, at an address built here from the profile's server
 // and three checked ids, the word of the path the page's kind, the
 // client's own. As for a file, no string of an answer becomes an address
-// (the meeting's answer carries a path; it is not read).
+// (the meeting's answer carries a path; it is not read). A conversation (N5)
+// belongs to no project: its page is below the organisation.
 
 const (
 	pageProject = "00000000-0000-4000-8000-000000000003"
@@ -39,6 +40,24 @@ func TestPageAddressIsBuiltFromTheServerAndTheIDs(t *testing.T) {
 	}
 }
 
+// The page asks for no project and takes none: one that came along by mistake
+// is no part of it.
+func TestAConversationsPageIsBelowItsOrganisation(t *testing.T) {
+	for _, tc := range []struct{ server, base string }{
+		{"https://app.example.com", "https://app.example.com"},
+		{"https://app.example.com:8443/base/", "https://app.example.com:8443/base"},
+		{"http://localhost:3000", "http://localhost:3000"},
+	} {
+		want := tc.base + "/org/" + fileOrg + "/conversations/" + pageID
+		for _, project := range []string{"", pageProject, "../x"} {
+			got, ok := pageAddress(tc.server, Page{Kind: ConversationPage, Org: fileOrg, Project: project, ID: pageID})
+			if !ok || got != want {
+				t.Fatalf("%s, project %q: %q, %v", tc.server, project, got, ok)
+			}
+		}
+	}
+}
+
 func TestPageAddressRefuses(t *testing.T) {
 	good := Page{Kind: TicketPage, Org: fileOrg, Project: pageProject, ID: pageID}
 	bad := []string{"", "a", "..", "a/b", "a%2fb", "a\nb", "a b", "a?b", "a#b", pageID + "/", " " + pageID}
@@ -47,20 +66,24 @@ func TestPageAddressRefuses(t *testing.T) {
 			{Kind: good.Kind, Org: id, Project: good.Project, ID: good.ID},
 			{Kind: good.Kind, Org: good.Org, Project: id, ID: good.ID},
 			{Kind: good.Kind, Org: good.Org, Project: good.Project, ID: id},
+			{Kind: ConversationPage, Org: id, ID: good.ID},
+			{Kind: ConversationPage, Org: good.Org, ID: id},
 		} {
 			if got, ok := pageAddress("https://app.example.com", p); ok {
 				t.Fatalf("%+v gave %q", p, got)
 			}
 		}
 	}
-	for _, kind := range []PageKind{0, MeetingPage + 1, 255} {
+	for _, kind := range []PageKind{0, ConversationPage + 1, 255} {
 		if got, ok := pageAddress("https://app.example.com", Page{Kind: kind, Org: fileOrg, Project: pageProject, ID: pageID}); ok {
 			t.Fatalf("kind %d gave %q", kind, got)
 		}
 	}
 	for _, server := range []string{"", "file:///etc", "javascript:alert(1)", "ftp://example.com", "example.com", "https://", "http://"} {
-		if got, ok := pageAddress(server, good); ok {
-			t.Fatalf("server %q gave %q", server, got)
+		for _, p := range []Page{good, {Kind: ConversationPage, Org: fileOrg, ID: pageID}} {
+			if got, ok := pageAddress(server, p); ok {
+				t.Fatalf("server %q gave %q", server, got)
+			}
 		}
 	}
 }
@@ -121,7 +144,7 @@ func openPageDone(t *testing.T, l *Launcher, p Page) Done {
 func TestOpenPageStartsTheOpenerWithOneArgument(t *testing.T) {
 	l, calls := openLauncher(t, Config{}, nil)
 	d := openPageDone(t, l, Page{Kind: MeetingPage, Org: fileOrg, Project: pageProject, ID: pageID})
-	if d.Kind != FileOpened || d.Action != OpenPageAction || d.Ref != 9 || d.Ticket.ID != pageID {
+	if d.Kind != FileOpened || d.Action != OpenPageAction || d.Ref != 9 || d.Ticket.ID != pageID || d.Page != MeetingPage {
 		t.Fatalf("done = %+v", d)
 	}
 	want := "https://app.example.com/org/" + fileOrg + "/projects/" + pageProject + "/meetings/" + pageID
@@ -174,5 +197,19 @@ func TestOpenPageWhoseOpenerFails(t *testing.T) {
 	d := openPageDone(t, l, Page{Kind: MeetingPage, Org: fileOrg, Project: pageProject, ID: pageID})
 	if d.Kind != OpenFailed || d.Action != OpenPageAction {
 		t.Fatalf("done = %+v", d)
+	}
+}
+
+// The notice names the kind of page (Done.Page): a conversation has no number
+// to tell it from a meeting.
+func TestOpenPageOfAConversation(t *testing.T) {
+	l, calls := openLauncher(t, Config{}, nil)
+	d := openPageDone(t, l, Page{Kind: ConversationPage, Org: fileOrg, ID: pageID})
+	if d.Kind != FileOpened || d.Action != OpenPageAction || d.Page != ConversationPage || d.Ticket != (Ticket{Org: fileOrg, ID: pageID}) {
+		t.Fatalf("done = %+v", d)
+	}
+	want := "https://app.example.com/org/" + fileOrg + "/conversations/" + pageID
+	if len(*calls) != 1 || (*calls)[0].path != "/bin/opener" || len((*calls)[0].args) != 1 || (*calls)[0].args[0] != want {
+		t.Fatalf("calls = %+v", *calls)
 	}
 }
