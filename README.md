@@ -53,6 +53,8 @@ but the daily work on tickets.
 | Boards, time reports, exports | yes | no |
 | Meetings of a project: list and search | yes | yes |
 | Reading a meeting's summary, notes and transcript | yes | yes |
+| Your messages: the list of conversations with what is unread | yes | yes |
+| Reading a conversation, answering, starting one | yes | not yet |
 | Docs, the AI assistant | yes | no |
 | Clients, roles, settings, administration | yes | no |
 | Starting and watching Claude Code on a ticket | no | yes |
@@ -74,7 +76,8 @@ what it is doing.
 * **No offline mode.** Pages you have seen are shown at once from a cache,
   but every start needs the server.
 * **Meetings are read only**, and never written to disk: they are read
-  again in every session.
+  again in every session. Messages between people are never written to disk
+  either.
 * **Claude Code only.** `x` starts no other agent.
 * **No Windows.** Release builds cover macOS and Linux. Opening panes and
   jumping to them works in iTerm on macOS; elsewhere Claude Code takes over

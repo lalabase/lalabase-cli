@@ -146,7 +146,7 @@ func TestPTYDiskCacheRestartFlow(t *testing.T) {
 				t.Fatalf("/me was asked %d times", n)
 			}
 			c.expect(t, "the directory and the counters", width, "All organisations", "Nordlicht GmbH", "Südwind AG", "33", "30")
-			c.moveTo(t, keyDown, width, "Nordlicht GmbH", "Inbox", 1)
+			c.moveTo(t, keyDown, width, "Nordlicht GmbH", "Inbox", 2)
 			c.act(t, keyEnter, width, "Cached", "#1 Benachrichtigung", "Nordlicht GmbH › Inbox · page 1 of 2")
 			c.noticeGone(t, width, "Cached", "#1 Benachrichtigung", "page 1 of 2")
 			openRow6Details(t, c, width)
@@ -251,8 +251,8 @@ func TestPTYDiskCache401ClearsTheDirectory(t *testing.T) {
 	home := t.TempDir()
 	c := startDisk(t, inboxfixture.Unauthorized, width, url, home)
 	openInboxA(t, c, width)
-	if n := len(cacheEntries(t, home)); n < 2 {
-		t.Fatalf("%d entries before the 401", n)
+	if err := c.until("the entries before the 401", readyLimit, func() bool { return len(cacheEntries(t, home)) >= 2 }); err != nil {
+		t.Fatalf("%v: %v", err, cacheEntries(t, home))
 	}
 	c.act(t, "]", width, "Session expired. Restart lalabase.")
 	if c.screenShows(width, "could not be cleared") {
@@ -268,7 +268,7 @@ func TestPTYDiskCache401ClearsTheDirectory(t *testing.T) {
 	before := len(f.Requests())
 	c = startDisk(t, inboxfixture.Unauthorized, width, url, home)
 	c.expect(t, "the directory and the counters", width, "All organisations", "Nordlicht GmbH", "33", "30")
-	c.moveTo(t, keyDown, width, "Nordlicht GmbH", "Inbox", 1)
+	c.moveTo(t, keyDown, width, "Nordlicht GmbH", "Inbox", 2)
 	if err := c.send(keyEnter); err != nil {
 		t.Fatal(err)
 	}

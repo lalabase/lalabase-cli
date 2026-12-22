@@ -108,7 +108,8 @@ func (m Model) receiveStartup(r gateway.StartupResult) (Model, tea.Cmd) {
 	case stepOrganisations:
 		a.directory = r.Organisations
 		if a.highlight != "" && a.organisation(a.highlight) == nil {
-			// The entry for all organisations has an inbox alone.
+			// What every server has, and nothing opens by itself: the inbox
+			// of all organisations.
 			a.highlight, a.highlightSection = "", sectionInbox
 		}
 	}

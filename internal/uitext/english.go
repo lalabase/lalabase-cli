@@ -424,6 +424,20 @@ const (
 	FindPageFailed
 	FindPagesFailed
 	FindSearched
+	// N1: the person's conversations, the chooser's entry, the list and the
+	// facts of its row.
+	Messages
+	Conversation
+	OpenMessagesHelp
+	MessagesHelp
+	NoConversations
+	UntitledConversation
+	OwnMessage
+	OneFile
+	FileCount
+	LabelPeople
+	LabelUnreadMessages
+	LabelLastMessage
 	count
 )
 
@@ -642,4 +656,8 @@ var english = map[ID]string{
 	FindFound:   "%d found", FindReading: "reading page %d of %d",
 	FindPageFailed: "page %d did not load", FindPagesFailed: "%d pages did not load",
 	FindSearched: "%d of %d comments searched",
+	Messages:     "Messages", Conversation: "Conversation", OpenMessagesHelp: "open messages", MessagesHelp: "messages",
+	NoConversations:      "No conversations.",
+	UntitledConversation: "Untitled conversation", OwnMessage: "You", OneFile: "1 file", FileCount: "%d files",
+	LabelPeople: "People", LabelUnreadMessages: "Unread messages", LabelLastMessage: "Last message",
 }

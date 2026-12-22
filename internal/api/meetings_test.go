@@ -237,15 +237,15 @@ func TestAMeetingLastingLessThanNothingIsRefused(t *testing.T) {
 	}
 }
 
-// Every reader of meetings keeps its answers off the disk: the rule is
-// the spec's, so a new meeting reader cannot forget it.
-func TestEveryMeetingReaderStaysInMemory(t *testing.T) {
+// Every reader of meetings and of conversations keeps its answers off the
+// disk: the rule is the spec's, so a new reader of either cannot forget it.
+func TestEveryMeetingAndConversationReaderStaysInMemory(t *testing.T) {
 	for _, s := range Specs {
-		if strings.Contains(s.Path, "meetings") != s.MemoryOnly {
+		if private := strings.Contains(s.Path, "meetings") || strings.Contains(s.Path, "conversations"); private != s.MemoryOnly {
 			t.Errorf("%s: memory only %v", s.Name, s.MemoryOnly)
 		}
 	}
-	if got := MemoryOnly(); !slices.Equal(got, []string{MeetingsRESTSpec.Name, MeetingRESTSpec.Name}) {
+	if got := MemoryOnly(); !slices.Equal(got, []string{MeetingsRESTSpec.Name, MeetingRESTSpec.Name, ConversationsRESTSpec.Name}) {
 		t.Fatalf("%q", got)
 	}
 }

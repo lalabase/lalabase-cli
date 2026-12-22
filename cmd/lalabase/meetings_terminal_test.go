@@ -23,7 +23,7 @@ func TestPTYMeetingsFlow(t *testing.T) {
 		t.Run(fmt.Sprintf("%d", width), func(t *testing.T) {
 			c, f := startInbox(t, inboxfixture.Normal, width)
 			c.expect(t, "the directory and the counters", width, "All organisations", "Nordlicht GmbH", "Südwind AG", "33", "30")
-			c.moveTo(t, keyDown, width, "Nordlicht GmbH", "Meetings", 3)
+			c.moveTo(t, keyDown, width, "Nordlicht GmbH", "Meetings", 5)
 			c.act(t, keyEnter, width, "Projects", "Nordlicht GmbH › Meetings")
 			c.act(t, keyDown, width, "> Handbuch")
 			c.act(t, keyDown, width, "> Intern")
@@ -73,7 +73,7 @@ func TestPTYMeetingPaneFlow(t *testing.T) {
 		t.Run(fmt.Sprintf("%d", width), func(t *testing.T) {
 			c, f := startInbox(t, inboxfixture.Normal, width)
 			c.expect(t, "the directory and the counters", width, "All organisations", "Nordlicht GmbH", "33")
-			c.moveTo(t, keyDown, width, "Nordlicht GmbH", "Meetings", 3)
+			c.moveTo(t, keyDown, width, "Nordlicht GmbH", "Meetings", 5)
 			c.act(t, keyEnter, width, "Projects", "Nordlicht GmbH › Meetings")
 			c.act(t, keyDown, width, "> Handbuch")
 			c.act(t, keyDown, width, "> Intern")
@@ -88,13 +88,15 @@ func TestPTYMeetingPaneFlow(t *testing.T) {
 			}
 			c.act(t, keyEsc, width, "enter open")
 			c.act(t, keyDown+keyDown+keyDown, width, "Title: Plan")
-			c.act(t, keyEnter, width, "copied", "cleared")
+			// "esc list": the pane has the focus, so the "enter open" after
+			// Esc is the list's, not one the frame before left standing.
+			c.act(t, keyEnter, width, "copied", "cleared", "esc list")
 			c.act(t, keyEsc, width, "enter open")
 			c.act(t, keyDown, width, "Title: Meeting 5")
-			c.act(t, keyEnter, width, "Not found or no longer accessible.")
+			c.act(t, keyEnter, width, "Not found or no longer accessible.", "esc list")
 			c.act(t, keyEsc, width, "enter open")
 			c.act(t, keyDown+keyDown, width, "Title: Meeting 7")
-			c.act(t, keyEnter, width, "Unexpected server response")
+			c.act(t, keyEnter, width, "Unexpected server response", "esc list")
 			c.act(t, keyEsc, width, "enter open", "page 1 of 2")
 			if err := c.send("q"); err != nil {
 				t.Fatal(err)
@@ -144,7 +146,7 @@ func TestPTYMeetingFind(t *testing.T) {
 			if err := c.ready(); err != nil {
 				t.Fatalf("%v\n%s", err, c.bytes())
 			}
-			c.moveTo(t, keyDown, width, "Nordlicht GmbH", "Meetings", 3)
+			c.moveTo(t, keyDown, width, "Nordlicht GmbH", "Meetings", 5)
 			c.act(t, keyEnter, width, "Projects", "Nordlicht GmbH › Meetings")
 			c.act(t, keyDown, width, "> Handbuch")
 			c.act(t, keyDown, width, "> Intern")

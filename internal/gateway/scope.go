@@ -42,6 +42,9 @@ const (
 	// find, its end or another ticket moves the area, so a late page
 	// changes nothing.
 	FindPages
+	// Conversations are the person's conversations (N1): one page, of one
+	// organisation or of all.
+	Conversations
 	areas
 )
 

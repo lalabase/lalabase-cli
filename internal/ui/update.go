@@ -82,6 +82,8 @@ func (m Model) update(msg tea.Msg) (Model, tea.Cmd) {
 		return m.receiveMeetings(msg)
 	case gateway.MeetingResult:
 		return m.receiveMeeting(msg)
+	case gateway.ConversationsResult:
+		return m.receiveMessages(msg)
 	case gateway.TicketResult:
 		switch msg.Area {
 		case gateway.Expansion:
@@ -388,6 +390,8 @@ func (m Model) move(delta int) (Model, tea.Cmd) {
 		switch {
 		case a.active != nil:
 			a.active.moveSelection(delta)
+		case a.messages != nil:
+			a.messages.moveSelection(delta)
 		case a.tickets != nil:
 			a.tickets.moveSelection(delta)
 			return m, m.selectionChanged()
@@ -412,6 +416,8 @@ func (m Model) movePage(delta int) (Model, tea.Cmd) {
 		switch {
 		case a.active != nil:
 			a.active.moveSelection(rows)
+		case a.messages != nil:
+			a.messages.moveSelection(rows)
 		case a.tickets != nil:
 			a.tickets.moveSelection(rows)
 			return m, m.selectionChanged()
@@ -487,6 +493,8 @@ func (m Model) scrollObject(g view.Geometry, lines int) {
 		a.detail.follow = anchorNone
 	case a.active != nil:
 		a.active.detailOffset = max(0, min(top, a.active.detailOffset+lines))
+	case a.messages != nil:
+		a.messages.offset = max(0, min(top, a.messages.offset+lines))
 	}
 }
 
@@ -497,8 +505,11 @@ func (m Model) open() (Model, tea.Cmd) {
 	a := m.app
 	switch m.focus {
 	case view.Navigation:
-		if a.highlightSection == sectionTickets || a.highlightSection == sectionMeetings {
+		switch a.highlightSection {
+		case sectionTickets, sectionMeetings:
 			return m.openProjects(a.highlight, a.highlightSection)
+		case sectionMessages:
+			return m.openMessages(a.highlight)
 		}
 		return m.activate(a.highlight)
 	case view.Agents:

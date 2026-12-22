@@ -146,7 +146,8 @@ navigation again.
   the session for good ("Session expired. Restart lalabase.").
 * **Keys.** Nothing is loaded by moving the cursor: `↑`/`↓` highlight an
   entry of the chooser (per organisation its inbox, with the unread count,
-  its tickets and, on a server that lists `meetings.list`, its meetings),
+  on a server that lists `conversations.list` its messages, its tickets and,
+  on a server that lists `meetings.list`, its meetings),
   `Enter` opens it. In the inbox (25 rows a page; on a
   return the remembered page and row) `[`/`]` turn the server pages and
   `Enter` on a row shows its details from the row itself (no request). In
@@ -196,6 +197,24 @@ navigation again.
   every group have landed and none failed, a faint last line counts them, and `g` shows them. A project
   without statuses stays chronological with a short hint. The mode is not
   kept: every project opens chronological.
+* **Messages (N1).** On a server whose `/me` lists `conversations.list`
+  (REST API 1.18.0) a Messages entry stands under the inbox of all
+  organisations and of each one; without it there is none. `Enter` shows
+  your conversations over REST, the one with the newest message first, 25
+  of them: the title, or for one without a title the names of the other
+  people in it, with the number of its unread messages at the end; below,
+  the time of the last message in your zone, who wrote it ("You" for your
+  own, "Unknown user" for an account that is gone) and its first line, or
+  how many files it has when it has no words. `R` reads the list again,
+  `Esc` goes back. The object pane shows the selected row's facts (title,
+  people, organisation, unread messages, time and text of the last message,
+  which the server cuts at 120 characters) from the row alone; reading a
+  conversation, answering and starting one stay in the web app for now, and
+  looking at the list marks nothing as read. Archived conversations stand in
+  the list like any other: the server does not mark them.
+  Every text of a conversation is foreign and cleaned where it is shown.
+  Conversations stay in memory for the session alone: nothing of them
+  reaches the disk cache.
 * **Meetings (K7a).** On a server whose `/me` lists `meetings.list` (the
   core's R8, REST API 1.10.0) every organisation has a Meetings entry under
   its tickets; without it there is none, and nothing else changes. It opens
@@ -951,8 +970,9 @@ navigation again.
   on disk shows as "Cached" and is reloaded once like a page from memory; a
   hit, a restart or a failed reload extends no lifetime. The start makes
   its five requests as before; the disk adds none and saves none. Meetings
-  never reach it (K7a, K7b): the memory keeps their pages and the meetings
-  read whole for the session, and no change of theirs is written or read back.
+  never reach it (K7a, K7b), nor do conversations (N1): the memory keeps
+  their pages and the meetings read whole for the session, and no change of
+  theirs is written or read back.
   * **Bounds:** 64 MiB per profile directory, 24 hours since the last
     successful network read (an entry stamped in the future is expired),
     2 MiB per payload, 2 MiB plus 64 KiB per file with its metadata, 1,024
@@ -1085,8 +1105,8 @@ a count), 3 in Handbuch, 5 in Archiv; the first organisation's rows name
 Website-Relaunch's tickets (row 6 names ticket #6), the second's name
 tickets the fixture does not have. It
 binds to 127.0.0.1 only, accepts one synthetic token (`inboxfixture.Token`)
-and refuses everything but the reads of C1, K7a and K7b and the writes of C1f,
-C2, K6 and K3a.
+and refuses everything but the reads of C1, K7a, K7b and N1 and the writes of
+C1f, C2, K6 and K3a.
 Meetings (K7a) are listed over REST (`/api/v1/projects/:id/meetings`)
 when R1's capabilities are on: 30 in Website-Relaunch (two pages of 25,
 newest first; #2 has no duration, #3 a creator who is gone, #4 a title
@@ -1101,6 +1121,14 @@ with nothing written, #4 with a transcript that tries to reach the terminal
 (a copy to the clipboard, a cleared screen, a right-to-left override), #5
 gone (404), #6 with a transcript of 500 KB and #7 with one above the
 client's bound of 8 MiB.
+Conversations (N1) are listed over REST (`/api/v1/conversations`) when R1's
+capabilities are on: 28 in the first organisation (two pages of 25, four of
+them unread), none in the second. #1 to #4 are the recorded ones: two unread
+messages, one the person is alone in, one without a title, one whose last
+writer is gone. #5 has a title, a person and a message that try to reach the
+terminal (a colour, a title change, a copy to the clipboard, a cleared
+screen, a right-to-left override), #6 a last message of two files without a
+word.
 The ticket view is served on both ways (K1): its `/me` is the contract's,
 with R1's capabilities, so the client reads the list and the tickets over
 REST (`/api/v1/projects/:id/tickets`, `/api/v1/tickets/:id` with or

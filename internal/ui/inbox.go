@@ -144,6 +144,9 @@ func (a *app) settleLoading() {
 	if d := a.meeting; d != nil {
 		d.loading = a.pending(d.key)
 	}
+	if v := a.messages; v != nil {
+		v.loading = a.pending(v.key)
+	}
 	if v := a.tickets; v != nil {
 		v.loading = a.pending(v.key)
 		for _, g := range v.groups {
@@ -273,6 +276,7 @@ func (m Model) activate(org string) (Model, tea.Cmd) {
 		return m, nil
 	}
 	a.leaveTickets()
+	a.leaveMessages()
 	a.leaveLinkedTicket()
 	a.forgetSettledMarks()
 	a.remember()
@@ -421,6 +425,8 @@ func (m Model) refreshPlan() []refreshRead {
 		shown = []refreshRead{{a.detail != nil && !a.pending(a.detail.key), m.refreshSection}}
 	case m.focus != view.Navigation && a.active != nil:
 		shown = []refreshRead{{!a.pending(a.active.key), a.refreshActive}}
+	case m.focus != view.Navigation && a.messages != nil:
+		shown = []refreshRead{{!a.pending(a.messages.key), a.refreshMessages}}
 	}
 	switch {
 	case m.focus != view.Navigation && a.meetingsSection():

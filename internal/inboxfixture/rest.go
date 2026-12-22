@@ -29,7 +29,9 @@ type Option func(*Fixture) error
 // r1Capabilities are what the core's R1 and the slices after it added to
 // /me: without them, /me is that of API 1.2.0.
 var r1Capabilities = []string{"tickets.paging", "tickets.by_number", "posts.show", "time_sessions.book", "posts.plain", "knowledge.search", "tickets.changes",
-	"meetings.create", "meetings.list", "meetings.show"}
+	"meetings.create", "meetings.list", "meetings.show",
+	"conversations.list", "conversations.show", "conversations.posts", "conversations.read", "conversations.post", "conversations.file",
+	"conversations.file_preview", "conversations.upload", "conversations.recipients", "conversations.create"}
 
 // BeforeR1 is a server whose REST API is older than the core's R1 (API
 // 1.2.0): its /me lists the capabilities of then. The client reads the
@@ -166,8 +168,8 @@ func restArgs(r *http.Request, ids map[string]string) map[string]any {
 	return args
 }
 
-// rest serves the REST routes of the ticket view and the meetings; anything
-// else under /api/v1/projects/, /api/v1/tickets/ and /api/v1/meetings/ is
+// rest serves the REST routes of the ticket view, the meetings and the
+// conversations; anything else under /api/v1/projects/, /api/v1/tickets/ and /api/v1/meetings/ is
 // not here.
 func (f *Fixture) rest(w http.ResponseWriter, r *http.Request, req Request) {
 	parts := strings.Split(strings.TrimPrefix(r.URL.Path, "/api/v1/"), "/")
@@ -181,6 +183,9 @@ func (f *Fixture) rest(w http.ResponseWriter, r *http.Request, req Request) {
 	case len(parts) == 2 && parts[0] == "meetings" && f.r1:
 		req.Route, req.Args = "meetings.show", restArgs(r, map[string]string{"id": parts[1]})
 		f.restMeeting(w, req, parts[1])
+	case len(parts) == 1 && parts[0] == "conversations" && f.r1:
+		req.Route, req.Args = "conversations.list", restArgs(r, nil)
+		f.restConversations(w, r, req)
 	case len(parts) == 2 && parts[0] == "tickets":
 		req.Route, req.Args = "tickets.show", restArgs(r, map[string]string{"ticket_id": parts[1]})
 		project, n := ticketByID(parts[1])
