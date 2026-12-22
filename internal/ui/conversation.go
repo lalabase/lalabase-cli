@@ -49,10 +49,10 @@ type conversationDetail struct {
 	// away from it to offset. below: posts came under what is in sight then.
 	atEnd, below bool
 	offset       int
-	// file is the file Tab marked (conversation_files.go), scrolled that the
-	// person scrolled the pane since.
+	// file is the file Tab marked (conversation_files.go), markLeft that the
+	// person scrolled it out of sight.
 	file     talkFile
-	scrolled bool
+	markLeft bool
 	wrap     conversationWrap
 	// wraps counts the wraps of the text, for the tests of the cache.
 	wraps int
@@ -458,10 +458,14 @@ func (d *conversationDetail) show(page api.ConversationPosts) {
 }
 
 // join puts the person's own message behind the posts held, unless somebody
-// else's may lie between. Who had the end in sight goes on to it. The head
-// knows of it either way, so a list that names it is no news.
+// else's may lie between. Who had the end in sight goes on to it, and a file
+// marked further up is marked no more. The head knows of it either way, so a
+// list that names it is no news.
 func (d *conversationDetail) join(post api.ConversationPost) bool {
 	d.atEnd = !d.below
+	if d.atEnd {
+		d.file = talkFile{}
+	}
 	if head := &d.head.record; post.Position > head.LastPostPosition {
 		head.LastPostAt, head.LastPostPosition = post.CreatedAt, post.Position
 		d.heard()

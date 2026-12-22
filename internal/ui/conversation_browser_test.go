@@ -409,6 +409,12 @@ func TestTabGoesOnUnderTheNoticeOfAnOpenedFile(t *testing.T) {
 			for range opened + 1 {
 				h.drive(h.press("tab"))
 			}
+			// A scroll that leaves the mark in sight does not leave it behind.
+			h.press("down")
+			h.press("up")
+			if _, inSight := h.marked(); !inSight {
+				t.Fatalf("%d lines, file %d: a line down and up hid the mark", height, opened)
+			}
 			h.drive(h.press("enter"))
 			if _, inSight := h.marked(); !inSight {
 				hidden++
@@ -543,6 +549,32 @@ func TestAnOpenStartsWithoutAMark(t *testing.T) {
 	h.drive(h.press("enter"))
 	if name, _ := h.marked(); name != "" || h.m.shownConversation() == nil {
 		t.Fatalf("mark %q", name)
+	}
+}
+
+// A reply takes the pane to its end, so what was marked further up is marked no
+// more. Who had messages below keeps the place, and the mark with it.
+func TestAReplyAtTheEndTakesTheMarkAway(t *testing.T) {
+	t.Parallel()
+
+	for _, below := range []bool{false, true} {
+		h := newReadingHarness(t)
+		h.withLauncher()
+		h.openTalk(orgA, talkOffer)
+		h.tabTo()
+		h.m.app.conversation.below = below
+		h.writeReply("Thursday")
+		h.drive(h.press("ctrl+s"))
+		if len(h.f.replies()) != 1 {
+			t.Fatal("no reply went out")
+		}
+		want := ""
+		if below {
+			want = "test_document.pdf"
+		}
+		if name, _ := h.marked(); name != want || h.offers(OpenList) != below {
+			t.Errorf("messages below %v: marked %q, enter offered %v", below, name, h.offers(OpenList))
+		}
 	}
 }
 

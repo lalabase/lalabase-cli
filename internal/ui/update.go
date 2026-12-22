@@ -524,7 +524,8 @@ func (m Model) scrollObject(g view.Geometry, lines int) {
 	case m.shownConversation() != nil:
 		d := a.conversation
 		d.offset = max(0, min(top, min(top, c.Offset)+lines))
-		d.atEnd, d.scrolled = d.offset == top, true
+		d.atEnd = d.offset == top
+		d.markLeft = !m.markInSight()
 		d.below = d.below && !d.atEnd
 	case a.messages != nil:
 		a.messages.offset = max(0, min(top, a.messages.offset+lines))

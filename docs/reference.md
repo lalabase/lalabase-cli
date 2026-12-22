@@ -311,7 +311,8 @@ navigation again.
     last one above it, then goes to the next file, round those of the messages
     in the pane; after you scrolled away from the mark it begins with what is in
     sight again. `Enter` opens the marked file there too, and its notice names
-    it. Files in older messages come with `u`. `w` opens the page of the
+    it. Opening the conversation again and a reply at its end take the mark
+    away. Files in older messages come with `u`. `w` opens the page of the
     conversation (see "Opening the page"). In a wide pane Actions ends the
     bar as in a ticket, here with `w`, `k` and `R`.
   * `Esc` goes back to the list, where the pane keeps the conversation while

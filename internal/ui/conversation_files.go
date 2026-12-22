@@ -59,25 +59,32 @@ func (m Model) nextFile() Model {
 	if d == nil {
 		return m
 	}
-	top, end := m.linesInSight()
+	top := m.paneTop()
 	files := d.wrap.files
 	if len(files) == 0 {
 		return m
 	}
 	at := slices.IndexFunc(files, func(f talkFilePlace) bool { return f.talkFile == d.file })
-	if at >= 0 && (!d.scrolled || files[at].line >= top && files[at].line < end) {
+	if at >= 0 && !d.markLeft {
 		at = (at + 1) % len(files)
 	} else if at = slices.IndexFunc(files, func(f talkFilePlace) bool { return f.line >= top }); at < 0 {
 		at = len(files) - 1
 	}
 	d.file = files[at].talkFile
 	// The mark may wrap a line anew, and Enter take one for the help.
-	top, end = m.linesInSight()
+	top, end := m.linesInSight()
 	if line := d.wrap.files[at].line; line < top || line >= end {
 		m.scrollObject(m.geometry(), line-(end-top)/2-top)
 	}
-	d.scrolled = false
+	d.markLeft = false
 	return m
+}
+
+// markInSight: the conversation's pane shows the line of the marked file.
+func (m Model) markInSight() bool {
+	top, end := m.linesInSight()
+	d := m.app.conversation
+	return slices.ContainsFunc(d.wrap.files, func(f talkFilePlace) bool { return f.talkFile == d.file && f.line >= top && f.line < end })
 }
 
 // linesInSight are the lines of its text the object pane shows, from the first
