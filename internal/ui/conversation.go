@@ -274,8 +274,8 @@ func (a *app) readPosts(d *conversationDetail) tea.Cmd {
 	return a.issue(gateway.Conversation, k, forConversation, queue.User)
 }
 
-// later: the server's time a is after b. "" is none yet: anything is later than
-// it, and it is later than nothing. Of two that are no times any other is later.
+// later: the server's time a is after b. "" is none yet: every other is later
+// than it, and it is later than none. What is no time is later when it differs.
 func later(a, b string) bool {
 	at, err := time.Parse(time.RFC3339, a)
 	before, none := time.Parse(time.RFC3339, b)

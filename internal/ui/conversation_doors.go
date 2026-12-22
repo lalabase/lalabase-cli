@@ -16,11 +16,13 @@ import (
 // messages, at its first page, where a conversation with news stands.
 
 // linkedConversation is the selected inbox row when it is about a conversation
-// the pane can open: the row names it, and the server lists and reads them.
+// the pane can open: the row names it, the server lists and reads them, and the
+// token reaches all of the row's organisation, without which it reads none
+// there.
 func (a *app) linkedConversation() (api.Notification, bool) {
 	n, ok := a.selectedNotification()
 	if !ok || n.Notifiable == nil || n.Notifiable.Type != api.SubjectConversation || n.Notifiable.ID == "" ||
-		!a.conversationOn() || !a.canOpen(a.active.org, sectionMessages) {
+		!a.conversationOn() || !a.canOpen(a.active.org, sectionMessages) || a.partlyReached(n.Organisation.ID) {
 		return api.Notification{}, false
 	}
 	return n, true
