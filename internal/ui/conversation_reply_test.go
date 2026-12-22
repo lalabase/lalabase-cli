@@ -179,7 +179,9 @@ func TestAReplyNamesWhatWasSeen(t *testing.T) {
 }
 
 // Somebody wrote in between: what the pane does not hold is read, and nothing
-// stands twice or in the wrong order. Who was not at the end stays there.
+// stands twice or in the wrong order. How much of it is unread is the head's to
+// say, read again before the mark of it goes out. Who was not at the end stays
+// there.
 func TestAReplyBehindMessagesThePaneLacks(t *testing.T) {
 	t.Parallel()
 
@@ -192,12 +194,13 @@ func TestAReplyBehindMessagesThePaneLacks(t *testing.T) {
 			return transport.Answer{Class: transport.Temporary, Status: 503, Sent: true}
 		})
 	})
-	reads := len(h.f.talkReads())
+	heads := func() int { return strings.Count(strings.Join(h.f.talkReads(), "\n"), "head "+talkOffer) }
+	reads, before := len(h.f.talkReads()), heads()
 	h.drive(h.reply("Yes."))
 	if !h.endsWith("Ben Berger", "Meanwhile.", "", "Anna Albers (you)", "Yes.") || strings.Count(h.talkText(), "Yes.") != 1 {
 		t.Errorf("the pane:\n%s", h.talkText())
 	}
-	if got := h.f.talkReads()[reads:]; h.f.readTo(talkOffer) != 6 || !slices.Contains(h.f.talkReads(), "posts "+talkOffer+" 100 after 4") {
+	if got := h.f.talkReads()[reads:]; h.f.readTo(talkOffer) != 6 || !slices.Contains(h.f.talkReads(), "posts "+talkOffer+" 100 after 4") || heads() != before+1 {
 		t.Errorf("read to %d, reads %q", h.f.readTo(talkOffer), got)
 	}
 
