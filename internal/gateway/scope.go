@@ -45,6 +45,9 @@ const (
 	// Conversations are the person's conversations (N1): one page, of one
 	// organisation or of all.
 	Conversations
+	// Conversation is the conversation in the object pane (N2): what it is
+	// and its posts, two reads that come and go together.
+	Conversation
 	areas
 )
 

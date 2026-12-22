@@ -54,7 +54,8 @@ but the daily work on tickets.
 | Meetings of a project: list and search | yes | yes |
 | Reading a meeting's summary, notes and transcript | yes | yes |
 | Your messages: the list of conversations with what is unread | yes | yes |
-| Reading a conversation, answering, starting one | yes | not yet |
+| Reading a conversation: its newest messages | yes | yes |
+| Older messages, answering, starting a conversation | yes | not yet |
 | Docs, the AI assistant | yes | no |
 | Clients, roles, settings, administration | yes | no |
 | Starting and watching Claude Code on a ticket | no | yes |

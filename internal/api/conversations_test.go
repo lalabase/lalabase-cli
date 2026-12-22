@@ -125,7 +125,7 @@ func TestAConversationListIsReadLenientlyWhereItMayBeNullAndNowhereElse(t *testi
 // What the spec cannot say: a page within its own counts, ids that come
 // once, no count below zero.
 func TestAConversationPageAgainstItsOwnCounts(t *testing.T) {
-	row := func(id string) ConversationRow { return ConversationRow{ID: id} }
+	row := func(id string) ConversationRow { return ConversationRow{ConversationHead: ConversationHead{ID: id}} }
 	good := ConversationPage{Data: []ConversationRow{row("a"), row("b")}}
 	good.Meta.Page, good.Meta.PerPage, good.Meta.Total = 1, 2, 2
 	good.Meta.ByOrganisation = []ConversationCount{{Ref: Ref{ID: "o"}}}

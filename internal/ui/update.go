@@ -84,6 +84,10 @@ func (m Model) update(msg tea.Msg) (Model, tea.Cmd) {
 		return m.receiveMeeting(msg)
 	case gateway.ConversationsResult:
 		return m.receiveMessages(msg)
+	case gateway.ConversationResult:
+		return m.receiveConversation(msg)
+	case gateway.ConversationPostsResult:
+		return m.receiveConversationPosts(msg)
 	case gateway.TicketResult:
 		switch msg.Area {
 		case gateway.Expansion:
@@ -394,6 +398,7 @@ func (m Model) move(delta int) (Model, tea.Cmd) {
 			a.active.moveSelection(delta)
 		case a.messages != nil:
 			a.messages.moveSelection(delta)
+			return m, m.selectionChanged()
 		case a.tickets != nil:
 			a.tickets.moveSelection(delta)
 			return m, m.selectionChanged()
@@ -420,6 +425,7 @@ func (m Model) movePage(delta int) (Model, tea.Cmd) {
 			a.active.moveSelection(rows)
 		case a.messages != nil:
 			a.messages.moveSelection(rows)
+			return m, m.selectionChanged()
 		case a.tickets != nil:
 			a.tickets.moveSelection(rows)
 			return m, m.selectionChanged()
@@ -495,6 +501,10 @@ func (m Model) scrollObject(g view.Geometry, lines int) {
 		a.detail.follow = anchorNone
 	case a.active != nil:
 		a.active.detailOffset = max(0, min(top, a.active.detailOffset+lines))
+	case m.shownConversation() != nil:
+		d := a.conversation
+		d.offset = max(0, min(top, min(top, c.Offset)+lines))
+		d.atEnd = d.offset == top
 	case a.messages != nil:
 		a.messages.offset = max(0, min(top, a.messages.offset+lines))
 	}
@@ -534,6 +544,8 @@ func (m Model) open() (Model, tea.Cmd) {
 			return m.openTicket()
 		case a.meetings != nil:
 			return m.openMeeting()
+		case a.messages != nil:
+			return m.openConversation()
 		case a.projects != nil:
 			if a.projects.section == sectionMeetings {
 				return m.openMeetings(a.projects.selected)
@@ -612,6 +624,9 @@ func (m Model) back() (Model, tea.Cmd) {
 				return m, nil
 			}
 			m.focus = view.List
+		case a.messages != nil:
+			m.focus = view.List
+			return m, m.selectionChanged()
 		default:
 			m.focus = view.List
 		}

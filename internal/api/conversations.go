@@ -43,16 +43,22 @@ type LastMessage struct {
 	FilesCount int     `json:"files_count"`
 }
 
-// ConversationRow is one conversation of the list. The order of People means
-// nothing; a name the account does not have is "". Unread counts messages.
+// ConversationHead is what the list and the read of one conversation both say
+// of it. The order of People means nothing; a name the account does not have
+// is "". Unread counts messages.
+type ConversationHead struct {
+	ID           string  `json:"id"`
+	Title        *string `json:"title"`
+	Organisation Ref     `json:"organisation"`
+	People       []Ref   `json:"people"`
+	LastPostAt   string  `json:"last_post_at"`
+	Unread       int     `json:"unread"`
+}
+
+// ConversationRow is one conversation of the list.
 type ConversationRow struct {
-	ID           string       `json:"id"`
-	Title        *string      `json:"title"`
-	Organisation Ref          `json:"organisation"`
-	People       []Ref        `json:"people"`
-	LastPostAt   string       `json:"last_post_at"`
-	LastMessage  *LastMessage `json:"last_message"`
-	Unread       int          `json:"unread"`
+	ConversationHead
+	LastMessage *LastMessage `json:"last_message"`
 }
 
 // ConversationCount is how many conversations of an organisation hold

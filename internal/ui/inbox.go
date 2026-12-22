@@ -147,6 +147,9 @@ func (a *app) settleLoading() {
 	if v := a.messages; v != nil {
 		v.loading = a.pending(v.key)
 	}
+	if d := a.conversation; d != nil {
+		d.head.loading, d.posts.loading = a.pending(d.head.key), a.pending(d.posts.key)
+	}
 	if v := a.tickets; v != nil {
 		v.loading = a.pending(v.key)
 		for _, g := range v.groups {
@@ -398,7 +401,8 @@ type refreshRead struct {
 // failed (C9b). Failed steps first, each alone (the tools after initialize
 // come by themselves), with the page or the section in view, so R from a
 // failed page reads the page, not only the counters. Healthy: the ticket
-// opened from a notification, the active page, the section; from the
+// opened from a notification, the active page, the conversation in the pane
+// or the page of them, the section; from the
 // chooser the directory, the counters (the messages' too, once a list of them
 // was read) and the agents' failed titles.
 func (m Model) refreshPlan() []refreshRead {
@@ -432,6 +436,8 @@ func (m Model) refreshPlan() []refreshRead {
 		shown = []refreshRead{{a.detail != nil && !a.pending(a.detail.key), m.refreshSection}}
 	case m.focus != view.Navigation && a.active != nil:
 		shown = []refreshRead{{!a.pending(a.active.key), a.refreshActive}}
+	case m.focus == view.Object && a.conversation != nil:
+		shown = []refreshRead{{a.canRefreshConversation(), a.refreshConversation}}
 	case m.focus != view.Navigation && a.messages != nil:
 		shown = []refreshRead{{!a.pending(a.messages.key), a.refreshMessages}}
 	}
@@ -459,7 +465,7 @@ func (m Model) refreshPlan() []refreshRead {
 	if len(shown) > 0 {
 		// Healthy, R reads one thing in view, the first of shown as it
 		// is built above: the ticket of a notification, else the active
-		// page, else the messages, else the section.
+		// page, else the conversation, else the messages, else the section.
 		return shown[:1]
 	}
 	var plan []refreshRead

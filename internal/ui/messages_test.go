@@ -186,7 +186,7 @@ func TestMessagePagesRefreshAndTheRememberedPosition(t *testing.T) {
 		t.Fatalf("the inbox forgot its place: %+v", v)
 	}
 	h.drive(h.chooseMessages(orgA))
-	if !h.offers(NextPage) || h.offers(PrevPage) || !h.offers(Refresh) || h.offers(OpenList) || h.offers(Search) {
+	if !h.offers(NextPage) || h.offers(PrevPage) || !h.offers(Refresh) || !h.offers(OpenList) || h.offers(Search) {
 		t.Fatalf("page 1 offers %q", h.actionsOf())
 	}
 	// Before the first page there is none, whether the help offers [ or not.
@@ -254,7 +254,7 @@ func TestMessagePagesRefreshAndTheRememberedPosition(t *testing.T) {
 func TestTheListOfConversationsSaysWhatItIs(t *testing.T) {
 	t.Parallel()
 
-	h := newMessagesHarness(t)
+	h := newFactsHarness(t)
 	h.start()
 	notice := func() string { return h.m.listColumn().Notice.String() }
 	all := h.f.conversations
@@ -374,7 +374,7 @@ func TestAListOfConversationsIsReadOnceAndTakenBack(t *testing.T) {
 func TestTheKeysOfTheMessagesReachTheirPane(t *testing.T) {
 	t.Parallel()
 
-	h := newMessagesHarness(t)
+	h := newFactsHarness(t)
 	h.withWatcher(agentOn(6, agents.Working, h.now))
 	h.openMessages(orgB)
 	h.m.app.highlight = orgA
@@ -420,7 +420,7 @@ func TestTheKeysOfTheMessagesReachTheirPane(t *testing.T) {
 func TestAMessagePagePastTheEndGoesToTheLast(t *testing.T) {
 	t.Parallel()
 
-	h := newMessagesHarness(t)
+	h := newFactsHarness(t)
 	h.openMessages(orgA)
 	h.drive(h.press("]"))
 	h.press("right")

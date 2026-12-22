@@ -506,6 +506,9 @@ func (m Model) selectionChanged() tea.Cmd {
 	if a.meetings != nil {
 		return m.meetingSelectionChanged()
 	}
+	if a.messages != nil {
+		return m.conversationSelectionChanged()
+	}
 	v := a.tickets
 	if v == nil || v.opened != "" {
 		return nil
@@ -556,7 +559,6 @@ func (m Model) objectVisible() bool {
 }
 
 // holds: the record came from the server and nothing failed since.
-func (d *detailView) holds() bool { return d.known && !d.cached && !d.stale && d.err.String() == "" }
 
 // due is the wake-up of a preview timer: with the current token and the
 // state still previewable, the selected ticket is read as background work.

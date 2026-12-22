@@ -465,10 +465,14 @@ func (m Model) listBindings() []binding {
 		}
 		out = append(out, binding{Back, uitext.EscapeKey, uitext.OrganisationsHelp})
 	case a.messages != nil:
-		// N1: the rows and the pages; the pane follows the row.
+		// N1, N2: the rows and the pages; the pane follows the row, Enter
+		// reads its conversation there.
 		v := a.messages
 		if len(v.rows) > 1 {
 			out = append(out, binding{Up, uitext.UpDownKey, uitext.SelectHelp}, binding{PageUp, uitext.PageUpDownKey, uitext.MoveHelp})
+		}
+		if v.index(v.selected) >= 0 && a.conversationOn() {
+			out = append(out, binding{OpenList, uitext.EnterKey, uitext.OpenTicketHelp})
 		}
 		if !v.loading {
 			if v.page > 1 {
@@ -568,8 +572,8 @@ func (m Model) objectBindings() []binding {
 		}
 		out = append(out, binding{Back, uitext.EscapeKey, uitext.CloseHelp})
 	case a.messages != nil:
-		// The facts of the selected conversation (N1).
-		if a.messages.index(a.messages.selected) >= 0 {
+		// The conversation (N2), or the facts of the selected one (N1).
+		if m.shownConversation() != nil || a.messages.index(a.messages.selected) >= 0 {
 			out = append(out, binding{Up, uitext.UpDownKey, uitext.ScrollHelp}, binding{PageUp, uitext.PageUpDownKey, uitext.PageScrollHelp})
 		}
 		out = append(out, binding{Back, uitext.EscapeKey, uitext.ListHelp})

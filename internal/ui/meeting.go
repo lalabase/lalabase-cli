@@ -95,11 +95,6 @@ func (a *app) meetingKey(project, id string) cache.Key {
 	return k
 }
 
-// holds: the record came from the server and nothing failed since.
-func (d *meetingDetail) holds() bool {
-	return d.known && !d.cached && !d.stale && d.err.String() == ""
-}
-
 // texts are the meeting's sections, "" for one with nothing in it.
 func (d *meetingDetail) texts() [meetingAreas]string {
 	of := func(s *string) string {
