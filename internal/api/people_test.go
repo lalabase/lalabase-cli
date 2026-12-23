@@ -76,6 +76,18 @@ func TestAListOfPeopleThatIsNotOneIsRefused(t *testing.T) {
 			delete(firstRow(b)["sources"].([]any)[0].(map[string]any)["organisation"].(map[string]any), "name")
 		},
 		"meta.organisations": func(b map[string]any) { delete(b["meta"].(map[string]any), "organisations") },
+		// Every other field the spec requires fails the answer as well.
+		"data[0].id":                func(b map[string]any) { delete(firstRow(b), "id") },
+		"data[0].last_contact.kind": func(b map[string]any) { delete(firstRow(b)["last_contact"].(map[string]any), "kind") },
+		"data[0].sources[0].organisation.id": func(b map[string]any) {
+			delete(firstRow(b)["sources"].([]any)[0].(map[string]any)["organisation"].(map[string]any), "id")
+		},
+		"meta.page":     func(b map[string]any) { delete(b["meta"].(map[string]any), "page") },
+		"meta.per_page": func(b map[string]any) { delete(b["meta"].(map[string]any), "per_page") },
+		"meta.total":    func(b map[string]any) { delete(b["meta"].(map[string]any), "total") },
+		"meta.organisations[0].id": func(b map[string]any) {
+			delete(b["meta"].(map[string]any)["organisations"].([]any)[0].(map[string]any), "id")
+		},
 	} {
 		var body map[string]any
 		if err := json.Unmarshal([]byte(peopleList), &body); err != nil {
@@ -107,6 +119,18 @@ func TestAPageOfPeopleAgainstItsOwnCounts(t *testing.T) {
 		change(&p)
 		if CheckPeoplePage(p) == nil {
 			t.Errorf("%s: accepted", name)
+		}
+	}
+	// The edges hold: a page exactly full, and a total exactly its rows.
+	for name, change := range map[string]func(p *PeoplePage){
+		"page 1":            func(p *PeoplePage) { p.Meta.Page = 1 },
+		"full to per page":  func(p *PeoplePage) { p.Meta.PerPage = len(p.Data) },
+		"total of its rows": func(p *PeoplePage) { p.Meta.Total = len(p.Data) },
+	} {
+		p := good
+		change(&p)
+		if err := CheckPeoplePage(p); err != nil {
+			t.Errorf("%s: %v", name, err)
 		}
 	}
 }

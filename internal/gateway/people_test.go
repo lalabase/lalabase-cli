@@ -72,6 +72,9 @@ func TestAPeopleTicketOutsideItsShapeSendsNothing(t *testing.T) {
 		edit func(k *cache.Key)
 	}{
 		"an organisation": {People, func(k *cache.Key) { k.Global, k.Organisation = false, orgA }},
+		"not global":      {People, func(k *cache.Key) { k.Global = false }},
+		"a project":       {People, func(k *cache.Key) { k.Project = "p1" }},
+		"a ticket":        {People, func(k *cache.Key) { k.Ticket = "t1" }},
 		"page 0":          {People, func(k *cache.Key) { k.Page = 0 }},
 		"another size":    {People, func(k *cache.Key) { k.PerPage = 50 }},
 		"a status":        {People, func(k *cache.Key) { k.Status = "new" }},
