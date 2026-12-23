@@ -15,9 +15,9 @@ import (
 // The server says it per organisation, so the client asks one after the other,
 // as background work: a person with many organisations sends no burst at the
 // start, and the row the cursor rests on gets its preview between two of them.
-// Past the session's first meetingTotalsAtOnce the rest takes the other
-// background work's budget, so a long directory and every R leave the previews
-// theirs. They are asked when the directory and the capabilities are there, whichever
+// Past the session's first meetingTotalsAtOnce asks, whichever round they fall
+// in, the rest take the other background work's budget, so a long directory and
+// R pressed again leave the previews theirs. They are asked when the directory and the capabilities are there, whichever
 // comes last, and again with every read of the directory (R in the chooser).
 
 // meetingTotalsAtOnce is a third of the previews' budget.

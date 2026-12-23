@@ -37,6 +37,10 @@ func TestAnOrganisationWithoutMeetingsIsFaintInTheChooser(t *testing.T) {
 	}
 	h.says(orgA, "")
 	h.says(orgB, "none")
+	// Its other entries go by what waits there, not by the meetings.
+	if row := chooserRow(h.m, orgB, sectionTickets); row.Trailing.String() != "" {
+		t.Fatalf("the tickets entry says %q", row.Trailing.String())
+	}
 	// It still opens: a meeting may have come since.
 	h.drive(h.chooseMeetings(orgB))
 	if p := h.m.app.projects; p == nil || p.org != orgB || p.section != sectionMeetings {
@@ -171,6 +175,22 @@ func TestAMeetingInTheListEndsTheFaintEntry(t *testing.T) {
 	h.says(orgA, "")
 }
 
+// A project without meetings says nothing of its organisation: another of its
+// projects may have some.
+func TestAnEmptyProjectLeavesItsOrganisationsCount(t *testing.T) {
+	t.Parallel()
+
+	h := newRESTHarness(t)
+	h.start()
+	h.says(orgA, "")
+	h.drive(h.chooseMeetings(orgA))
+	h.drive(h.openProject(intern))
+	if v := h.m.app.meetings; v == nil || v.total != 0 {
+		t.Fatalf("the list of %s: %+v", intern, v)
+	}
+	h.says(orgA, "")
+}
+
 // An expired session knows of no meeting.
 func TestAnExpiredSessionForgetsTheMeetingTotals(t *testing.T) {
 	t.Parallel()
@@ -182,7 +202,7 @@ func TestAnExpiredSessionForgetsTheMeetingTotals(t *testing.T) {
 	h.f.mu.Unlock()
 	h.m.focus = view.Navigation
 	h.drive(h.press("R"))
-	if a := h.m.app; !a.expired || len(a.meetingTotals) != 0 || len(a.meetingAsks) != 0 {
-		t.Fatalf("expired %v, %v, %v", a.expired, a.meetingTotals, a.meetingAsks)
+	if a := h.m.app; !a.expired || len(a.meetingTotals) != 0 || len(a.meetingAsks) != 0 || a.meetingPreviews != 0 {
+		t.Fatalf("expired %v, %v, %v, %d", a.expired, a.meetingTotals, a.meetingAsks, a.meetingPreviews)
 	}
 }

@@ -390,8 +390,8 @@ navigation again.
   some says no number: the numbers of the chooser are what is unread. The
   client reads page 1 of `/api/v1/organisations/:id/meetings` with one row for
   its total: at the start and with `R` in the chooser, one organisation after
-  the other, the session's first ten within the previews' budget, the rest
-  and every later round within the other background work's. Until the answer is there, after one that failed and
+  the other, the session's first ten asks within the previews' budget, every
+  later one within the other background work's. Until the answer is there, after one that failed and
   on an older server the entry says nothing. A meeting seen in a project's list
   ends the faint entry at once.
 * **A meeting (K7b).** On a server that also lists `meetings.show`,
