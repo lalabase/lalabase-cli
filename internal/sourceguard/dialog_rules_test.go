@@ -24,10 +24,9 @@ var dialogOpeners = []string{"WithDialog", "openDialog", "openTicketDialog"}
 // to take here, not a fix for a red guard: a dialog is where a person writes
 // to a server, and the file that opens one owns what its send does. d on a
 // waiting agent asks in one (owner, 2026-10-30): its target is the agent, not
-// the focused pane, and it writes to no server. k on a conversation (N4, the
-// owner's decision 8 of the messages) writes a reply; its target is the
-// conversation in the focused pane.
-var dialogCallers = map[string]string{"internal/ui/book.go": "openTicketDialog", "internal/ui/comment.go": "openTicketDialog", "internal/ui/conversation_reply.go": "openDialog", "internal/ui/agents_remove.go": "openDialog"}
+// the focused pane, and it writes to no server. A reply (N4) is written in the
+// field of its conversation (N10, owner, 2026-12-22), which is no dialog.
+var dialogCallers = map[string]string{"internal/ui/book.go": "openTicketDialog", "internal/ui/comment.go": "openTicketDialog", "internal/ui/agents_remove.go": "openDialog"}
 
 // inspectDialogOpeners reports every use of a dialog opener in a production
 // file of the client (cmd/, internal/; the fixture tools under tools/ are no

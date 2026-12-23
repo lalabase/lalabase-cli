@@ -20,6 +20,7 @@ import (
 func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	next, cmd := m.update(msg)
 	next.fitDialog()
+	next.fitComposer()
 	next.settleFind()
 	if a := next.app; a != nil {
 		if mark := next.markShown(); mark != nil {
@@ -97,6 +98,9 @@ func (m Model) update(msg tea.Msg) (Model, tea.Cmd) {
 		return m.receiveConversation(msg)
 	case gateway.ConversationPostsResult:
 		return m.receiveConversationPosts(msg)
+	case tea.KeyboardEnhancementsMsg:
+		m.shiftEnter = msg.SupportsKeyDisambiguation()
+		return m, nil
 	case gateway.TicketResult:
 		switch msg.Area {
 		case gateway.Expansion:
@@ -214,7 +218,8 @@ func (m Model) wake(msg gateway.Wake) (Model, tea.Cmd) {
 }
 
 func (m Model) key(key tea.KeyPressMsg) (Model, tea.Cmd) {
-	action := routeKey(m.mode, key)
+	mode := m.keyMode()
+	action := routeKey(mode, key)
 	if action.Kind == Quit {
 		m.app.closeDisk()
 		return m, tea.Quit
@@ -233,6 +238,9 @@ func (m Model) key(key tea.KeyPressMsg) (Model, tea.Cmd) {
 	}
 	if m.app == nil {
 		return m.shellKey(action.Kind), nil
+	}
+	if mode == Compose {
+		return m.composeKey(action)
 	}
 	if m.mode == FindEntry {
 		return m.findKey(action.Kind, action.Text)
@@ -314,7 +322,11 @@ func (m Model) sessionKey(kind Action) (Model, tea.Cmd) {
 		}
 		return m.movePage(delta)
 	case OpenList:
-		return m.open()
+		m, cmd := m.open()
+		if m.composing() {
+			a.entered = a.now()
+		}
+		return m, cmd
 	case Back:
 		return m.back()
 	case PrevPage, NextPage:
@@ -386,9 +398,6 @@ func (m Model) sessionKey(kind Action) (Model, tea.Cmd) {
 	case BookTime:
 		return m.pressB(), nil
 	case AddComment:
-		if a.messages != nil {
-			return m.pressReply(), nil
-		}
 		return m.pressK(), nil
 	case OpenPage:
 		if p, ok := m.pageTarget(); ok {

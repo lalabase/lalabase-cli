@@ -29,6 +29,9 @@ const (
 	keyUp    = "\x1b[A"
 	keyEnter = "\r"
 	keyEsc   = "\x1b"
+	keyRight = "\x1b[C"
+	// In the field of a conversation (N10).
+	keyCtrlJ, keyCtrlO, keyCtrlR, keyCtrlU = "\n", "\x0f", "\x12", "\x15"
 )
 
 func fixtureServer(t *testing.T, scenario inboxfixture.Scenario, opts ...inboxfixture.Option) (*inboxfixture.Fixture, string) {

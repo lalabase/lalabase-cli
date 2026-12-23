@@ -225,6 +225,7 @@ func TestTheDoorToAConversationBesideItsPage(t *testing.T) {
 	far := idOf(720030)
 	h := newMessagesHarness(t)
 	h.withWatcher(agentIn(1, orgA, 6, agents.Working, h.now))
+	h.setToken(boolPtr(true)) // beside a field A is a letter
 	h.aboutTalks(far)
 	h.drive(h.throughTheDoor(orgA, 0))
 	a := h.m.app
@@ -256,6 +257,7 @@ func TestTheDoorToAConversationBesideItsPage(t *testing.T) {
 	// The same with no list at all, as its read failed.
 	h = newMessagesHarness(t)
 	h.withWatcher(agentIn(1, orgA, 6, agents.Working, h.now))
+	h.setToken(boolPtr(true)) // beside a field A is a letter
 	h.aboutTalks(far)
 	h.f.setConversations(func(api.ConversationQuery) transport.Answer { return failing(transport.Temporary, 503) })
 	h.drive(h.throughTheDoor(orgA, 0))

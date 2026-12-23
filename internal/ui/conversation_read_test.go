@@ -60,7 +60,7 @@ func TestOpeningAConversationMarksItAsRead(t *testing.T) {
 	}
 	h.drive(h.press("esc"))
 	h.drive(h.press("enter"))
-	h.drive(h.press("R"))
+	h.drive(h.refresh())
 	if strings.Contains(h.talkText(), "new") {
 		t.Errorf("after R:\n%s", h.talkText())
 	}
@@ -158,7 +158,7 @@ func TestAMarkWaitsUntilTheNewestPostIsInSight(t *testing.T) {
 	h.openTalk(orgA, talkOffer)
 	h.drive(h.press("up"))
 	h.f.setTalk(nil, longTalk(43))
-	h.drive(h.press("R"))
+	h.drive(h.refresh())
 	// The way to the messages goes before what became of the last mark.
 	if got := h.f.readMarks(); len(got) != 1 || h.paneNotice() != "New messages below." {
 		t.Fatalf("%v, notice %q", got, h.paneNotice())
@@ -187,13 +187,13 @@ func TestAMarkThatDidNotGoThrough(t *testing.T) {
 		// the server cannot have acted), again those after the person asked.
 		attempts, again int
 	}{
-		"not sent":              {transport.Answer{Class: transport.Temporary, Message: "refused"}, false, "Not marked as read; the server was not reached. R tries again.", 2, 1},
-		"rate limited":          {transport.Answer{Class: transport.Temporary, Status: 429, Sent: true}, false, "Not marked as read; rate limited. R tries again.", 2, 1},
+		"not sent":              {transport.Answer{Class: transport.Temporary, Message: "refused"}, false, "Not marked as read; the server was not reached. Refresh tries again.", 2, 1},
+		"rate limited":          {transport.Answer{Class: transport.Temporary, Status: 429, Sent: true}, false, "Not marked as read; rate limited. Refresh tries again.", 2, 1},
 		"refused":               {transport.Answer{Class: transport.Refused, Status: 422, Message: hostile, Sent: true}, false, "Not marked as read: No  [31mred", 1, 1},
 		"no access":             {transport.Answer{Class: transport.NoAccess, Status: 403, Sent: true}, false, "Not marked as read: You may not mark this conversation", 1, 1},
 		"read-only":             {transport.Answer{Class: transport.ReadOnly, Status: 403, Sent: true}, false, "Not marked as read: Read-only token", 1, 1},
 		"not found":             {transport.Answer{Class: transport.NotFound, Status: 404, Sent: true}, false, "Not marked as read: Not found or no longer accessible.", 1, 1},
-		"lost, not carried out": {transport.Answer{Class: transport.Temporary, Message: "EOF", Sent: true}, false, "Result of marking as read unknown. R reads again.", 1, 1},
+		"lost, not carried out": {transport.Answer{Class: transport.Temporary, Message: "EOF", Sent: true}, false, "Result of marking as read unknown. Refresh reads again.", 1, 1},
 		"lost, carried out":     {transport.Answer{Class: transport.Temporary, Message: "EOF", Sent: true}, true, "", 1, 0},
 		"not to be placed":      {transport.Answer{Class: transport.Protocol, Status: 200, Sent: true}, true, "", 1, 0},
 	} {
@@ -213,10 +213,12 @@ func TestAMarkThatDidNotGoThrough(t *testing.T) {
 				t.Errorf("%s: sent again by itself, %d marks", name, n)
 			}
 			h.f.answerReads(nil, false)
-			if again != "R" {
+			if again == "R" {
+				h.drive(h.refresh())
+			} else {
 				h.drive(h.press("esc"))
+				h.drive(h.press(again))
 			}
-			h.drive(h.press(again))
 			got := h.f.readMarks()
 			if len(got) != c.attempts+c.again || got[len(got)-1] != first[0] || h.paneNotice() != "" || h.f.readTo(talkOffer) != 4 {
 				t.Errorf("%s, %s: notice %q, marks %v", name, again, h.paneNotice(), got)
@@ -262,7 +264,7 @@ func TestAnUnknownMarkIsReadAgain(t *testing.T) {
 		if !strings.Contains(h.talkText(), "2 new") {
 			t.Errorf("carried %v: the line went\n%s", carried, h.talkText())
 		}
-		h.drive(h.press("R"))
+		h.drive(h.refresh())
 		if strings.Contains(h.talkText(), "2 new") == carried {
 			t.Errorf("carried %v: after R\n%s", carried, h.talkText())
 		}
@@ -278,7 +280,7 @@ func TestOneMarkOfAConversationAtATime(t *testing.T) {
 	h.f.setTalk(nil, longTalk(4))
 	landed, open := h.openWithMarkHeld(talkOffer)
 	h.f.setTalk(nil, longTalk(6))
-	h.drive(h.press("R"))
+	h.drive(h.refresh())
 	if got := h.f.readMarks(); len(got) != 1 {
 		t.Fatalf("%v", got)
 	}
@@ -325,7 +327,7 @@ func TestAReadOutDuringAMarkStartsOver(t *testing.T) {
 			h.drive(h.press("esc"))
 		}
 		lists, heads := len(h.f.conversationReads()), len(h.f.talkReads())
-		old := messages(t, h.press("R"))
+		old := messages(t, h.refresh())
 		open()
 		after := h.feed(h.receive(landed))
 		h.drive(h.feed(old...)...)
@@ -365,7 +367,7 @@ func TestRDuringTheReadOfAnUnknownMark(t *testing.T) {
 	if !h.m.app.pending(h.m.app.conversation.head.key) {
 		t.Fatal("the unknown end read no head")
 	}
-	h.drive(h.press("R"))
+	h.drive(h.refresh())
 	h.drive(after...)
 	if strings.Contains(h.talkText(), "new") || len(h.f.readMarks()) != 1 {
 		t.Fatalf("marks %v\n%s", h.f.readMarks(), h.talkText())
@@ -382,7 +384,7 @@ func TestRDuringAMarkDoesNotSendItAgain(t *testing.T) {
 		return transport.Answer{Class: transport.NoAccess, Status: 403, Sent: true}
 	}, false)
 	landed, open := h.openWithMarkHeld(talkOffer)
-	old := messages(t, h.press("R"))
+	old := messages(t, h.refresh())
 	open()
 	h.drive(h.feed(h.receive(landed))...)
 	h.drive(h.feed(old...)...)
@@ -390,7 +392,7 @@ func TestRDuringAMarkDoesNotSendItAgain(t *testing.T) {
 		t.Fatalf("%d marks, notice %q", n, h.paneNotice())
 	}
 	h.f.answerReads(nil, false)
-	h.drive(h.press("R"))
+	h.drive(h.refresh())
 	if got := h.f.readMarks(); len(got) != 2 || got[0].key != got[1].key || h.paneNotice() != "" {
 		t.Fatalf("marks %v, notice %q", got, h.paneNotice())
 	}
@@ -415,7 +417,7 @@ func TestTheListAfterAMarkIsNoNewsToThePane(t *testing.T) {
 	h.f.setTalk(func(string) transport.Answer { return headAnswer(head) }, func(string) transport.Answer { return objectAnswer(page) })
 	h.f.keepMarks()
 	before := len(h.f.talkReads())
-	h.drive(h.press("R"))
+	h.drive(h.refresh())
 	if row := h.m.app.messages.rows[0]; row.LastPostAt != last.CreatedAt || row.Unread != 0 || len(h.f.readMarks()) != 2 {
 		t.Fatalf("the row %+v, marks %v", row, h.f.readMarks())
 	}
@@ -655,7 +657,7 @@ func TestAMarkAskedForAgainWaitsForBothParts(t *testing.T) {
 	}
 	for _, first := range []int{0, 1} {
 		h := start()
-		parts, _ := h.press("R")().(tea.BatchMsg)
+		parts, _ := h.refresh()().(tea.BatchMsg)
 		h.drive(parts[first])
 		if n := len(h.f.readMarks()); n != 1 {
 			t.Errorf("marked after part %d alone", first)
@@ -668,7 +670,7 @@ func TestAMarkAskedForAgainWaitsForBothParts(t *testing.T) {
 	for name, fail := range map[string][2]func(string) transport.Answer{"the head": {down, nil}, "the posts": {nil, down}} {
 		h := start()
 		h.f.setTalk(fail[0], fail[1])
-		h.drive(h.press("R"))
+		h.drive(h.refresh())
 		if n := len(h.f.readMarks()); n != 1 {
 			t.Errorf("marked while %s failed", name)
 		}
@@ -764,7 +766,7 @@ func TestAKeyDuringAMarkAsksForNoOther(t *testing.T) {
 			if n := len(h.f.readMarks()); n != 1 || !strings.Contains(h.paneNotice(), "ark") {
 				t.Errorf("%s, %v: %d marks, notice %q", name, keys, n, h.paneNotice())
 			}
-			h.drive(h.press("R"))
+			h.drive(h.refresh())
 			if n := len(h.f.readMarks()); n != 2 {
 				t.Errorf("%s, %v: %d marks after a key", name, keys, n)
 			}
@@ -779,7 +781,7 @@ func TestARefreshDuringAMarkIsThePersons(t *testing.T) {
 
 	h := newReadingHarness(t)
 	landed, open := h.openWithMarkHeld(talkOffer)
-	refresh := h.press("R")
+	refresh := h.refresh()
 	open()
 	after := h.feed(h.receive(landed))
 	h.drive(refresh)
@@ -793,7 +795,7 @@ func TestARefreshDuringAMarkIsThePersons(t *testing.T) {
 		return transport.Answer{Class: transport.NotFound, Status: 404, Sent: true}
 	}, false)
 	landed, open = h.openWithMarkHeld(talkOffer)
-	refresh = h.press("R")
+	refresh = h.refresh()
 	reads := len(h.f.talkReads())
 	open()
 	if after := h.feed(h.receive(landed)); len(after) != 0 {
@@ -824,7 +826,7 @@ func TestTheNumbersOfAnOlderAnswerAreNotTaken(t *testing.T) {
 		}
 	}
 	for name, read := range map[string]func(h *harness) tea.Cmd{
-		"the head":        func(h *harness) tea.Cmd { return h.press("R") },
+		"the head":        func(h *harness) tea.Cmd { return h.refresh() },
 		"the list":        func(h *harness) tea.Cmd { return h.m.app.refreshMessages() },
 		"the list of all": func(h *harness) tea.Cmd { return h.m.app.issueMessageCounts() },
 	} {
@@ -842,7 +844,7 @@ func TestTheNumbersOfAnOlderAnswerAreNotTaken(t *testing.T) {
 	h.openTalk(orgA, talkOffer)
 	h.f.answerReads(nil, false)
 	h.f.editMark(wrong)
-	h.drive(h.press("R"))
+	h.drive(h.refresh())
 	check("a repeated key", h)
 }
 
@@ -898,7 +900,7 @@ func TestTheRowFollowsTheConversation(t *testing.T) {
 	if n := len(h.f.conversationReads()) - lists; n != 1 || len(h.f.readMarks()) != 0 {
 		t.Errorf("%d reads of the lists, %d marks", n, len(h.f.readMarks()))
 	}
-	h.drive(h.press("R"))
+	h.drive(h.refresh())
 	if n := len(h.f.conversationReads()) - lists; n != 1 {
 		t.Errorf("%d reads of the lists after R", n)
 	}

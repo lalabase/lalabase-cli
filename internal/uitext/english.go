@@ -447,6 +447,8 @@ const (
 	// N2: the conversation in the object pane, and its system entries.
 	NoMessages
 	OlderMessages
+	OlderKey
+	OlderCtrlKey
 	OlderLoading
 	OlderFailed
 	NewMessages
@@ -459,8 +461,6 @@ const (
 	ReadForbidden
 	ReadUnknown
 	// N4: a reply, and what stands where a conversation takes none.
-	ReplyHelp
-	ReplyAction
 	ReplyDone
 	ReplyNotDone
 	ReplyNotSent
@@ -471,6 +471,15 @@ const (
 	ReplyUnclearNotRead
 	ReplyUnclear
 	ReplyUnclearNotice
+	// N10: the field of the next message, and its keys.
+	ComposerHint
+	ReplyNotYet
+	ReplyTooLong
+	ShiftEnterKey
+	CtrlJKey
+	CtrlPageKey
+	CtrlRKey
+	CtrlOKey
 	NoReplyAlone
 	NoReply
 	FileTakenBack
@@ -733,23 +742,27 @@ var english = map[ID]string{
 	NoConversations: "No conversations.", NoneOnConversationPage: "No conversations on this page.",
 	NoConversationsReach: "No conversations. Where the token reaches only some projects, it reads none.",
 	UntitledConversation: "Untitled conversation", OwnMessage: "You", OneFile: "1 file", FileCount: "%d files",
-	NoMessages: "No messages.", OlderMessages: "Older messages: u at the top loads them.",
-	OlderLoading: "Loading older messages…", OlderFailed: "Older messages could not be loaded: u tries again.",
+	NoMessages: "No messages.", OlderMessages: "Older messages: %s at the top.",
+	OlderKey: "u", OlderCtrlKey: "ctrl+u",
+	OlderLoading: "Loading older messages…", OlderFailed: "Older messages failed: %s retries.",
 	NewMessages: "%d new", NewMessage: "new", NewBelow: "New messages below.",
-	ReadNotSent:     "Not marked as read; the server was not reached. R tries again.",
-	ReadRateLimited: "Not marked as read; rate limited. R tries again.",
+	ReadNotSent:     "Not marked as read; the server was not reached. Refresh tries again.",
+	ReadRateLimited: "Not marked as read; rate limited. Refresh tries again.",
 	ReadRefused:     "Not marked as read: %s", ReadForbidden: "You may not mark this conversation",
-	ReadUnknown: "Result of marking as read unknown. R reads again.",
-	ReplyHelp:   "reply", ReplyAction: "Reply", ReplyDone: "Reply sent in %s", ReplyNotDone: "Reply not sent in %s: %s",
+	ReadUnknown: "Result of marking as read unknown. Refresh reads again.",
+	ReplyDone:   "Reply sent in %s", ReplyNotDone: "Reply not sent in %s: %s",
 	ReplyNotSent: "Not sent; the server was not reached", ReplyRateLimited: "Not sent; rate limited",
 	ReplyForbidden: "You may not write in this conversation", ReplyBusy: "A reply in this conversation is still on its way",
 	ReplyUnclearReading: "Not clear whether it was sent; reading the conversation\u2026",
-	ReplyUnclearNotRead: "Not clear whether it was sent; the conversation could not be read. Esc, then R.",
-	ReplyUnclear:        "Not clear whether it was sent; check the conversation behind this box",
+	ReplyUnclearNotRead: "Not clear whether it was sent; the conversation could not be read. Ctrl+R reads it again.",
+	ReplyUnclear:        "Not clear whether it was sent; check the conversation above",
 	ReplyUnclearNotice:  "Not clear whether it was sent in %s; check the conversation",
-	NoReplyAlone:        "No reply possible; nobody else is here.",
-	NoReply:             "No reply possible in this conversation.",
-	FileTakenBack:       "1 file taken back", FilesTakenBack: "%d files taken back",
+	ComposerHint:        "Write a message\u2026", ReplyNotYet: "Not sent; the conversation is not read yet",
+	ReplyTooLong:  "Not sent; %d characters, at most %d",
+	ShiftEnterKey: "shift+enter", CtrlJKey: "ctrl+j", CtrlPageKey: "ctrl+u/ctrl+d", CtrlRKey: "ctrl+r", CtrlOKey: "ctrl+o",
+	NoReplyAlone:  "No reply possible; nobody else is here.",
+	NoReply:       "No reply possible in this conversation.",
+	FileTakenBack: "1 file taken back", FilesTakenBack: "%d files taken back",
 	EntryAdded: "%s added somebody.", EntryRemoved: "%s removed somebody.",
 	EntryAccepted: "%s accepted an invitation and takes part now.", EntryEnded: "Somebody no longer takes part.",
 	EntrySuccessor: "A successor joined, agreed by %s.", EntryOther: "The conversation was changed.",
