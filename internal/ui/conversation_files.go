@@ -66,7 +66,7 @@ func (m Model) nextFile() Model {
 		return m
 	}
 	at := slices.IndexFunc(files, func(f talkFilePlace) bool { return f.talkFile == d.file })
-	if at == len(files)-1 && !d.markLeft && m.composing() {
+	if at == len(files)-1 && !d.markLeft && m.composing() && m.composed() != nil {
 		d.file = talkFile{}
 		return m
 	}

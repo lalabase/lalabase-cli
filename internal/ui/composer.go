@@ -75,17 +75,25 @@ func (a *app) composerOf(id string) *composer {
 	return c
 }
 
-// composed is the conversation in the pane whose field stands there, nil for
-// none: a server or a token that takes no message, a terminal too low, and a
-// conversation known to take none, unless a text was written before that was
-// known.
-func (m Model) composed() *conversationDetail {
+// fieldPlace is the conversation in the pane where a field may stand, nil for
+// none: a server or a token that takes no message, a terminal too low. Its keys
+// are the field's while the pane has the focus, whether the field stands or not,
+// so they do not change under the fingers of who writes when the conversation
+// turns out to take no message, or its last letter is deleted there.
+func (m Model) fieldPlace() *conversationDetail {
 	a := m.app
 	if a == nil || a.expired || a.messages == nil || m.height < composerFrom || !a.replyAllowed() {
 		return nil
 	}
-	d := a.conversation
-	if d == nil || a.noReply(d).String() != "" && a.composers[d.id].empty() {
+	return a.conversation
+}
+
+// composed is the conversation in the pane whose field stands there, nil for
+// none: no field place, and a conversation known to take no message, unless a
+// text was written before that was known.
+func (m Model) composed() *conversationDetail {
+	d := m.fieldPlace()
+	if d == nil || m.app.noReply(d).String() != "" && m.app.composers[d.id].empty() {
 		return nil
 	}
 	return d
@@ -94,9 +102,10 @@ func (m Model) composed() *conversationDetail {
 // empty: nothing is written in the field and nothing of it is on its way.
 func (c *composer) empty() bool { return c == nil || c.entry.Value() == "" && c.sent == "" }
 
-// composing: the field has the keys.
+// composing: the field has the keys, also where it stands no more
+// (fieldPlace); there a letter does nothing.
 func (m Model) composing() bool {
-	return m.mode == Navigate && m.focus == view.Object && m.composed() != nil
+	return m.mode == Navigate && m.focus == view.Object && m.fieldPlace() != nil
 }
 
 // keyMode is the mode a key is read in: the field's while it has the keys, which
@@ -121,7 +130,7 @@ func (m Model) composeBindings(small bool) []binding {
 		return []binding{back, interrupt}
 	}
 	enter := binding{Submit, uitext.EnterKey, uitext.SendHelp}
-	if m.fileMarked() {
+	if m.fileMarkShown() {
 		enter.help = uitext.OpenFileHelp
 	}
 	line := binding{InsertText, uitext.CtrlJKey, uitext.NewLineHelp}
@@ -129,6 +138,13 @@ func (m Model) composeBindings(small bool) []binding {
 		line.key = uitext.ShiftEnterKey
 	}
 	out := []binding{enter, line, back}
+	if m.composed() == nil {
+		// No field: nothing to write or send, a marked file still to open.
+		out = []binding{back}
+		if m.fileMarkShown() {
+			out = []binding{enter, back}
+		}
+	}
 	if d := m.shownConversation(); d != nil {
 		if a.deps.Launcher != nil && d.hasFiles() {
 			out = append(out, binding{NextArea, uitext.TabKey, uitext.NextFileHelp})
@@ -151,6 +167,18 @@ func (m Model) fileMarked() bool {
 	return ok
 }
 
+// fileMarkShown: a file of the conversation in the pane has the mark, so Enter is
+// about it and not the text, also while the launcher is busy and cannot open it
+// yet (fileMarked).
+func (m Model) fileMarkShown() bool {
+	d := m.shownConversation()
+	if d == nil {
+		return false
+	}
+	_, ok := d.markedFile()
+	return ok
+}
+
 // composeKey is a key the bindings let through while the field has them. What is
 // not the field's is the pane's, as ever.
 func (m Model) composeKey(action keyAction) (Model, tea.Cmd) {
@@ -162,8 +190,13 @@ func (m Model) composeKey(action keyAction) (Model, tea.Cmd) {
 	a.entered = time.Time{}
 	switch action.Kind {
 	case Submit:
-		if m.fileMarked() {
-			return m.sessionKey(OpenList)
+		if m.fileMarkShown() {
+			if m.fileMarked() {
+				return m.sessionKey(OpenList)
+			}
+			// The launcher is busy: the file waits, and the text does not go
+			// in its place.
+			return m, nil
 		}
 		if now := a.now(); now.Sub(entered) < samePress {
 			a.entered = now
@@ -307,7 +340,7 @@ func (m Model) composerFoot() []present.MetaLine {
 		}
 	}
 	caret := " "
-	if m.composing() && !m.fileMarked() {
+	if m.composing() && !m.fileMarkShown() {
 		caret = uitext.Inline(uitext.DialogCaret).String()
 	}
 	if c.entry.Value() == "" {

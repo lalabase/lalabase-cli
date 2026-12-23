@@ -77,21 +77,24 @@ func TestWhereNoReplyIsOffered(t *testing.T) {
 		}
 	}
 	alone := "No reply possible; nobody else is here."
+	// Where a message could be written but this conversation takes none, the
+	// keys stay the field's (TestTheKeysStayWhereTheFieldGoes): no letter acts.
 	for name, c := range map[string]struct {
-		before func(h *harness)
-		id     string
-		notice string
+		before    func(h *harness)
+		id        string
+		notice    string
+		fieldKeys bool
 	}{
-		"alone":                   {nil, talkAlone, alone},
-		"a state of a newer core": {state("archived\x1b[2J"), talkOffer, "No reply possible in this conversation."},
+		"alone":                   {nil, talkAlone, alone, true},
+		"a state of a newer core": {state("archived\x1b[2J"), talkOffer, "No reply possible in this conversation.", true},
 		"alone, not marked either": {func(h *harness) {
 			h.f.answerReads(func() transport.Answer {
 				return transport.Answer{Class: transport.NoAccess, Status: 403, Sent: true}
 			}, false)
-		}, talkAlone, "Not marked as read: You may not mark this conversation"},
-		"alone, a read-only token": {func(h *harness) { h.setToken(&yes) }, talkAlone, ""},
-		"a read-only token":        {func(h *harness) { h.setToken(&yes) }, talkOffer, ""},
-		"a server without replies": {func(h *harness) { h.setToken(&no, "conversations.post") }, talkOffer, ""},
+		}, talkAlone, "Not marked as read: You may not mark this conversation", true},
+		"alone, a read-only token": {func(h *harness) { h.setToken(&yes) }, talkAlone, "", false},
+		"a read-only token":        {func(h *harness) { h.setToken(&yes) }, talkOffer, "", false},
+		"a server without replies": {func(h *harness) { h.setToken(&no, "conversations.post") }, talkOffer, "", false},
 	} {
 		h := newReadingHarness(t)
 		if c.before != nil {
@@ -101,11 +104,15 @@ func TestWhereNoReplyIsOffered(t *testing.T) {
 		h.feed(tea.PasteMsg{Content: "Yes."})
 		h.press("k")
 		h.press("enter")
-		if h.m.composing() || len(h.foot()) != 0 || h.offers(InsertText) || h.offers(Submit) || h.m.dialog != nil || h.written() != "" || len(h.f.replies()) != 0 {
+		if h.m.composing() != c.fieldKeys || len(h.foot()) != 0 || h.offers(InsertText) || h.offers(Submit) || h.m.dialog != nil || h.written() != "" || len(h.f.replies()) != 0 {
 			t.Errorf("%s: a field %q: %s", name, h.foot(), h.helpText())
 		}
-		if !h.offers(Quit) || !strings.Contains(h.helpText(), "R refresh") {
-			t.Errorf("%s: not the keys of a pane: %s", name, h.helpText())
+		refresh := "R refresh"
+		if c.fieldKeys {
+			refresh = "ctrl+r refresh"
+		}
+		if h.offers(Quit) == c.fieldKeys || !strings.Contains(h.helpText(), refresh) {
+			t.Errorf("%s: not the keys it should have: %s", name, h.helpText())
 		}
 		if h.paneNotice() != c.notice {
 			t.Errorf("%s: notice %q", name, h.paneNotice())
@@ -549,7 +556,7 @@ func TestARefusedReplyKeepsItsText(t *testing.T) {
 		t.Fatal("the field went with a text in it")
 	}
 	h.press("backspace")
-	if h.m.composing() || len(h.foot()) != 0 || !h.offers(Quit) {
+	if len(h.foot()) != 0 || h.offers(InsertText) || h.offers(Quit) {
 		t.Fatalf("a field %q: %s", h.foot(), h.helpText())
 	}
 

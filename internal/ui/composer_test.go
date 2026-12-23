@@ -374,6 +374,81 @@ func TestTabGoesBetweenTheFieldAndTheFiles(t *testing.T) {
 	}
 }
 
+// While the marked file is on its way to the browser Enter is still about the
+// file: it neither opens a second one nor sends the text in its place.
+func TestAnEnterOnAFileOnItsWaySendsNothing(t *testing.T) {
+	t.Parallel()
+
+	h := newReadingHarness(t)
+	f := h.withLauncher()
+	h.openTalk(orgA, talkOffer)
+	h.typeText("Yes.")
+	if got := h.tabTo(); got != "test_document.pdf" {
+		t.Fatalf("marked %q", got)
+	}
+	opening := h.press("enter")
+	h.now = h.now.Add(2 * samePress)
+	h.drive(h.press("enter"))
+	if len(h.f.replies()) != 0 || len(f.opened()) != 1 || h.written() != "Yes." || strings.Contains(strings.Join(h.foot(), ""), caret()) {
+		t.Fatalf("%d messages sent, %d files opened, the field %q", len(h.f.replies()), len(f.opened()), h.foot())
+	}
+	h.drive(opening)
+	h.drive(h.press("enter"))
+	if len(h.f.replies()) != 0 || len(f.opened()) != 2 {
+		t.Errorf("once it is open: %d messages sent, %d files opened", len(h.f.replies()), len(f.opened()))
+	}
+}
+
+// The keys of the field stay where the field goes while the pane has the focus:
+// in a conversation that turns out to take no message, and in one whose last
+// letter was deleted there. A letter typed on does nothing; q does not quit.
+func TestTheKeysStayWhereTheFieldGoes(t *testing.T) {
+	t.Parallel()
+
+	alone := func(h *harness) {
+		head := recordedTalk(t).head("ok")
+		head.State, head.ReadPosition = "alone", 4
+		h.f.setTalk(func(string) transport.Answer { return headAnswer(head) }, nil)
+	}
+	quiet := func(name string, h *harness) {
+		t.Helper()
+		if len(h.foot()) != 0 || !h.m.composing() || h.offers(Quit) || h.offers(InsertText) || h.offers(Submit) || !strings.Contains(h.helpText(), "ctrl+r") {
+			t.Fatalf("%s: the field %q: %s", name, h.foot(), h.helpText())
+		}
+		for _, k := range []string{"q", "k", "enter"} {
+			if cmd := h.press(k); cmd != nil {
+				t.Errorf("%s: %q made a command", name, k)
+			}
+		}
+		h.feed(tea.PasteMsg{Content: "x"})
+		if h.written() != "" || len(h.foot()) != 0 || len(h.f.replies()) != 0 || h.paneNotice() != "No reply possible; nobody else is here." {
+			t.Errorf("%s: the field %q, notice %q", name, h.written(), h.paneNotice())
+		}
+	}
+
+	h := newReadingHarness(t)
+	alone(h)
+	h.openMessages(orgA)
+	h.m.app.messages.selected = talkOffer
+	reads := h.press("enter")
+	if !h.m.composing() || len(h.foot()) == 0 {
+		t.Fatalf("before the read: the field %q", h.foot())
+	}
+	h.drive(reads)
+	quiet("read after the open", h)
+
+	h = newField(t, 3)
+	h.typeText("Hi")
+	alone(h)
+	h.drive(h.refresh())
+	if h.written() != "Hi" || len(h.foot()) == 0 {
+		t.Fatalf("a text left: the field %q", h.foot())
+	}
+	h.press("backspace")
+	h.press("backspace")
+	quiet("the last letter deleted", h)
+}
+
 // The arrows move in the text; where the caret cannot go they are the pane's:
 // up and down scroll it, left in an empty field goes to the list.
 func TestTheArrowsOfTheField(t *testing.T) {

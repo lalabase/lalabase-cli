@@ -650,7 +650,7 @@ func (m Model) conversationColumn() present.Column {
 		}
 	}
 	older := uitext.OlderKey
-	if m.composed() != nil {
+	if m.fieldPlace() != nil {
 		older = uitext.OlderCtrlKey
 	}
 	c.Wrapped, c.Styles = a.conversationLines(d, head, c, view.TextWidth(c, g, view.Object), meta, older, m.widthMethod)

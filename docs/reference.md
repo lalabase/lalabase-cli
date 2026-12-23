@@ -329,7 +329,8 @@ navigation again.
       ends. Nothing of it is on the disk.
     * A conversation with nobody else left in it takes no message: the pane says
       so in place of the field. One that had a text in it keeps the field until
-      the text is gone.
+      the text is gone. The keys stay those of the field all the same, so a
+      letter typed on as the field goes does nothing, `q` included.
   * **A reply (N4).** The text leaves the field with `Enter`, and you can write
     the next one while it is on its way; one message of a conversation is on its
     way at a time. With the text goes the newest message you had seen then, and
