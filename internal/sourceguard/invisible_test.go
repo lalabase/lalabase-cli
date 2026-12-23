@@ -51,11 +51,12 @@ func TestTextFilesCarryNoInvisibleCharacters(t *testing.T) {
 }
 
 // binaryFiles are the tracked files that may hold any byte, by path: the
-// picture on the README's first screen. A NUL byte anywhere else is a finding
+// pictures of the README. A NUL byte anywhere else is a finding
 // (it is a control character), because a shell still runs such a file and a
 // diff shows it as binary, so nobody reads it in review.
 var binaryFiles = map[string]bool{
 	"docs/images/interface.png": true,
+	"docs/images/messages.png":  true,
 }
 
 // checkFile checks one tracked file: it must be no symbolic link (a tool that
