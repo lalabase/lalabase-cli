@@ -15,12 +15,13 @@ import (
 // The server says it per organisation, so the client asks one after the other,
 // as background work: a person with many organisations sends no burst at the
 // start, and the row the cursor rests on gets its preview between two of them.
-// Past meetingTotalsAtOnce the rest takes the other background work's budget,
-// so a long directory leaves the previews theirs. They are asked when the directory and the capabilities are there, whichever
+// Past the session's first meetingTotalsAtOnce asks, whichever round they fall
+// in, the rest take the other background work's budget, so a long directory and
+// R pressed again leave the previews theirs. They are asked when the directory and the capabilities are there, whichever
 // comes last, and again with every read of the directory (R in the chooser).
 
-// meetingTotalsAtOnce is a third of the previews' budget (queue.PreviewBudget).
-const meetingTotalsAtOnce = 10
+// meetingTotalsAtOnce is a third of the previews' budget.
+const meetingTotalsAtOnce = queue.PreviewBudget / 3
 
 func (a *app) meetingTotalsOn() bool { return a.meetingsOn() && a.on("organisation_meetings") }
 
@@ -48,9 +49,12 @@ func (a *app) nextMeetingTotal() tea.Cmd {
 	if len(a.meetingAsks) == 0 || a.waitersFor(forMeetingTotal) > 0 {
 		return nil
 	}
-	prio := queue.Preview
-	if len(a.directory)-len(a.meetingAsks) >= meetingTotalsAtOnce {
-		prio = queue.Background
+	prio := queue.Background
+	if a.meetingPreviews < meetingTotalsAtOnce {
+		// The first of the session alone: every R starting again would
+		// spend the previews' budget anew.
+		prio = queue.Preview
+		a.meetingPreviews++
 	}
 	org := a.meetingAsks[0]
 	a.meetingAsks = a.meetingAsks[1:]
@@ -80,19 +84,12 @@ func (m Model) receiveMeetingTotal(r gateway.OrganisationMeetingsResult) (Model,
 	if ok {
 		switch d {
 		case cache.Replace:
-			a.setMeetingTotal(r.Key.Organisation, count{known: true, value: r.Total, seq: uint64(r.Flight)})
+			setNewer(a.meetingTotals, r.Key.Organisation, count{known: true, value: r.Total, seq: uint64(r.Flight)})
 		case cache.Remove:
-			a.setMeetingTotal(r.Key.Organisation, count{seq: uint64(r.Flight)})
+			setNewer(a.meetingTotals, r.Key.Organisation, count{seq: uint64(r.Flight)})
 		}
 	}
 	return m, a.nextMeetingTotal()
-}
-
-// setMeetingTotal: an older answer changes nothing a newer one said.
-func (a *app) setMeetingTotal(org string, c count) {
-	if c.seq > a.meetingTotals[org].seq {
-		a.meetingTotals[org] = c
-	}
 }
 
 // withoutMeetings: the organisation is known to have none.

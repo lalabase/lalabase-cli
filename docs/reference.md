@@ -136,12 +136,12 @@ navigation again.
 
 * **The start** asks `/api/v1/me` first; only after that succeeds it reads
   the server's capabilities (`initialize`, `tools/list`), the organisations
-  and the global unread page 1 for the counters: five requests in all,
-  none shared with anything else; a sixth, page 1 of the conversations of
-  all organisations, on a server that lists `conversations.list`, for the
-  counts of messages; and on one that lists `organisation_meetings.list` one
-  small read per organisation, one after the other in the background, for
-  whether it has a meeting (K7e, below). `/me` names the REST API's capabilities
+  and the global unread page 1 for the counters: five requests, and a
+  sixth on a server that lists `conversations.list`, page 1 of the
+  conversations of all organisations for the counts of messages; none is
+  shared with anything else. On one that lists `organisation_meetings.list`
+  one small read per organisation follows, one after the other in the
+  background, for whether it has a meeting (K7e, below). `/me` names the REST API's capabilities
   since the core's R0: with those of R1 (`tickets.list` and
   `tickets.show`, each with `tickets.paging`; `posts.show` for a text read
   whole) the ticket list and the ticket are read over REST (K1), without
@@ -407,8 +407,8 @@ navigation again.
   some says no number: the numbers of the chooser are what is unread. The
   client reads page 1 of `/api/v1/organisations/:id/meetings` with one row for
   its total: at the start and with `R` in the chooser, one organisation after
-  the other, the first ten within the previews' budget, the rest within the
-  other background work's. Until the answer is there, after one that failed and
+  the other, the session's first ten asks within the previews' budget, every
+  later one within the other background work's. Until the answer is there, after one that failed and
   on an older server the entry says nothing. A meeting seen in a project's list
   ends the faint entry at once.
 * **A meeting (K7b).** On a server that also lists `meetings.show`,

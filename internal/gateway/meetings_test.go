@@ -356,6 +356,8 @@ func TestACountOfMeetingsOutsideItsShapeSendsNothing(t *testing.T) {
 	}{
 		"no organisation": {Organisations, func(k *cache.Key) { k.Organisation = "" }},
 		"a project":       {Organisations, func(k *cache.Key) { k.Project = website }},
+		"all of them":     {Organisations, func(k *cache.Key) { k.Global = true }},
+		"a ticket":        {Organisations, func(k *cache.Key) { k.Ticket = "t1" }},
 		"page 2":          {Organisations, func(k *cache.Key) { k.Page = 2 }},
 		"another size":    {Organisations, func(k *cache.Key) { k.PerPage = 25 }},
 		"a search":        {Organisations, func(k *cache.Key) { k.Query = "a" }},

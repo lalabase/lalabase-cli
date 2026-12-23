@@ -105,11 +105,12 @@ func (m Model) receiveStartup(r gateway.StartupResult) (Model, tea.Cmd) {
 		// features (K1), from the first read on.
 		a.scope.Route(gateway.RoutesOf(report))
 		// The titles of the agents' tickets wait for the ticket tool.
+		rest := tea.Batch(a.issueMessageCounts(), a.requestTitles(), a.startMeetingTotals())
 		if !a.inboxOn() {
 			a.steps[stepCounters].state = unsupported
-			return m, tea.Batch(a.startMessageCounts(), a.requestTitles(), a.startMeetingTotals())
+			return m, rest
 		}
-		return m, tea.Batch(a.issueCounters(), a.startMessageCounts(), a.requestTitles(), a.startMeetingTotals())
+		return m, tea.Batch(a.issueCounters(), rest)
 	case stepOrganisations:
 		a.directory = r.Organisations
 		if a.highlight != "" && a.organisation(a.highlight) == nil {

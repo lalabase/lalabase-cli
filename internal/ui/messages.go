@@ -208,7 +208,7 @@ func (m Model) receiveMessages(r gateway.ConversationsResult) (Model, tea.Cmd) {
 		a.countMessages(uint64(r.Flight), r.Key, r.Page)
 		a.overtakeMarks(r.Key.Organisation, "")
 	case cache.Remove:
-		a.setMessageCount(r.Key.Organisation, count{seq: uint64(r.Flight)})
+		setNewer(a.messageCounts, r.Key.Organisation, count{seq: uint64(r.Flight)})
 	}
 	v := a.messages
 	if v == nil {
@@ -295,34 +295,20 @@ func (a *app) countMessages(seq uint64, key cache.Key, p api.ConversationPage) {
 		}
 	}
 	for id, c := range seen {
-		a.setMessageCount(id, c)
+		setNewer(a.messageCounts, id, c)
 	}
 }
 
 // issueMessageCounts reads the list of all organisations for the counts it
-// carries, in the counters' area, whatever list is open (refreshPlan). A read
-// already out is not issued again.
+// carries, in the counters' area, whatever list is open (refreshPlan), and at
+// the start (N9), where the server has the list. A read already out is not
+// issued again.
 func (a *app) issueMessageCounts() tea.Cmd {
 	key := a.messagesKey("", 1)
-	if a.pending(key) {
+	if !a.messagesOn() || a.pending(key) {
 		return nil
 	}
 	return a.issue(gateway.Organisations, key, forMessages, queue.User)
-}
-
-// startMessageCounts is that read at the start (N9), where the server has the
-// list.
-func (a *app) startMessageCounts() tea.Cmd {
-	if !a.messagesOn() {
-		return nil
-	}
-	return a.issueMessageCounts()
-}
-
-func (a *app) setMessageCount(org string, c count) {
-	if c.seq > a.messageCounts[org].seq {
-		a.messageCounts[org] = c
-	}
 }
 
 // --- the view ----------------------------------------------------------------

@@ -48,8 +48,13 @@ func (f *fakes) setMeetingTotals(totals map[string]int) {
 		if !ok {
 			return restNotFound()
 		}
-		return objectAnswer(map[string]any{"data": []any{}, "meta": map[string]any{"page": 1, "per_page": 1, "total": n}})
+		return meetingTotal(n)
 	}
+}
+
+// meetingTotal is the answer of an organisation with n meetings.
+func meetingTotal(n int) transport.Answer {
+	return objectAnswer(map[string]any{"data": []any{}, "meta": map[string]any{"page": 1, "per_page": 1, "total": n}})
 }
 
 // takeTotalReads are the organisations asked for how many meetings they have,
@@ -64,11 +69,10 @@ func (f *fakes) takeTotalReads() []string {
 
 // defaultMeetingTotals: A has those of its projects, B none.
 func defaultMeetingTotals(org string) transport.Answer {
-	n := 0
 	if org == orgA {
-		n = 33
+		return meetingTotal(len(meetingRows(website)) + len(meetingRows(handbuch)))
 	}
-	return objectAnswer(map[string]any{"data": []any{}, "meta": map[string]any{"page": 1, "per_page": 1, "total": n}})
+	return meetingTotal(0)
 }
 
 func (f *fakes) meetingReads() []api.MeetingQuery {
