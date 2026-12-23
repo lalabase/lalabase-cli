@@ -118,8 +118,8 @@ var ticketView = []string{"tickets", "tickets_search", "ticket", "ticket_posts_p
 // ownWay are the other features that name capabilities, each with a test of
 // its own: the booking (K6), the comment (K3a), the meetings, the meeting and
 // how many an organisation has (K7a, K7b, K7e), the conversations, the conversation, its read mark and a reply
-// (N1 to N4), the people (P1).
-var ownWay = []string{bookFeature, commentFeature, meetingsFeature, meetingFeature, organisationMeetingsFeature, conversationsFeature, conversationFeature, conversationReadFeature, conversationReplyFeature, peopleFeature}
+// (N1 to N4), the people and one of them (P1, P2).
+var ownWay = []string{bookFeature, commentFeature, meetingsFeature, meetingFeature, organisationMeetingsFeature, conversationsFeature, conversationFeature, conversationReadFeature, conversationReplyFeature, peopleFeature, personFeature}
 
 // K1: a server that lists the capabilities of the core's R1 gets the
 // ticket view over REST, feature by feature; one before R1 (its /me of
@@ -434,31 +434,38 @@ const organisationMeetingsFeature = "organisation_meetings"
 // K7e: how many meetings an organisation has is a feature of its own: a server
 // before API 1.28 keeps the meetings of a project.
 func TestTheMeetingsOfAnOrganisationTakeTheRESTWayAlone(t *testing.T) {
-	const feature, capability = organisationMeetingsFeature, "organisation_meetings.list"
+	restWayAlone(t, organisationMeetingsFeature, "organisation_meetings.list", meetingsFeature)
+}
+
+// restWayAlone: the feature takes the REST way on the contract's server, and
+// one without its capability lacks it alone and keeps the feature kept.
+func restWayAlone(t *testing.T, feature, capability, kept string) {
+	t.Helper()
 	tools, _ := contractTools(t)
 	caps := contractCapabilities(t)
 	if on := Detect(contractServer, tools, caps); !on.Enabled[feature] || on.Via[feature] != REST {
 		t.Fatalf("on %v via %v, missing %v", on.Enabled[feature], on.Via[feature], on.Missing[feature])
 	}
 	report := Detect(contractServer, tools, slices.DeleteFunc(slices.Clone(caps), func(c string) bool { return c == capability }))
-	if report.Enabled[feature] || !report.Enabled[meetingsFeature] || !slices.Equal(report.Missing[feature], []string{"capability " + capability}) {
-		t.Fatalf("on %v, meetings %v, missing %v", report.Enabled[feature], report.Enabled[meetingsFeature], report.Missing[feature])
+	if report.Enabled[feature] || !report.Enabled[kept] || !slices.Equal(report.Missing[feature], []string{"capability " + capability}) {
+		t.Fatalf("on %v, %s %v, missing %v", report.Enabled[feature], kept, report.Enabled[kept], report.Missing[feature])
 	}
 }
 
-// peopleFeature is the feature of the people of all organisations (P1).
-const peopleFeature = "people"
+// peopleFeature is the feature of the people of all organisations (P1),
+// personFeature that of the card of one (P2).
+const (
+	peopleFeature = "people"
+	personFeature = "person"
+)
 
 // P1: the people have the REST way alone; a server before API 1.19 keeps
 // everything else.
 func TestThePeopleTakeTheRESTWayAlone(t *testing.T) {
-	tools, _ := contractTools(t)
-	caps := contractCapabilities(t)
-	if on := Detect(contractServer, tools, caps); !on.Enabled[peopleFeature] || on.Via[peopleFeature] != REST {
-		t.Fatalf("on %v via %v, missing %v", on.Enabled[peopleFeature], on.Via[peopleFeature], on.Missing[peopleFeature])
-	}
-	report := Detect(contractServer, tools, slices.DeleteFunc(slices.Clone(caps), func(c string) bool { return c == "all_people.list" }))
-	if report.Enabled[peopleFeature] || !report.Enabled["inbox"] || !slices.Equal(report.Missing[peopleFeature], []string{"capability all_people.list"}) {
-		t.Fatalf("on %v, missing %v", report.Enabled[peopleFeature], report.Missing[peopleFeature])
-	}
+	restWayAlone(t, peopleFeature, "all_people.list", "inbox")
+}
+
+// P2: the card of a person has the REST way alone; without it the list stays.
+func TestThePersonTakesTheRESTWayAlone(t *testing.T) {
+	restWayAlone(t, personFeature, "all_people.show", peopleFeature)
 }

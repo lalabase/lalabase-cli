@@ -495,10 +495,14 @@ func (m Model) listBindings() []binding {
 		}
 		out = append(out, binding{Back, uitext.EscapeKey, uitext.OrganisationsHelp})
 	case a.people != nil:
-		// P1: the rows, the pages and the search; the pane follows the row.
+		// P1, P2: the rows, the pages and the search; the pane follows the row,
+		// Enter goes there.
 		v := a.people
 		if len(v.rows) > 1 {
 			out = append(out, binding{Up, uitext.UpDownKey, uitext.SelectHelp}, binding{PageUp, uitext.PageUpDownKey, uitext.MoveHelp})
+		}
+		if v.index(v.selected) >= 0 && a.personOn() {
+			out = append(out, binding{OpenList, uitext.EnterKey, uitext.OpenTicketHelp})
 		}
 		if !v.loading {
 			if v.page > 1 {

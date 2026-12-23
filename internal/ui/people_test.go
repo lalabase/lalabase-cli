@@ -199,13 +199,15 @@ func TestPeopleFollowAShrunkListAndAFailure(t *testing.T) {
 func TestNoPersonOutlivesTheSession(t *testing.T) {
 	t.Parallel()
 
-	if !slices.Contains(api.MemoryOnly(), api.PeopleRESTSpec.Name) {
+	if !slices.Contains(api.MemoryOnly(), api.PeopleRESTSpec.Name) || !slices.Contains(api.MemoryOnly(), api.PersonRESTSpec.Name) {
 		t.Fatal("the people may reach the disk")
 	}
 	h := newRESTHarness(t).openedPeople()
+	h.drive(h.press("enter"))
+	h.press("esc")
 	h.f.setPeople(func(api.PeopleQuery) transport.Answer { return failing(transport.Unauthenticated, 401) })
 	h.drive(h.press("R"))
-	if a := h.m.app; !a.expired || a.people != nil || a.rememberedPeople != (listPosition{}) {
+	if a := h.m.app; !a.expired || a.people != nil || a.person != nil || a.rememberedPeople != (listPosition{}) {
 		t.Fatalf("expired %v, %+v", a.expired, a.people)
 	}
 }

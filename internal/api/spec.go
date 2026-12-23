@@ -51,7 +51,7 @@ type Spec struct {
 	// session alone, never on the disk (MemoryOnly). Meetings are (K7a):
 	// a transcript holds what people said, and a copy on a laptop would
 	// outlive a meeting deleted in the core. So are the messages between
-	// people (N1), and what an organisation keeps about a person (P1).
+	// people (N1), and what an organisation keeps about a person (P1, P2).
 	MemoryOnly bool
 }
 
@@ -75,7 +75,7 @@ var Specs = []Spec{
 	MeetingsRESTSpec, MeetingRESTSpec, OrganisationMeetingsRESTSpec, ConversationsRESTSpec, ConversationRESTSpec, ConversationPostsRESTSpec,
 	MarkConversationSpec,
 	PostToConversationSpec,
-	PeopleRESTSpec,
+	PeopleRESTSpec, PersonRESTSpec,
 }
 
 // Missing returns the required paths the payload lacks, with list positions

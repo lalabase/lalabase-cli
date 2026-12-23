@@ -150,6 +150,9 @@ func (a *app) settleLoading() {
 	if v := a.people; v != nil {
 		v.loading = a.pending(v.key)
 	}
+	if d := a.person; d != nil {
+		d.loading = a.pending(d.key)
+	}
 	if d := a.conversation; d != nil {
 		a.settleConversation(d)
 	}
@@ -442,6 +445,8 @@ func (m Model) refreshPlan() []refreshRead {
 		shown = []refreshRead{{a.canRefreshConversation(), a.refreshConversation}}
 	case m.focus != view.Navigation && a.messages != nil:
 		shown = []refreshRead{{!a.pending(a.messages.key), a.retryMessages}}
+	case m.focus == view.Object && a.personSelected():
+		shown = []refreshRead{{!a.pending(a.person.key), a.refreshPerson}}
 	case m.focus != view.Navigation && a.people != nil:
 		shown = []refreshRead{{!a.pending(a.people.key), a.refreshPeople}}
 	}

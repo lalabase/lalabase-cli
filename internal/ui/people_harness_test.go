@@ -81,6 +81,89 @@ func answerPeople(all []api.PersonRow) func(q api.PeopleQuery) transport.Answer 
 	}
 }
 
+func (f *fakes) PersonRESTAnswer(ctx context.Context, id string) transport.Answer {
+	f.mu.Lock()
+	f.personIDs = append(f.personIDs, id)
+	answer, held := f.person, f.gatePerson
+	f.mu.Unlock()
+	if !f.hold(ctx, held) {
+		return transport.Answer{Class: transport.Canceled, Message: "canceled"}
+	}
+	return answer(id)
+}
+
+func (f *fakes) personReads() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.Clone(f.personIDs)
+}
+
+func (f *fakes) setPerson(fn func(id string) transport.Answer) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.person = fn
+}
+
+// personField is a field of a card, a value per text, all held by the
+// organisations named: a differing one names them per value (holders).
+func personField(key, label string, differs bool, texts map[string][]string, order ...string) map[string]any {
+	var values []any
+	for _, text := range order {
+		values = append(values, map[string]any{"text": text, "kind": nil, "organisation_ids": texts[text]})
+	}
+	f := map[string]any{"key": key, "label": nil, "differs": differs, "values": values}
+	if label != "" {
+		f["label"] = label
+	}
+	return f
+}
+
+// cardOf is a card with these fields; notes per organisation, "" for none.
+func cardOf(r api.PersonRow, fields []any, notes ...string) map[string]any {
+	var sources []any
+	for i, s := range r.Sources {
+		source := map[string]any{"id": "person:" + idOf(950+i), "kind": r.Kind, "name": r.Name, "notes": nil, "organisation": s.Organisation}
+		if i < len(notes) && notes[i] != "" {
+			source["notes"] = notes[i]
+		}
+		sources = append(sources, source)
+	}
+	var last any
+	if r.LastContact != nil {
+		last = map[string]any{"on": r.LastContact.On, "kind": r.LastContact.Kind, "organisation": r.Sources[len(r.Sources)-1].Organisation}
+	}
+	return map[string]any{"id": r.ID, "name": r.Name, "kind": r.Kind, "fields": append([]any{}, fields...), "sources": sources, "last_contact": last}
+}
+
+// defaultPerson is the card of a person of peopleRows: Anna's says more than
+// her row, Mallory's tries to reach the terminal, the others have nothing.
+func defaultPerson(id string) transport.Answer {
+	rows := peopleRows()
+	i := slices.IndexFunc(rows, func(r api.PersonRow) bool { return r.ID == id })
+	if i < 0 {
+		return restNotFound()
+	}
+	both, a, b := []string{orgA, orgB}, []string{orgA}, []string{orgB}
+	switch i {
+	case 0:
+		return objectAnswer(map[string]any{"data": cardOf(rows[0], []any{
+			personField("name", "", false, map[string][]string{"Anna Albers": both}, "Anna Albers"),
+			personField("function", "", true, map[string][]string{"Head of design": a}, "Head of design"),
+			personField("company", "", false, map[string][]string{"Nordlicht GmbH": both}, "Nordlicht GmbH"),
+			personField("email", "", true, map[string][]string{"anna@nordlicht.example": a, "anna@suedwind.example": b}, "anna@nordlicht.example", "anna@suedwind.example"),
+			personField("phone", "", false, map[string][]string{"+49 30 5550100": both}, "+49 30 5550100"),
+			personField("detail:lager", "Store", true, map[string][]string{"Kiefernweg 3": a}, "Kiefernweg 3"),
+		}, "Prefers the morning.\nSpeaks French.", "Met in Leipzig.")})
+	case 2:
+		return objectAnswer(map[string]any{"data": cardOf(rows[2], []any{
+			personField("detail:x", "Desk\x1b[31m", true, map[string][]string{"Room 3\u202e\x1b[2J": b}, "Room 3\u202e\x1b[2J"),
+			personField("pronouns", "", false, map[string][]string{"they": b}, "they"),
+			personField("fax", " ", false, map[string][]string{"\u202e": b}, "\u202e"),
+		}, "First\x1b[2J line\nsecond \u202eline")})
+	}
+	return objectAnswer(map[string]any{"data": cardOf(rows[i], nil)})
+}
+
 // choosePeople highlights the people of all organisations and opens them.
 func (h *harness) choosePeople() tea.Cmd {
 	h.t.Helper()

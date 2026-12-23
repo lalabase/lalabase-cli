@@ -55,6 +55,10 @@ func (inboxOnly) MeetingsRESTAnswer(context.Context, api.MeetingQuery) transport
 	return transport.Answer{Class: transport.Refused, Message: "not in this test"}
 }
 
+func (inboxOnly) PersonRESTAnswer(context.Context, string) transport.Answer {
+	return transport.Answer{Class: transport.Refused, Message: "not in this test"}
+}
+
 func (inboxOnly) PeopleRESTAnswer(context.Context, api.PeopleQuery) transport.Answer {
 	return transport.Answer{Class: transport.Refused, Message: "not in this test"}
 }
