@@ -321,7 +321,8 @@ navigation again.
       list, as `Esc` always does. `PgUp`/`PgDn` or `Ctrl-U`/`Ctrl-D` scroll by a
       page. `Tab` goes to the files (below) and, after the last one, back to the
       field; while a file is marked the field has no caret, and any letter goes
-      back to it. The agents (`A`) are one `Esc` away.
+      back to it. While the marked file is still opening, `Enter` does nothing.
+      The agents (`A`) are one `Esc` away.
     * It takes plain text of up to 1,000 characters and grows with it, up to
       6 lines, fewer in a low terminal. Below 12 rows there is no room for it,
       and the conversation has the keys it has under a read-only token.
@@ -330,7 +331,8 @@ navigation again.
     * A conversation with nobody else left in it takes no message: the pane says
       so in place of the field. One that had a text in it keeps the field until
       the text is gone. The keys stay those of the field all the same, so a
-      letter typed on as the field goes does nothing, `q` included.
+      letter typed on as the field goes does nothing, `q` included; `Tab` goes
+      round the files alone.
   * **A reply (N4).** The text leaves the field with `Enter`, and you can write
     the next one while it is on its way; one message of a conversation is on its
     way at a time. With the text goes the newest message you had seen then, and
@@ -364,7 +366,8 @@ navigation again.
     sight again. `Enter` opens the marked file there too, and its notice names
     it. Opening the conversation again, writing, and a reply at its end take the
     mark away. Files in older messages come with `u`. `w` opens the page of the
-    conversation (see "Opening the page"). In a wide pane without a field Actions
+    conversation (see "Opening the page"). In a wide pane without the keys of a
+    field (a read-only token, a server without replies, a low terminal) Actions
     ends the bar as in a ticket, here with `w` and `R`.
   * `Esc` goes back to the list, where the pane keeps the conversation while
     its row is the selected one: `Enter` and `→` show it again without a
