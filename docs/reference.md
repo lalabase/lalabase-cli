@@ -388,7 +388,8 @@ navigation again.
   salutation, function, department, company, email, phone and what an
   organisation added under a name of its own; several values of one field stand
   below each other, and where the organisations differ each names those that
-  hold it. Then the last contact, and the notes of each organisation. Until it
+  hold it; a name stands there too when they hold different ones. Then the last
+  contact, and the notes of each organisation. Until it
   is read, and on a server without it, the pane says what the row says. The
   picture is not shown. Read only, foreign and off the disk like the list.
 * **Meetings (K7a).** On a server whose `/me` lists `meetings.list` (the

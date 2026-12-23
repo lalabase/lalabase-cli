@@ -241,8 +241,8 @@ func (a *app) personCard(p api.Person) ticketLines {
 	several := len(p.Sources) > 1
 	t := a.personHead(p.Name, p.Kind, known)
 	for _, f := range p.Fields {
-		if f.Key == "name" {
-			// The head says it.
+		if f.Key == "name" && !f.Differs {
+			// The head says it; names that differ stand each with its holders.
 			continue
 		}
 		for _, value := range f.Values {
@@ -289,7 +289,7 @@ func (a *app) personCard(p api.Person) ticketLines {
 
 // fixedFields are the labels of the fields the server leaves to the client.
 var fixedFields = map[string]uitext.ID{
-	"salutation": uitext.LabelSalutation, "function": uitext.LabelFunction, "department": uitext.LabelDepartment,
+	"name": uitext.LabelName, "salutation": uitext.LabelSalutation, "function": uitext.LabelFunction, "department": uitext.LabelDepartment,
 	"company": uitext.LabelCompany, "email": uitext.LabelEmail, "phone": uitext.LabelPhone,
 }
 

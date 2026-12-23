@@ -74,6 +74,27 @@ func TestAPersonOfOneOrganisationNamesItOnce(t *testing.T) {
 	}
 }
 
+// A name the organisations hold differently is a value as any other: each
+// stands with the organisations that hold it. One they share the head says.
+func TestANameThatDiffersShowsEachOne(t *testing.T) {
+	t.Parallel()
+
+	h := newRESTHarness(t).openedPeople()
+	row := peopleRows()[0]
+	row.LastContact = nil
+	h.f.setPerson(func(string) transport.Answer {
+		return objectAnswer(map[string]any{"data": cardOf(row, []any{
+			personField("name", "", true, map[string][]string{"Anna Albers": {orgA}, "Anna M\u00fcller": {orgB}}, "Anna Albers", "Anna M\u00fcller"),
+		})})
+	})
+	h.drive(h.press("enter"))
+	want := "Anna Albers\nMember \u00b7 Nordlicht GmbH, S\u00fcdwind AG\n\n" +
+		"Name: Anna Albers (Nordlicht GmbH)\nName: Anna M\u00fcller (S\u00fcdwind AG)"
+	if got := h.paneText(); got != want {
+		t.Fatalf("%s", got)
+	}
+}
+
 // What is known of a person is foreign: nothing of it reaches the terminal but
 // its words. A field of a newer server stands under its key, one without a
 // readable value is left out.
