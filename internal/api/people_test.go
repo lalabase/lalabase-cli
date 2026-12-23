@@ -181,7 +181,15 @@ func TestACardThatIsNotOneIsRefused(t *testing.T) {
 	}
 	first := func(d map[string]any, list string) map[string]any { return d[list].([]any)[0].(map[string]any) }
 	for field, change := range map[string]func(d map[string]any){
+		"data.id":                                 func(d map[string]any) { delete(d, "id") },
 		"data.name":                               func(d map[string]any) { d["name"] = nil },
+		"data.kind":                               func(d map[string]any) { delete(d, "kind") },
+		"data.fields[0].key":                      func(d map[string]any) { delete(first(d, "fields"), "key") },
+		"data.sources":                            func(d map[string]any) { delete(d, "sources") },
+		"data.sources[0].id":                      func(d map[string]any) { delete(first(d, "sources"), "id") },
+		"data.sources[0].organisation.name":       func(d map[string]any) { delete(first(d, "sources")["organisation"].(map[string]any), "name") },
+		"data.last_contact.on":                    func(d map[string]any) { delete(d["last_contact"].(map[string]any), "on") },
+		"data.last_contact.kind":                  func(d map[string]any) { delete(d["last_contact"].(map[string]any), "kind") },
 		"data.fields":                             func(d map[string]any) { delete(d, "fields") },
 		"data.fields[0].label":                    func(d map[string]any) { delete(first(d, "fields"), "label") },
 		"data.fields[0].differs":                  func(d map[string]any) { delete(first(d, "fields"), "differs") },

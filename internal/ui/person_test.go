@@ -6,6 +6,8 @@ import (
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
+	"github.com/gboyke/lalabase-cli/internal/api"
+	"github.com/gboyke/lalabase-cli/internal/cache"
 	"github.com/gboyke/lalabase-cli/internal/gateway"
 	"github.com/gboyke/lalabase-cli/internal/queue"
 	"github.com/gboyke/lalabase-cli/internal/transport"
@@ -92,6 +94,101 @@ func TestANameThatDiffersShowsEachOne(t *testing.T) {
 		"Name: Anna Albers (Nordlicht GmbH)\nName: Anna M\u00fcller (S\u00fcdwind AG)"
 	if got := h.paneText(); got != want {
 		t.Fatalf("%s", got)
+	}
+}
+
+// Every field the server leaves to the client has its label, a label of
+// nothing but spaces is none, and a detail without a label stands under its
+// key, or as a detail when the key says nothing either.
+func TestEveryFieldOfACardIsNamed(t *testing.T) {
+	t.Parallel()
+
+	h := newRESTHarness(t).openedPeople()
+	row := peopleRows()[1]
+	only := []string{orgA}
+	h.f.setPerson(func(string) transport.Answer {
+		return objectAnswer(map[string]any{"data": cardOf(row, []any{
+			personField("salutation", "", false, map[string][]string{"Dr.": only}, "Dr."),
+			personField("function", "", false, map[string][]string{"Lead": only}, "Lead"),
+			personField("department", "", false, map[string][]string{"Design": only}, "Design"),
+			personField("company", "", false, map[string][]string{"Nordlicht": only}, "Nordlicht"),
+			personField("email", "", false, map[string][]string{"b@n.example": only}, "b@n.example"),
+			personField("phone", " \u200b", false, map[string][]string{"+49 1": only}, "+49 1"),
+			personField("detail:room", "", false, map[string][]string{"3": only}, "3"),
+			personField("detail:", "", false, map[string][]string{"x": only}, "x"),
+		})})
+	})
+	h.press("down")
+	h.drive(h.press("enter"))
+	want := "Bert\nContact \u00b7 Nordlicht GmbH\n\nSalutation: Dr.\nFunction: Lead\nDepartment: Design\nCompany: Nordlicht\n" +
+		"Email: b@n.example\nPhone: +49 1\nroom: 3\nDetail: x"
+	if got := h.paneText(); got != want {
+		t.Fatalf("%q", got)
+	}
+}
+
+// Each organisation that holds a value is named once, an id of none that knows
+// the person not at all; notes with nothing readable in them have no heading.
+func TestACardNamesEachHolderOnce(t *testing.T) {
+	t.Parallel()
+
+	h := newRESTHarness(t).openedPeople()
+	row := peopleRows()[0]
+	row.LastContact = nil
+	h.f.setPerson(func(string) transport.Answer {
+		return objectAnswer(map[string]any{"data": cardOf(row, []any{
+			personField("email", "", true, map[string][]string{"a@n.example": {orgA, orgA, website}, "a@both.example": {orgA, orgB}}, "a@n.example", "a@both.example"),
+		}, "  \n \u202e ", "Met in Leipzig.")})
+	})
+	h.drive(h.press("enter"))
+	want := "Anna Albers\nMember \u00b7 Nordlicht GmbH, S\u00fcdwind AG\n\n" +
+		"Email: a@n.example (Nordlicht GmbH)\nEmail: a@both.example (Nordlicht GmbH, S\u00fcdwind AG)\n\n" +
+		"Notes from S\u00fcdwind AG\nMet in Leipzig."
+	if got := h.paneText(); got != want {
+		t.Fatalf("%q", got)
+	}
+}
+
+// A card in memory is shown only for the person it is of: one of another
+// person under the key, or one that does not read, is forgotten.
+func TestACardInMemoryOfAnotherPersonIsForgotten(t *testing.T) {
+	t.Parallel()
+
+	for name, payload := range map[string]any{
+		"another person": map[string]any{"data": cardOf(peopleRows()[0], nil)},
+		"not a card":     map[string]any{"data": map[string]any{"id": personID(orgA, 2)}},
+	} {
+		h := newRESTHarness(t).openedPeople()
+		a := h.m.app
+		k := a.personKey(personID(orgA, 2))
+		a.store.Apply(k, cache.Replace, objectAnswer(payload).Payload, h.now)
+		h.press("down")
+		if _, kept := a.store.Get(k); kept || (a.person != nil && a.person.known) || !strings.HasPrefix(h.paneText(), "Bert\n") {
+			t.Errorf("%s: kept %v, %+v\n%s", name, kept, a.person, h.paneText())
+		}
+	}
+}
+
+// A card the server no longer has leaves the pane to the row and says so; a
+// page of people removed takes the card with it.
+func TestARemovedCardLeavesTheRow(t *testing.T) {
+	t.Parallel()
+
+	h := newRESTHarness(t).openedPeople()
+	h.drive(h.press("enter"))
+	if !strings.Contains(h.paneText(), "Kiefernweg 3") {
+		t.Fatalf("%s", h.paneText())
+	}
+	h.f.setPerson(func(string) transport.Answer { return restNotFound() })
+	h.drive(h.press("R"))
+	if got := h.paneText(); strings.Contains(got, "Kiefernweg 3") || !strings.Contains(got, "Department: Design") || h.paneNotice() == "" {
+		t.Fatalf("%q\n%s", h.paneNotice(), got)
+	}
+	h.press("esc")
+	h.f.setPeople(func(api.PeopleQuery) transport.Answer { return restNotFound() })
+	h.drive(h.press("R"))
+	if a := h.m.app; a.people == nil || len(a.people.rows) != 0 || a.person != nil {
+		t.Fatalf("%+v %+v", a.people, a.person)
 	}
 }
 
