@@ -355,7 +355,7 @@ func (m Model) turnPage(delta int) (Model, tea.Cmd) {
 	v.page, v.key.Page = target, target
 	v.rows, v.status = nil, status{}
 	v.selected, v.opened, v.offset, v.detailOffset = "", "", 0, 0
-	v.corrected = false
+	v.corrected, v.fromBelow = false, false
 	a.remember()
 	if m.focus == view.Object {
 		m.focus = view.List

@@ -101,6 +101,37 @@ func TestTheCursorGoesOnAfterAMark(t *testing.T) {
 	next = a.active.rows[23].ID
 	h.drive(h.press("r"))
 	on("after r on the corrected page", next)
+
+	// A correction whose read failed leaves nothing behind: the page turned to
+	// next opens on its first row.
+	h = newHarness(t)
+	failPage := 0
+	h.f.set(func(q api.NotificationQuery) transport.Answer {
+		if q.Page == failPage {
+			return failing(transport.Temporary, 503)
+		}
+		rows := slices2(h.d.rows(orgA, 1, 51), h.f.readIDs())
+		return pageAnswer(q.Page, q.PerPage, len(rows), len(rows), slice(rows, q.Page, q.PerPage), map[string]int{orgA: len(rows)})
+	})
+	h.start()
+	h.drive(h.choose(orgA))
+	h.drive(h.press("]"))
+	h.drive(h.press("]"))
+	a = h.m.app
+	if a.active.page != 3 || len(a.active.rows) != 1 {
+		t.Fatalf("setup: page %d with %d rows", a.active.page, len(a.active.rows))
+	}
+	failPage = 2
+	h.drive(h.press("r"))
+	if a.active.page != 2 || len(a.active.rows) != 0 || a.active.loading {
+		t.Fatalf("setup: the correction's read did not fail, page %d", a.active.page)
+	}
+	failPage = 0
+	h.drive(h.press("["))
+	if a.active.page != 1 || len(a.active.rows) == 0 {
+		t.Fatalf("setup: page %d with %d rows", a.active.page, len(a.active.rows))
+	}
+	on("after a failed correction and [", a.active.rows[0].ID)
 }
 
 // 1. Permission: read_only false offers r, true hides and refuses it, a
