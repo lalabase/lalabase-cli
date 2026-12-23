@@ -51,6 +51,7 @@ type Source interface {
 	BookedTimeAnswer(ctx context.Context, projectID, ticketID string) transport.Answer
 	MeetingsRESTAnswer(ctx context.Context, q api.MeetingQuery) transport.Answer
 	MeetingRESTAnswer(ctx context.Context, id string) transport.Answer
+	OrganisationMeetingsRESTAnswer(ctx context.Context, organisationID string, page, perPage int) transport.Answer
 	ConversationsRESTAnswer(ctx context.Context, q api.ConversationQuery) transport.Answer
 	ConversationRESTAnswer(ctx context.Context, id string) transport.Answer
 	ConversationPostsRESTAnswer(ctx context.Context, id string, q api.PostsQuery) transport.Answer
@@ -159,6 +160,8 @@ func (g *Gateway) Read(ctx context.Context, t Ticket) tea.Cmd {
 		return g.Meetings(ctx, t)
 	case api.MeetingRESTSpec.Name:
 		return g.Meeting(ctx, t)
+	case api.OrganisationMeetingsRESTSpec.Name:
+		return g.OrganisationMeetings(ctx, t)
 	case api.ConversationsRESTSpec.Name:
 		return g.Conversations(ctx, t)
 	case api.ConversationRESTSpec.Name:
@@ -448,6 +451,8 @@ const (
 	PostsPageSize  = 25
 	// MeetingPageSize is K7a's.
 	MeetingPageSize = 25
+	// OrganisationMeetingsSize is K7e's: the total is all it is read for.
+	OrganisationMeetingsSize = 1
 	// ConversationPageSize is N1's.
 	ConversationPageSize = 25
 	// ConversationPostsSize is N2's, the server's own.
@@ -475,6 +480,8 @@ func CheckReadTicket(t Ticket) error {
 		return CheckMeetingsTicket(t)
 	case api.MeetingRESTSpec.Name:
 		return CheckMeetingTicket(t)
+	case api.OrganisationMeetingsRESTSpec.Name:
+		return CheckOrganisationMeetingsTicket(t)
 	case api.ConversationsRESTSpec.Name:
 		return CheckConversationsTicket(t)
 	case api.ConversationRESTSpec.Name:

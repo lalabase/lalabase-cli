@@ -80,6 +80,20 @@ func CheckMeetingsTicket(t Ticket) error {
 // for, every row a meeting of the project asked about (api.CheckMeetingPage
 // for the rest).
 func CheckMeetingsPage(k cache.Key, p api.MeetingPage) error {
+	if err := checkMeetingsMeta(k, p); err != nil {
+		return err
+	}
+	for i, row := range p.Data {
+		if row.ProjectID != k.Project {
+			return fmt.Errorf("meetings: data[%d] is a meeting of another project", i)
+		}
+	}
+	return nil
+}
+
+// checkMeetingsMeta: the page is the one asked for, of the size asked for,
+// and agrees with itself.
+func checkMeetingsMeta(k cache.Key, p api.MeetingPage) error {
 	if err := api.CheckMeetingPage(p); err != nil {
 		return err
 	}
@@ -89,10 +103,56 @@ func CheckMeetingsPage(k cache.Key, p api.MeetingPage) error {
 	if p.Meta.PerPage != k.PerPage {
 		return fmt.Errorf("meetings: a page size of %d answered for %d", p.Meta.PerPage, k.PerPage)
 	}
-	for i, row := range p.Data {
-		if row.ProjectID != k.Project {
-			return fmt.Errorf("meetings: data[%d] is a meeting of another project", i)
+	return nil
+}
+
+// OrganisationMeetingsResult is one waiter's count of the meetings an
+// organisation has (K7e). Total is 0 unless Answer is an object.
+type OrganisationMeetingsResult struct {
+	Ticket
+	Total  int
+	Answer transport.Answer
+	Flight queue.Flight
+}
+
+func (r OrganisationMeetingsResult) Header() Result {
+	return Result{Ticket: r.Ticket, Answer: r.Answer, Flight: r.Flight}
+}
+
+// OrganisationMeetings reads how many meetings the organisation t names has.
+func (g *Gateway) OrganisationMeetings(ctx context.Context, t Ticket) tea.Cmd {
+	if err := CheckOrganisationMeetingsTicket(t); err != nil {
+		return func() tea.Msg { return OrganisationMeetingsResult{Ticket: t, Answer: refusedTicket(err)} }
+	}
+	k := t.Key
+	return shared(g, ctx, t, "gateway: organisation meetings", func(shared context.Context) transport.Answer {
+		return g.src.OrganisationMeetingsRESTAnswer(shared, k.Organisation, k.Page, k.PerPage)
+	}, func(ans transport.Answer, flight queue.Flight) OrganisationMeetingsResult {
+		page, ans := api.DecodeOrganisationMeetingsREST(ans)
+		if ans.OK() {
+			if err := checkMeetingsMeta(k, page); err != nil {
+				page, ans = api.MeetingPage{}, contradiction(ans, err)
+			}
 		}
+		return OrganisationMeetingsResult{Ticket: t, Total: page.Meta.Total, Answer: ans, Flight: flight}
+	})
+}
+
+// CheckOrganisationMeetingsTicket: page 1 of one organisation's meetings, of
+// OrganisationMeetingsSize rows, no option, in the chooser's area.
+func CheckOrganisationMeetingsTicket(t Ticket) error {
+	k := t.Key
+	want := k.Resource()
+	want.Page, want.PerPage = 1, OrganisationMeetingsSize
+	switch {
+	case k.Operation != api.OrganisationMeetingsRESTSpec.Name:
+		return fmt.Errorf("organisation meetings: a ticket of %q", k.Operation)
+	case k.Organisation == "" || k.Global || k.Project != "" || k.Ticket != "":
+		return errors.New("organisation meetings: not one organisation")
+	case k != want || k.Status != "":
+		return errors.New("organisation meetings: an option the read does not have")
+	case t.Area != Organisations:
+		return errors.New("organisation meetings: another area")
 	}
 	return nil
 }

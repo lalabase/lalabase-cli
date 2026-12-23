@@ -55,6 +55,13 @@ type count struct {
 	seq   uint64
 }
 
+// setNewer files c for id unless a newer request's observation is there.
+func setNewer(counts map[string]count, id string, c count) {
+	if c.seq > counts[id].seq {
+		counts[id] = c
+	}
+}
+
 // purpose says what a waiter's result is for.
 type purpose uint8
 
@@ -79,6 +86,8 @@ const (
 	forFindPage
 	// forMessages: a page of the person's conversations (N1).
 	forMessages
+	// forMeetingTotal: how many meetings an organisation has (K7e).
+	forMeetingTotal
 	// forConversation: the conversation in the object pane (N2).
 	forConversation
 )
@@ -210,6 +219,12 @@ type app struct {
 	// search per project.
 	meetings           *meetingsView
 	rememberedMeetings map[string]meetingPosition
+	// meetingTotals is how many meetings an organisation has (K7e), by its id,
+	// meetingAsks the organisations still to be asked, meetingPreviews how
+	// many of the session's asks went as previews.
+	meetingTotals   map[string]count
+	meetingAsks     []string
+	meetingPreviews int
 	// meeting is the meeting in the object pane (K7b), of the list's
 	// selected row.
 	meeting *meetingDetail
@@ -293,7 +308,7 @@ func (a *app) reset() {
 	a.highlight, a.highlightSection, a.active, a.remembered = "", sectionInbox, nil, map[string]position{}
 	a.projects, a.tickets, a.detail, a.meetings, a.meeting = nil, nil, nil, nil, nil
 	a.rememberedProject, a.rememberedTickets, a.previewToken = map[string]string{}, map[string]ticketPosition{}, 0
-	a.rememberedMeetings = map[string]meetingPosition{}
+	a.rememberedMeetings, a.meetingTotals, a.meetingAsks, a.meetingPreviews = map[string]meetingPosition{}, map[string]count{}, nil, 0
 	a.conversation, a.conversationMarks = nil, map[string]*conversationMark{}
 	a.messages, a.rememberedMessages, a.messageCounts = nil, map[string]position{}, map[string]count{}
 	a.titles = map[string]*title{}

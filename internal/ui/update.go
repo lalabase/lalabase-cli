@@ -85,6 +85,8 @@ func (m Model) update(msg tea.Msg) (Model, tea.Cmd) {
 		return m.receiveMeetings(msg)
 	case gateway.MeetingResult:
 		return m.receiveMeeting(msg)
+	case gateway.OrganisationMeetingsResult:
+		return m.receiveMeetingTotal(msg)
 	case gateway.ConversationsResult:
 		return m.receiveMessages(msg)
 	case gateway.ConversationResult:

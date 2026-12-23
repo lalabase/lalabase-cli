@@ -139,7 +139,9 @@ navigation again.
   and the global unread page 1 for the counters: five requests, and a
   sixth on a server that lists `conversations.list`, page 1 of the
   conversations of all organisations for the counts of messages; none is
-  shared with anything else. `/me` names the REST API's capabilities
+  shared with anything else. On one that lists `organisation_meetings.list`
+  one small read per organisation follows, one after the other in the
+  background, for whether it has a meeting (K7e, below). `/me` names the REST API's capabilities
   since the core's R0: with those of R1 (`tickets.list` and
   `tickets.show`, each with `tickets.paging`; `posts.show` for a text read
   whole) the ticket list and the ticket are read over REST (K1), without
@@ -381,6 +383,17 @@ navigation again.
   in memory for the session alone: no page and no meeting reaches the disk
   cache (the rule is the reader's, `api.Spec.MemoryOnly`), so every start
   reads them from the server again.
+* **An organisation without meetings (K7e).** On a server that also lists
+  `organisation_meetings.list` (API 1.28.0) the Meetings entry of an
+  organisation without a meeting you may read is faint and says `0`, as its
+  other entries are when nothing waits there; it still opens. One that has
+  some says no number: the numbers of the chooser are what is unread. The
+  client reads page 1 of `/api/v1/organisations/:id/meetings` with one row for
+  its total: at the start and with `R` in the chooser, one organisation after
+  the other, the session's first ten asks within the previews' budget, every
+  later one within the other background work's. Until the answer is there, after one that failed and
+  on an older server the entry says nothing. A meeting seen in a project's list
+  ends the faint entry at once.
 * **A meeting (K7b).** On a server that also lists `meetings.show`,
   `Enter` or the right arrow reads the selected meeting
   (`/api/v1/meetings/:id`) into the object pane at once; a row selected
@@ -1259,8 +1272,11 @@ a count), 3 in Handbuch, 5 in Archiv; the first organisation's rows name
 Website-Relaunch's tickets (row 6 names ticket #6), the second's name
 tickets the fixture does not have. It
 binds to 127.0.0.1 only, accepts one synthetic token (`inboxfixture.Token`)
-and refuses everything but the reads of C1, K7a, K7b, N1 and N2 and the
+and refuses everything but the reads of C1, K7a, K7b, K7e, N1 and N2 and the
 writes of C1f, C2, K6, K3a, N3 and N4.
+How many meetings an organisation has (K7e,
+`/api/v1/organisations/:id/meetings`) is served too: the first has those of
+Website-Relaunch, the second none.
 Meetings (K7a) are listed over REST (`/api/v1/projects/:id/meetings`)
 when R1's capabilities are on: 30 in Website-Relaunch (two pages of 25,
 newest first; #2 has no duration, #3 a creator who is gone, #4 a title

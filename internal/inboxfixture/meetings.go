@@ -64,30 +64,74 @@ func meetingRow(project string, n int) map[string]any {
 // checked before the project is looked up, as the core does; the search
 // on the titles.
 func (f *Fixture) restMeetings(w http.ResponseWriter, r *http.Request, req Request, project string) {
-	q := r.URL.Query()
-	page, perPage := 1, 10
-	for name, v := range map[string]*int{"page": &page, "per_page": &perPage} {
-		if raw := q.Get(name); raw != "" {
-			n, err := strconv.Atoi(raw)
-			if err != nil || n < 1 || name == "per_page" && n > 100 {
-				restError(w, req, f, http.StatusUnprocessableEntity, "invalid_input", name+" must be a whole number from 1 to 100")
-				return
-			}
-			*v = n
-		}
+	page, perPage, ok := f.meetingPaging(w, r, req)
+	if !ok {
+		return
 	}
 	count, ok := MeetingCount[project]
 	if !ok {
 		restError(w, req, f, http.StatusNotFound, "not_found", "")
 		return
 	}
+	f.meetingPage(w, req, projectMeetings(project, count, r.URL.Query().Get("q")), page, perPage)
+}
+
+// restOrganisationMeetings is GET /api/v1/organisations/:organisation_id/meetings
+// (K7e, the core's API 1.28.0): those of A's projects together, each with its
+// project and whether it is the reader's own; B has none.
+func (f *Fixture) restOrganisationMeetings(w http.ResponseWriter, r *http.Request, req Request, org string) {
+	page, perPage, ok := f.meetingPaging(w, r, req)
+	if !ok {
+		return
+	}
+	rows := []map[string]any{}
+	switch org {
+	case OrgA:
+		for _, project := range projectOrder {
+			for _, row := range projectMeetings(project, MeetingCount[project], r.URL.Query().Get("q")) {
+				row["project"], row["mine"] = map[string]any{"id": project, "name": "Project"}, true
+				rows = append(rows, row)
+			}
+		}
+	case OrgB:
+	default:
+		restError(w, req, f, http.StatusNotFound, "not_found", "")
+		return
+	}
+	f.meetingPage(w, req, rows, page, perPage)
+}
+
+// meetingPaging reads the page asked for, or answers what is wrong with it.
+func (f *Fixture) meetingPaging(w http.ResponseWriter, r *http.Request, req Request) (page, perPage int, ok bool) {
+	q := r.URL.Query()
+	page, perPage = 1, 10
+	for name, v := range map[string]*int{"page": &page, "per_page": &perPage} {
+		if raw := q.Get(name); raw != "" {
+			n, err := strconv.Atoi(raw)
+			if err != nil || n < 1 || name == "per_page" && n > 100 {
+				restError(w, req, f, http.StatusUnprocessableEntity, "invalid_input", name+" must be a whole number from 1 to 100")
+				return 0, 0, false
+			}
+			*v = n
+		}
+	}
+	return page, perPage, true
+}
+
+// projectMeetings are the first count meetings of a project whose title holds
+// the search.
+func projectMeetings(project string, count int, search string) []map[string]any {
 	rows := []map[string]any{}
 	for n := 1; n <= count; n++ {
 		row := meetingRow(project, n)
-		if s := q.Get("q"); s == "" || strings.Contains(strings.ToLower(row["title"].(string)), strings.ToLower(s)) {
+		if search == "" || strings.Contains(strings.ToLower(row["title"].(string)), strings.ToLower(search)) {
 			rows = append(rows, row)
 		}
 	}
+	return rows
+}
+
+func (f *Fixture) meetingPage(w http.ResponseWriter, req Request, rows []map[string]any, page, perPage int) {
 	from := min(len(rows), (page-1)*perPage)
 	restObject(w, req, f, map[string]any{
 		"data": rows[from:min(len(rows), from+perPage)],

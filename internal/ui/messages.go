@@ -210,7 +210,7 @@ func (m Model) receiveMessages(r gateway.ConversationsResult) (Model, tea.Cmd) {
 		a.countMessages(uint64(r.Flight), r.Key, r.Page)
 		a.overtakeMarks(r.Key.Organisation, "")
 	case cache.Remove:
-		a.setMessageCount(r.Key.Organisation, count{seq: uint64(r.Flight)})
+		setNewer(a.messageCounts, r.Key.Organisation, count{seq: uint64(r.Flight)})
 	}
 	v := a.messages
 	if v == nil {
@@ -297,7 +297,7 @@ func (a *app) countMessages(seq uint64, key cache.Key, p api.ConversationPage) {
 		}
 	}
 	for id, c := range seen {
-		a.setMessageCount(id, c)
+		setNewer(a.messageCounts, id, c)
 	}
 }
 
@@ -311,12 +311,6 @@ func (a *app) issueMessageCounts() tea.Cmd {
 		return nil
 	}
 	return a.issue(gateway.Organisations, key, forMessages, queue.User)
-}
-
-func (a *app) setMessageCount(org string, c count) {
-	if c.seq > a.messageCounts[org].seq {
-		a.messageCounts[org] = c
-	}
 }
 
 // --- the view ----------------------------------------------------------------

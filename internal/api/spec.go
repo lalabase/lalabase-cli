@@ -72,7 +72,7 @@ var Specs = []Spec{
 	NotificationsSpec, MarkReadSpec, TicketsSpec, TicketSpec, UpdateTicketSpec, CommentSpec, KnowledgeSpec,
 	BookedTimeSpec, MeSpec, OrganisationsSpec, ProjectsSpec,
 	TicketsRESTSpec, TicketRESTSpec, TicketByNumberRESTSpec, PostRESTSpec, BookTimeSpec, PostCommentSpec,
-	MeetingsRESTSpec, MeetingRESTSpec, ConversationsRESTSpec, ConversationRESTSpec, ConversationPostsRESTSpec,
+	MeetingsRESTSpec, MeetingRESTSpec, OrganisationMeetingsRESTSpec, ConversationsRESTSpec, ConversationRESTSpec, ConversationPostsRESTSpec,
 	MarkConversationSpec,
 	PostToConversationSpec,
 }

@@ -131,8 +131,9 @@ func TestPTYDiskCacheRestartFlow(t *testing.T) {
 			c.finish(t, 0)
 			first := len(f.Requests())
 			// The ticket opened from the notification reads its booked
-			// time beside it (S6), the start the counts of messages (N9).
-			if first != 9 {
+			// time beside it (S6), the start the counts of messages (N9)
+			// and the meetings of either organisation (K7e).
+			if first != 11 {
 				t.Fatalf("%d requests in the first run", first)
 			}
 			// Since S6 the ticket's booked time is one entry more.

@@ -30,14 +30,21 @@ func restRecorded(t *testing.T, group, name string) (*API, *[]string) {
 	if !ok {
 		t.Fatalf("the contract has no %s/%s", group, name)
 	}
+	return restAnswering(t, ex.Response.Status, string(ex.Response.Body))
+}
+
+// restAnswering is the client before a server that gives every read one
+// answer, and the paths it was asked for.
+func restAnswering(t *testing.T, status int, body string) (*API, *[]string) {
+	t.Helper()
 	var sent []string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet {
 			t.Errorf("a read sent %s", r.Method)
 		}
 		sent = append(sent, r.URL.RequestURI())
-		w.WriteHeader(ex.Response.Status)
-		_, _ = w.Write(ex.Response.Body)
+		w.WriteHeader(status)
+		_, _ = w.Write([]byte(body))
 	}))
 	t.Cleanup(srv.Close)
 	c, err := transport.New(srv.URL, "lalab_pat_test")

@@ -18,13 +18,14 @@ import (
 //	/me
 //	 ├─ initialize → tools/list → capabilities → the global unread page 1 (counters)
 //	 │                                         → the conversations of all, page 1 (N9)
-//	 └─ /organisations
+//	 └─ /organisations → how many meetings each has, one after the other (K7e)
 //
 // Only a successful /me releases the rest; initialize and the organisations
 // overlap; the tools wait for initialize; the counters for the capabilities.
 // The list of conversations is read for the counts it names, where the server
 // has one; it is no step: without it those counts are unknown, and R in the
-// chooser asks again.
+// chooser asks again. Nor are the meetings one: they wait for the capabilities
+// too, and an organisation that did not answer says nothing.
 
 // gatewayStep maps a startup index to the gateway's step.
 func gatewayStep(i stepIndex) (gateway.Step, bool) {
@@ -104,7 +105,7 @@ func (m Model) receiveStartup(r gateway.StartupResult) (Model, tea.Cmd) {
 		// features (K1), from the first read on.
 		a.scope.Route(gateway.RoutesOf(report))
 		// The titles of the agents' tickets wait for the ticket tool.
-		rest := tea.Batch(a.issueMessageCounts(), a.requestTitles())
+		rest := tea.Batch(a.issueMessageCounts(), a.requestTitles(), a.startMeetingTotals())
 		if !a.inboxOn() {
 			a.steps[stepCounters].state = unsupported
 			return m, rest
@@ -117,6 +118,7 @@ func (m Model) receiveStartup(r gateway.StartupResult) (Model, tea.Cmd) {
 			// of all organisations.
 			a.highlight, a.highlightSection = "", sectionInbox
 		}
+		return m, a.startMeetingTotals()
 	}
 	return m, nil
 }
