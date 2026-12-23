@@ -481,6 +481,28 @@ const (
 	EntryEnded
 	EntrySuccessor
 	EntryOther
+	// P1: the people of all organisations, the chooser's entry, the list and
+	// the facts of a person.
+	People
+	Person
+	OpenPeopleHelp
+	PeopleHelp
+	NoPeople
+	NoPeopleShown
+	NoPersonMatches
+	NoneOnPeoplePage
+	UnnamedPerson
+	KindMember
+	KindContact
+	KnownIn
+	KnownInMore
+	LabelFunction
+	LabelDepartment
+	LabelCompany
+	LabelLastContact
+	LastContactOf
+	ContactMeeting
+	ContactTicket
 	count
 )
 
@@ -724,4 +746,11 @@ var english = map[ID]string{
 	EntryAdded: "%s added somebody.", EntryRemoved: "%s removed somebody.",
 	EntryAccepted: "%s accepted an invitation and takes part now.", EntryEnded: "Somebody no longer takes part.",
 	EntrySuccessor: "A successor joined, agreed by %s.", EntryOther: "The conversation was changed.",
+	People: "People", Person: "Person", OpenPeopleHelp: "open people", PeopleHelp: "people",
+	NoPeople: "No people yet.", NoPeopleShown: "No people to show. None of your organisations shows its people to this token.",
+	NoPersonMatches: "No person matches the search.", NoneOnPeoplePage: "No people on this page.",
+	UnnamedPerson: "Unnamed person", KindMember: "Member", KindContact: "Contact",
+	KnownIn: "in %s", KnownInMore: "in %s +%d",
+	LabelFunction: "Function", LabelDepartment: "Department", LabelCompany: "Company", LabelLastContact: "Last contact",
+	LastContactOf: "%s (%s)", ContactMeeting: "meeting", ContactTicket: "ticket",
 }

@@ -118,8 +118,8 @@ var ticketView = []string{"tickets", "tickets_search", "ticket", "ticket_posts_p
 // ownWay are the other features that name capabilities, each with a test of
 // its own: the booking (K6), the comment (K3a), the meetings, the meeting and
 // how many an organisation has (K7a, K7b, K7e), the conversations, the conversation, its read mark and a reply
-// (N1 to N4).
-var ownWay = []string{bookFeature, commentFeature, meetingsFeature, meetingFeature, organisationMeetingsFeature, conversationsFeature, conversationFeature, conversationReadFeature, conversationReplyFeature}
+// (N1 to N4), the people (P1).
+var ownWay = []string{bookFeature, commentFeature, meetingsFeature, meetingFeature, organisationMeetingsFeature, conversationsFeature, conversationFeature, conversationReadFeature, conversationReplyFeature, peopleFeature}
 
 // K1: a server that lists the capabilities of the core's R1 gets the
 // ticket view over REST, feature by feature; one before R1 (its /me of
@@ -443,5 +443,22 @@ func TestTheMeetingsOfAnOrganisationTakeTheRESTWayAlone(t *testing.T) {
 	report := Detect(contractServer, tools, slices.DeleteFunc(slices.Clone(caps), func(c string) bool { return c == capability }))
 	if report.Enabled[feature] || !report.Enabled[meetingsFeature] || !slices.Equal(report.Missing[feature], []string{"capability " + capability}) {
 		t.Fatalf("on %v, meetings %v, missing %v", report.Enabled[feature], report.Enabled[meetingsFeature], report.Missing[feature])
+	}
+}
+
+// peopleFeature is the feature of the people of all organisations (P1).
+const peopleFeature = "people"
+
+// P1: the people have the REST way alone; a server before API 1.19 keeps
+// everything else.
+func TestThePeopleTakeTheRESTWayAlone(t *testing.T) {
+	tools, _ := contractTools(t)
+	caps := contractCapabilities(t)
+	if on := Detect(contractServer, tools, caps); !on.Enabled[peopleFeature] || on.Via[peopleFeature] != REST {
+		t.Fatalf("on %v via %v, missing %v", on.Enabled[peopleFeature], on.Via[peopleFeature], on.Missing[peopleFeature])
+	}
+	report := Detect(contractServer, tools, slices.DeleteFunc(slices.Clone(caps), func(c string) bool { return c == "all_people.list" }))
+	if report.Enabled[peopleFeature] || !report.Enabled["inbox"] || !slices.Equal(report.Missing[peopleFeature], []string{"capability all_people.list"}) {
+		t.Fatalf("on %v, missing %v", report.Enabled[peopleFeature], report.Missing[peopleFeature])
 	}
 }

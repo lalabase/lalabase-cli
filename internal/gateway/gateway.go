@@ -55,6 +55,7 @@ type Source interface {
 	ConversationsRESTAnswer(ctx context.Context, q api.ConversationQuery) transport.Answer
 	ConversationRESTAnswer(ctx context.Context, id string) transport.Answer
 	ConversationPostsRESTAnswer(ctx context.Context, id string, q api.PostsQuery) transport.Answer
+	PeopleRESTAnswer(ctx context.Context, q api.PeopleQuery) transport.Answer
 	MarkConversationRead(ctx context.Context, id, upTo, key string) (api.ConversationMark, transport.Answer)
 	PostToConversation(ctx context.Context, id, body, seenUpTo, key string) (api.ConversationPost, transport.Answer)
 }
@@ -168,6 +169,8 @@ func (g *Gateway) Read(ctx context.Context, t Ticket) tea.Cmd {
 		return g.Conversation(ctx, t)
 	case api.ConversationPostsRESTSpec.Name:
 		return g.ConversationPosts(ctx, t)
+	case api.PeopleRESTSpec.Name:
+		return g.People(ctx, t)
 	}
 	return func() tea.Msg {
 		err := fmt.Errorf("gateway: no read of %q", t.Key.Operation)
@@ -455,6 +458,8 @@ const (
 	OrganisationMeetingsSize = 1
 	// ConversationPageSize is N1's.
 	ConversationPageSize = 25
+	// PeoplePageSize is P1's.
+	PeoplePageSize = 25
 	// ConversationPostsSize is N2's, the server's own.
 	ConversationPostsSize = 30
 	// ConversationNewerSize is N2b's for the posts after the newest one held:
@@ -488,6 +493,8 @@ func CheckReadTicket(t Ticket) error {
 		return checkConversationTicket(t, api.ConversationRESTSpec)
 	case api.ConversationPostsRESTSpec.Name:
 		return checkConversationTicket(t, api.ConversationPostsRESTSpec)
+	case api.PeopleRESTSpec.Name:
+		return CheckPeopleTicket(t)
 	}
 	return fmt.Errorf("gateway: no read of %q", t.Key.Operation)
 }

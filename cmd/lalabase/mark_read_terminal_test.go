@@ -42,7 +42,7 @@ func startMark(t *testing.T, scenario inboxfixture.Scenario, width uint16, marke
 func openInboxA(t *testing.T, c *terminalProcess, width uint16) {
 	t.Helper()
 	c.expect(t, "the directory and the counters", width, "All organisations", "Nordlicht GmbH", "Südwind AG", "33", "30")
-	c.moveTo(t, keyDown, width, "Nordlicht GmbH", "Notifications", 2)
+	c.moveTo(t, keyDown, width, "Nordlicht GmbH", "Notifications", 3)
 	c.act(t, keyEnter, width, "#1 Benachrichtigung", "Nordlicht GmbH › Notifications · page 1 of 2")
 }
 

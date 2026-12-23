@@ -130,6 +130,8 @@ var All = []Feature{
 	{Name: "conversation_read", Spec: api.MarkConversationSpec, Since: "API 1.18", Capabilities: []string{"conversations.read"}},
 	// N4: a reply; without it k does nothing there.
 	{Name: "conversation_reply", Spec: api.PostToConversationSpec, Since: "API 1.18", Capabilities: []string{"conversations.post"}},
+	// P1: the people of all organisations, read only, the REST way alone.
+	{Name: "people", Spec: api.PeopleRESTSpec, Since: "API 1.19", Capabilities: []string{"all_people.list"}},
 }
 
 // Report is what one server supports.

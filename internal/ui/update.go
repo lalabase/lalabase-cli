@@ -89,6 +89,8 @@ func (m Model) update(msg tea.Msg) (Model, tea.Cmd) {
 		return m.receiveMeetingTotal(msg)
 	case gateway.ConversationsResult:
 		return m.receiveMessages(msg)
+	case gateway.PeopleResult:
+		return m.receivePeople(msg)
 	case gateway.ConversationResult:
 		return m.receiveConversation(msg)
 	case gateway.ConversationPostsResult:
@@ -237,6 +239,9 @@ func (m Model) key(key tea.KeyPressMsg) (Model, tea.Cmd) {
 		if m.app.meetings != nil {
 			return m.meetingSearchKey(action.Kind, action.Text)
 		}
+		if m.app.people != nil {
+			return m.peopleSearchKey(action.Kind, action.Text)
+		}
 		return m.searchKey(action.Kind, action.Text)
 	}
 	return m.sessionKey(action.Kind)
@@ -324,6 +329,8 @@ func (m Model) sessionKey(kind Action) (Model, tea.Cmd) {
 			return m.turnMeetingPage(delta)
 		case a.messages != nil:
 			return m.turnMessagesPage(delta)
+		case a.people != nil:
+			return m.turnPeoplePage(delta)
 		}
 		return m.turnPage(delta)
 	case Refresh:
@@ -335,6 +342,9 @@ func (m Model) sessionKey(kind Action) (Model, tea.Cmd) {
 		}
 		if a.meetings != nil {
 			return m.startMeetingSearch(), nil
+		}
+		if a.people != nil {
+			return m.startPeopleSearch(), nil
 		}
 		return m.startSearch(), nil
 	case NextArea:
@@ -418,6 +428,9 @@ func (m Model) move(delta int) (Model, tea.Cmd) {
 		case a.messages != nil:
 			a.messages.moveSelection(delta)
 			return m, m.selectionChanged()
+		case a.people != nil:
+			a.people.moveSelection(delta)
+			return m, m.selectionChanged()
 		case a.tickets != nil:
 			a.tickets.moveSelection(delta)
 			return m, m.selectionChanged()
@@ -444,6 +457,9 @@ func (m Model) movePage(delta int) (Model, tea.Cmd) {
 			a.active.moveSelection(rows)
 		case a.messages != nil:
 			a.messages.moveSelection(rows)
+			return m, m.selectionChanged()
+		case a.people != nil:
+			a.people.moveSelection(rows)
 			return m, m.selectionChanged()
 		case a.tickets != nil:
 			a.tickets.moveSelection(rows)
@@ -531,6 +547,8 @@ func (m Model) scrollObject(g view.Geometry, lines int) {
 		d.below = d.below && !d.atEnd
 	case a.messages != nil:
 		a.messages.offset = max(0, min(top, a.messages.offset+lines))
+	case a.people != nil:
+		a.people.offset = max(0, min(top, a.people.offset+lines))
 	}
 }
 
@@ -546,6 +564,8 @@ func (m Model) open() (Model, tea.Cmd) {
 			return m.openProjects(a.highlight, a.highlightSection)
 		case sectionMessages:
 			return m.openMessages(a.highlight)
+		case sectionPeople:
+			return m.openPeople()
 		}
 		return m.activate(a.highlight)
 	case view.Agents:

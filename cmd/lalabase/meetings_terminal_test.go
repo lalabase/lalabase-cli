@@ -23,7 +23,7 @@ func TestPTYMeetingsFlow(t *testing.T) {
 		t.Run(fmt.Sprintf("%d", width), func(t *testing.T) {
 			c, f := startInbox(t, inboxfixture.Normal, width)
 			c.expect(t, "the directory and the counters", width, "All organisations", "Nordlicht GmbH", "Südwind AG", "33", "30")
-			c.moveTo(t, keyDown, width, "Nordlicht GmbH", "Meetings", 5)
+			c.moveTo(t, keyDown, width, "Nordlicht GmbH", "Meetings", 6)
 			c.act(t, keyEnter, width, "Projects", "Nordlicht GmbH › Meetings", "> Archiv")
 			c.act(t, keyDown, width, "> Handbuch")
 			c.act(t, keyDown, width, "> Intern")
@@ -73,7 +73,7 @@ func TestPTYMeetingPaneFlow(t *testing.T) {
 		t.Run(fmt.Sprintf("%d", width), func(t *testing.T) {
 			c, f := startInbox(t, inboxfixture.Normal, width)
 			c.expect(t, "the directory and the counters", width, "All organisations", "Nordlicht GmbH", "33")
-			c.moveTo(t, keyDown, width, "Nordlicht GmbH", "Meetings", 5)
+			c.moveTo(t, keyDown, width, "Nordlicht GmbH", "Meetings", 6)
 			c.act(t, keyEnter, width, "Projects", "Nordlicht GmbH › Meetings", "> Archiv")
 			c.act(t, keyDown, width, "> Handbuch")
 			c.act(t, keyDown, width, "> Intern")
@@ -146,7 +146,7 @@ func TestPTYMeetingFind(t *testing.T) {
 			if err := c.ready(); err != nil {
 				t.Fatalf("%v\n%s", err, c.bytes())
 			}
-			c.moveTo(t, keyDown, width, "Nordlicht GmbH", "Meetings", 5)
+			c.moveTo(t, keyDown, width, "Nordlicht GmbH", "Meetings", 6)
 			c.act(t, keyEnter, width, "Projects", "Nordlicht GmbH › Meetings", "> Archiv")
 			c.act(t, keyDown, width, "> Handbuch")
 			c.act(t, keyDown, width, "> Intern")

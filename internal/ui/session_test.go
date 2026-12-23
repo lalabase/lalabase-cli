@@ -264,6 +264,11 @@ type fakes struct {
 	posts        func(id string) transport.Answer
 	talkLog      []string
 	gateTalk     bool
+	// P1: the people of all organisations (people_harness_test.go); the gate
+	// holds them when gatePeople is set.
+	people        func(q api.PeopleQuery) transport.Answer
+	peopleQueries []api.PeopleQuery
+	gatePeople    bool
 	// N3: the read mark (conversation_read_harness_test.go).
 	reading readFakes
 	// N4: a reply (conversation_reply_harness_test.go), and the messages
@@ -377,6 +382,7 @@ func defaultFakes(d recordedData) *fakes {
 	f.meetings, f.meeting, f.meetingTotals = defaultMeetings, defaultMeeting, defaultMeetingTotals
 	f.conversations = func(api.ConversationQuery) transport.Answer { return restNotFound() }
 	f.conversation = func(string) transport.Answer { return restNotFound() }
+	f.people = answerPeople(peopleRows())
 	f.posts = f.conversation
 	return f
 }

@@ -112,9 +112,9 @@ func TestTheTicketViewShowsTheSameOnBothWays(t *testing.T) {
 	}
 	tools, rest := newHarness(t), newRESTHarness(t)
 	// b comes with its own capability, not with the view (K6), and so do
-	// the meetings (K7a) and the messages (N1) in the chooser: without them
-	// the help and the chooser are the same as well.
-	rest.setToken(rest.d.me.Token.ReadOnly, "time_sessions.book", "meetings.list", "conversations.list")
+	// the meetings (K7a), the messages (N1) and the people (P1) in the
+	// chooser: without them the help and the chooser are the same as well.
+	rest.setToken(rest.d.me.Token.ReadOnly, "time_sessions.book", "meetings.list", "conversations.list", "all_people.list")
 	mcpScreens, mcpReads := run(tools)
 	restScreens, restReads := run(rest)
 	// Each run took its own way, or the comparison says nothing (review

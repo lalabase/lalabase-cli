@@ -237,15 +237,16 @@ func TestAMeetingLastingLessThanNothingIsRefused(t *testing.T) {
 	}
 }
 
-// Every reader of meetings and of conversations keeps its answers off the
-// disk: the rule is the spec's, so a new reader of either cannot forget it.
-func TestEveryMeetingAndConversationReaderStaysInMemory(t *testing.T) {
+// Every reader of meetings, of conversations and of people keeps its answers off
+// the disk: the rule is the spec's, so a new reader of any cannot forget it.
+func TestEveryReaderOfPrivateMattersStaysInMemory(t *testing.T) {
 	for _, s := range Specs {
-		if private := strings.Contains(s.Path, "meetings") || strings.Contains(s.Path, "conversations"); private != s.MemoryOnly {
+		private := slices.ContainsFunc([]string{"meetings", "conversations", "people"}, func(word string) bool { return strings.Contains(s.Path, word) })
+		if private != s.MemoryOnly {
 			t.Errorf("%s: memory only %v", s.Name, s.MemoryOnly)
 		}
 	}
-	if got := MemoryOnly(); !slices.Equal(got, []string{MeetingsRESTSpec.Name, MeetingRESTSpec.Name, OrganisationMeetingsRESTSpec.Name, ConversationsRESTSpec.Name, ConversationRESTSpec.Name, ConversationPostsRESTSpec.Name, MarkConversationSpec.Name, PostToConversationSpec.Name}) {
+	if got := MemoryOnly(); !slices.Equal(got, []string{MeetingsRESTSpec.Name, MeetingRESTSpec.Name, OrganisationMeetingsRESTSpec.Name, ConversationsRESTSpec.Name, ConversationRESTSpec.Name, ConversationPostsRESTSpec.Name, MarkConversationSpec.Name, PostToConversationSpec.Name, PeopleRESTSpec.Name}) {
 		t.Fatalf("%q", got)
 	}
 }

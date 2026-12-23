@@ -37,7 +37,7 @@ func TestPTYMessagesFlow(t *testing.T) {
 			c.act(t, "]", width, "> Conversation 26", "All organisations › Messages · page 2 of 2")
 			c.act(t, "R", width, "> Conversation 26")
 			c.act(t, keyEsc, width, unreadCount(width, 4), "enter open messages")
-			c.moveTo(t, keyDown, width, "Nordlicht GmbH", "Messages", 2)
+			c.moveTo(t, keyDown, width, "Nordlicht GmbH", "Messages", 3)
 			c.act(t, keyEnter, width, "> Angebot Relaunch", "Nordlicht GmbH › Messages · page 1 of 2")
 			c.act(t, keyEsc, width, "enter open messages")
 			c.moveTo(t, keyDown, width, "Südwind AG", "Messages", 4)

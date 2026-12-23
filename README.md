@@ -53,6 +53,7 @@ but the daily work on tickets.
 | Boards, time reports, exports | yes | no |
 | Meetings of a project: list and search | yes | yes |
 | Reading a meeting's summary, notes and transcript | yes | yes |
+| The people of all your organisations: list and search | yes | yes |
 | Your messages: the list of conversations with what is unread | yes | yes |
 | Reading a conversation, from the list or from its notification, marked as read as you go | yes | yes |
 | Answering in a conversation, in plain text | yes | yes |
@@ -78,8 +79,10 @@ what it is doing.
 * **No offline mode.** Pages you have seen are shown at once from a cache,
   but every start needs the server.
 * **Meetings are read only**, and never written to disk: they are read
-  again in every session. Messages between people are never written to disk
-  either.
+  again in every session. Messages between people, and what your
+  organisations keep about a person, are never written to disk either.
+* **People are read only.** Adding, changing and merging them stays in the web
+  app.
 * **Claude Code only.** `x` starts no other agent.
 * **No Windows.** Release builds cover macOS and Linux. Opening panes and
   jumping to them works in iTerm on macOS; elsewhere Claude Code takes over
@@ -143,7 +146,7 @@ The help line at the bottom always names the keys that work right now.
 |---|---|
 | `↑` `↓` / `Enter` / `Esc` | move / open / go back |
 | `←` `→` | move between panes |
-| `/` | search the ticket or meeting list; in a meeting, find in the section shown; in a ticket, in its text and every page of comments |
+| `/` | search the ticket, meeting or people list; in a meeting, find in the section shown; in a ticket, in its text and every page of comments |
 | `n` `N` | next and previous hit of the find |
 | `g` | group the list by status |
 | `[` `]` | previous and next page |

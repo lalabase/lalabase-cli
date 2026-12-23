@@ -33,7 +33,7 @@ func TestMessagesStandBesideTheInboxWithTheirCapability(t *testing.T) {
 		got = append(got, e.section)
 	}
 	each := []section{sectionInbox, sectionMessages, sectionTickets, sectionMeetings}
-	if want := slices.Concat([]section{sectionInbox, sectionMessages}, each, each); !slices.Equal(got, want) {
+	if want := slices.Concat([]section{sectionInbox, sectionMessages, sectionPeople}, each, each); !slices.Equal(got, want) {
 		t.Fatalf("sections %v, want %v", got, want)
 	}
 	if row := chooserRow(h.m, "", sectionMessages); !strings.Contains(row.Primary.String(), "Messages") {
