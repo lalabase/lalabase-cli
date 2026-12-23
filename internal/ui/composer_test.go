@@ -469,7 +469,7 @@ func TestATerminalTooLowForTheField(t *testing.T) {
 
 // The field never takes the last of the conversation: where its help, at its
 // longest, would leave no line of it, no field stands. From 40 columns and 12
-// rows on there is always one.
+// rows on there is always one, below 40 columns from 16 rows.
 func TestTheFieldLeavesRoomForTheConversation(t *testing.T) {
 	t.Parallel()
 
@@ -495,8 +495,9 @@ func TestTheFieldLeavesRoomForTheConversation(t *testing.T) {
 				if h.m.composing() && h.m.small() {
 					t.Errorf("%dx%d, file %v: the field leaves no line of the conversation", width, height, marked)
 				}
-				if width >= 40 && height >= 12 && !h.m.composing() {
-					t.Errorf("%dx%d, file %v: no field", width, height, marked)
+				// The rule the reference names: 12 rows, 16 below 40 columns.
+				if want := height >= 16 || width >= 40 && height >= 12; h.m.composing() != want {
+					t.Errorf("%dx%d, file %v: field %v, want %v", width, height, marked, h.m.composing(), want)
 				}
 			}
 		}
