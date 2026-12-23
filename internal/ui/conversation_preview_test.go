@@ -762,11 +762,12 @@ func TestAListAndAHeadThatDisagree(t *testing.T) {
 	}, nil)
 	h.serveConversations(map[string][]api.ConversationRow{orgA: conversationRows(t, orgA)})
 	h.openMessages("") // its page is the counts' too
+	lists := len(h.f.conversationReads())
 	for range 5 {
 		h.previewDue()
 	}
-	if heads := len(h.f.talkReads()) - 1; heads > 2 || len(h.f.conversationReads()) > 3 {
-		t.Errorf("read %q and %d times the list", h.f.talkReads(), len(h.f.conversationReads()))
+	if heads := len(h.f.talkReads()) - 1; heads > 2 || len(h.f.conversationReads())-lists > 2 {
+		t.Errorf("read %q and %d times the list", h.f.talkReads(), len(h.f.conversationReads())-lists)
 	}
 }
 

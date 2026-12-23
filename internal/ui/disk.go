@@ -13,7 +13,7 @@ import (
 // The disk cache (C1e), seen from the model.
 //
 // It is opened by a command after /me confirmed the identity, never before,
-// and never on the start's path: the five requests of the start are what
+// and never on the start's path: the requests of the start are what
 // they were, and the interface waits for nothing of it. The memory store
 // tells its journal every decision about data; the model hands the journal
 // to the disk in batches, one batch out at a time, so the disk is a replay

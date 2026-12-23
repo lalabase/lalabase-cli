@@ -36,12 +36,8 @@ func TestMessagesStandBesideTheInboxWithTheirCapability(t *testing.T) {
 	if want := slices.Concat([]section{sectionInbox, sectionMessages}, each, each); !slices.Equal(got, want) {
 		t.Fatalf("sections %v, want %v", got, want)
 	}
-	// Nothing is read before the entry is opened: its count is not known.
-	if row := chooserRow(h.m, "", sectionMessages); row.Trailing.String() != "?" || !strings.Contains(row.Primary.String(), "Messages") {
+	if row := chooserRow(h.m, "", sectionMessages); !strings.Contains(row.Primary.String(), "Messages") {
 		t.Fatalf("row %+v", row)
-	}
-	if len(h.f.conversationReads()) != 0 {
-		t.Fatalf("the start read %+v", h.f.conversationReads())
 	}
 
 	old := newMessagesHarness(t)
@@ -65,8 +61,9 @@ func TestTheConversationsOfAllOrganisationsShowNewestFirst(t *testing.T) {
 
 	h := newMessagesHarness(t)
 	h.openMessages("")
-	if reads := h.f.conversationReads(); !slices.Equal(reads, []api.ConversationQuery{{Page: 1, PerPage: gateway.ConversationPageSize}}) {
-		t.Fatalf("reads %+v", reads)
+	// The start's, for the counts (N9), and the list's own.
+	if all := (api.ConversationQuery{Page: 1, PerPage: gateway.ConversationPageSize}); !slices.Equal(h.f.conversationReads(), []api.ConversationQuery{all, all}) {
+		t.Fatalf("reads %+v", h.f.conversationReads())
 	}
 	c := h.m.listColumn()
 	if c.Title.String() != "Messages" || len(c.Rows) != gateway.ConversationPageSize || c.Notice.String() != "" {
@@ -129,7 +126,7 @@ func TestThePaneShowsWhatTheRowSays(t *testing.T) {
 		t.Errorf("wide: %+v\n%s", c.Meta, c.Text.String())
 	}
 	h.press("down")
-	if h.m.app.messages.selected != talkAlone || len(h.f.conversationReads()) != 1 {
+	if h.m.app.messages.selected != talkAlone || len(h.f.conversationReads()) != 2 {
 		t.Fatalf("selected %q, %d reads", h.m.app.messages.selected, len(h.f.conversationReads()))
 	}
 	// Of files alone with nobody else in it: what there is to say.
@@ -477,8 +474,9 @@ func TestAMessagePageIsCorrectedOnceAndCheckedFromMemory(t *testing.T) {
 	a.rememberedMessages[orgA] = position{page: 3}
 	rows := conversationRows(t, orgA)
 	h.f.setConversations(shrinking(rows, 26, 22)) // page 3, then page 2 is past the end
+	before := len(h.f.conversationReads())
 	h.drive(h.chooseMessages(orgA))
-	if v := a.messages; len(h.f.conversationReads()) != 2 || v.page != 2 || len(v.rows) != 0 || h.m.listColumn().Notice.String() != "The list shrank again. R refresh." {
+	if v := a.messages; len(h.f.conversationReads())-before != 2 || v.page != 2 || len(v.rows) != 0 || h.m.listColumn().Notice.String() != "The list shrank again. R refresh." {
 		t.Fatalf("%d reads, %+v", len(h.f.conversationReads()), v)
 	}
 	// R goes on after such a stop, with a correction of its own; while the last
@@ -523,13 +521,14 @@ func TestAMessagePageTurnFreesTheCorrection(t *testing.T) {
 	}
 	// Page 4 past 3, page 3 past 2: stopped; then page 2 past 1.
 	h.f.setConversations(shrinking(rows, 70, 45, 20, 20))
+	before := len(h.f.conversationReads())
 	h.drive(h.chooseMessages(orgA))
 	if v := a.messages; v.page != 3 || v.err.String() == "" {
 		t.Fatalf("not stopped on page 3: %+v", v)
 	}
 	h.drive(h.press("["))
-	if v := a.messages; v.page != 1 || len(v.rows) != 20 || v.err.String() != "" || len(h.f.conversationReads()) != 4 {
-		t.Fatalf("the turn did not follow the list: %d reads, %+v", len(h.f.conversationReads()), v)
+	if v := a.messages; v.page != 1 || len(v.rows) != 20 || v.err.String() != "" || len(h.f.conversationReads())-before != 4 {
+		t.Fatalf("the turn did not follow the list: %d reads, %+v", len(h.f.conversationReads())-before, v)
 	}
 }
 
@@ -644,19 +643,101 @@ func TestTheMessageCountsFollowTheNewestAnswer(t *testing.T) {
 	}
 }
 
+// The start reads the counts of the messages with the inbox's (N9): one list of
+// all organisations, whose answer names every one of them. No list opens by it.
+func TestTheStartReadsTheMessageCounts(t *testing.T) {
+	t.Parallel()
+
+	h := newMessagesHarness(t)
+	h.start()
+	if got := h.f.conversationReads(); !slices.Equal(got, []api.ConversationQuery{{Page: 1, PerPage: 25}}) {
+		t.Fatalf("reads %+v", got)
+	}
+	for org, want := range map[string]string{"": "4", orgA: "3", orgB: "1"} {
+		if got := messageCountShown(h.m, org); got != want {
+			t.Errorf("%q: %s, want %s", org, got, want)
+		}
+	}
+	if a := h.m.app; a.messages != nil || a.active != nil {
+		t.Fatal("a list opened by itself")
+	}
+}
+
+// A server with the conversations and without the notifications still
+// gives the start its counts of messages: the read does not hang on the inbox.
+func TestTheStartReadsTheMessageCountsWithoutTheInbox(t *testing.T) {
+	t.Parallel()
+
+	h := newMessagesHarness(t)
+	tools := withoutTool(h.d.tools, "list_notifications")
+	h.f.tools = func() ([]transport.Tool, transport.Answer) {
+		return tools, transport.Answer{Class: transport.Object, Status: 200, Sent: true}
+	}
+	h.start()
+	if a := h.m.app; a.inboxOn() || a.steps[stepCounters].state != unsupported {
+		t.Fatalf("inbox %v, counters %d", a.inboxOn(), a.steps[stepCounters].state)
+	}
+	if got := h.f.conversationReads(); !slices.Equal(got, []api.ConversationQuery{{Page: 1, PerPage: 25}}) {
+		t.Fatalf("reads %+v", got)
+	}
+	if got := messageCountShown(h.m, orgA); got != "3" {
+		t.Errorf("messages %s", got)
+	}
+}
+
+// A start whose list of conversations failed says "?", and R in the chooser
+// asks again; the inbox's counts stand whatever became of it.
+func TestAStartWithoutTheMessageCountsAsksAgain(t *testing.T) {
+	t.Parallel()
+
+	h := newMessagesHarness(t)
+	h.f.setConversations(func(api.ConversationQuery) transport.Answer { return failing(transport.Temporary, 503) })
+	h.start()
+	if got := messageCountShown(h.m, orgA); got != "?" || countShown(h.m, orgA) != "30" {
+		t.Fatalf("messages %s, inbox %s", got, countShown(h.m, orgA))
+	}
+	h.serveConversations(map[string][]api.ConversationRow{orgA: conversationRows(t, orgA), orgB: conversationRows(t, orgB)})
+	h.drive(h.press("R"))
+	if got := messageCountShown(h.m, orgA); got != "3" {
+		t.Fatalf("after R: %s", got)
+	}
+}
+
+// Where the token reaches only some projects of an organisation there is no
+// conversation it could count: the entry is faint and has no "?", which would
+// say that the number is still to come.
+func TestAnOrganisationPartlyReachedHasNoMessageCount(t *testing.T) {
+	t.Parallel()
+
+	h := newMessagesHarness(t)
+	some := false
+	whole := h.f.me
+	h.f.me = func() (api.Me, transport.Answer) {
+		me, ans := whole()
+		me.ScopedOrganisations = []api.Reach{{Ref: api.Ref{ID: orgA}}, {Ref: api.Ref{ID: orgB}, AllProjects: &some}}
+		return me, ans
+	}
+	h.serveConversations(map[string][]api.ConversationRow{orgA: conversationRows(t, orgA)})
+	h.start()
+	if row := chooserRow(h.m, orgB, sectionMessages); row.Trailing.String() != "" || !row.Quiet {
+		t.Errorf("partly reached: %+v", row)
+	}
+	if row := chooserRow(h.m, orgA, sectionMessages); row.Trailing.String() != "3" || row.Quiet {
+		t.Errorf("reached: %+v", row)
+	}
+	if row := chooserRow(h.m, "", sectionMessages); row.Trailing.String() != "3" {
+		t.Errorf("all: %+v", row)
+	}
+}
+
 // R in the chooser reads the counts of the messages again as it reads the
-// inbox's, from a list of all organisations, whatever is open; but not before
-// a list was read once: the start and an R after it ask for none.
+// inbox's, from a list of all organisations, whatever is open.
 func TestRInTheChooserReadsTheMessageCountsAgain(t *testing.T) {
 	t.Parallel()
 
 	h := newMessagesHarness(t)
 	h.start()
 	h.m.focus = view.Navigation
-	h.drive(h.press("R"))
-	if got := h.f.conversationReads(); len(got) != 0 {
-		t.Fatalf("read before a list was opened: %+v", got)
-	}
 	h.drive(h.chooseMessages(orgA))
 	rows := conversationRows(t, orgA)
 	for i := range rows {
@@ -666,7 +747,7 @@ func TestRInTheChooserReadsTheMessageCountsAgain(t *testing.T) {
 	h.press("esc")
 	h.drive(h.press("R"))
 	got := h.f.conversationReads()
-	if len(got) != 2 || got[1] != (api.ConversationQuery{Page: 1, PerPage: 25}) {
+	if len(got) != 3 || got[2] != (api.ConversationQuery{Page: 1, PerPage: 25}) {
 		t.Fatalf("reads %+v", got)
 	}
 	for org, want := range map[string]string{"": "1", orgA: "0", orgB: "1"} {
@@ -763,7 +844,9 @@ func TestNoConversationReachesTheDisk(t *testing.T) {
 	h.drive(h.openProject(website))
 	tickets := h.m.app.tickets.key
 	h.drive(h.m.app.flushDisk())
+	// The start's own list, for the counts (N9), must not bring them.
 	next := h.restart(root)
+	next.f.setConversations(func(api.ConversationQuery) transport.Answer { return failing(transport.Temporary, 503) })
 	next.start()
 	next.chooseMessages("")
 	if v := next.m.app.messages; v == nil || v.known || len(v.rows) != 0 {

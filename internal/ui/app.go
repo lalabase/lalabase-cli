@@ -217,7 +217,7 @@ type app struct {
 	// inbox or projects; rememberedMessages the page and row per
 	// organisation ("" for all); messageCounts how many conversations hold
 	// something unread, per organisation and for all, known once a list
-	// named it.
+	// named it: the start reads one of all (N9).
 	messages           *messagesView
 	rememberedMessages map[string]position
 	messageCounts      map[string]count

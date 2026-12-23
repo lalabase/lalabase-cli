@@ -296,7 +296,13 @@ func (m Model) chooserColumn() present.Column {
 			countRow(&row, a.countOf(e.org))
 			row.Active = a.active != nil && a.active.org == e.org
 		case sectionMessages:
-			countRow(&row, a.messageCounts[e.org])
+			if e.org != "" && a.partlyReached(e.org) {
+				// The token reads no conversation there: nothing to count,
+				// and no number that is still to come.
+				row.Quiet = true
+			} else {
+				countRow(&row, a.messageCounts[e.org])
+			}
 			row.Active = a.messages != nil && a.messages.org == e.org
 		default:
 			row.Active = a.projects != nil && a.projects.org == e.org && a.projects.section == e.section

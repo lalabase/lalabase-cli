@@ -89,7 +89,7 @@ func TestPTYOpenFromAConversationOverSSHStartsNothing(t *testing.T) {
 				t.Fatalf("enter offered without a mark:\n%s", c.bytes())
 			}
 			c.act(t, keyTab, width, "> test_document.pdf", "enter open file")
-			if err := c.until("the mark and the counts after it", readyLimit, func() bool { return conversationReads(f)["conversations.list"] == 2 }); err != nil {
+			if err := c.until("the mark and the counts after it", readyLimit, func() bool { return conversationReads(f)["conversations.list"] == 3 }); err != nil {
 				t.Fatal(err)
 			}
 			asked := len(f.Requests())

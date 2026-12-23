@@ -65,7 +65,13 @@ func TestEnterOnAnInboxRowOpensItsConversation(t *testing.T) {
 		if a.active != nil || a.messages == nil || a.messages.org != org || h.m.focus != view.Object || a.conversation == nil || a.conversation.id != talkAlone {
 			t.Fatalf("org %q: focus %d, messages %+v, conversation %+v", org, h.m.focus, a.messages, a.conversation)
 		}
-		if c := h.m.objectColumn(); c.Notice.String() != "Loading…" || c.Text.String() != "" || c.Title.String() != "Conversation" {
+		// The list of all is in the memory since the start (N9), so its row
+		// already says what the conversation is; of one organisation none is.
+		title, text := "Conversation", ""
+		if org == "" {
+			title, text = "Übergabe", "Übergabe\nNordlicht GmbH\nAnna Albers (you)\n\nBen Berger\nDanke, dann bin ich raus."
+		}
+		if c := h.m.objectColumn(); c.Notice.String() != "Loading…" || c.Text.String() != text || c.Title.String() != title {
 			t.Errorf("while it is read: %q, %q, %q", c.Title.String(), c.Notice.String(), c.Text.String())
 		}
 		h.drive(open)

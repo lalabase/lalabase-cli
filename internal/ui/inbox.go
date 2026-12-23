@@ -403,8 +403,8 @@ type refreshRead struct {
 // failed page reads the page, not only the counters. Healthy: the ticket
 // opened from a notification, the active page, the conversation in the pane
 // or the page of them, the section; from the
-// chooser the directory, the counters (the messages' too, once a list of them
-// was read) and the agents' failed titles.
+// chooser the directory, the counters (the messages' too, where the server has
+// them) and the agents' failed titles.
 func (m Model) refreshPlan() []refreshRead {
 	a := m.app
 	if a.expired {
@@ -421,10 +421,8 @@ func (m Model) refreshPlan() []refreshRead {
 		return []refreshRead{titles}
 	}
 	counters := refreshRead{!a.pending(a.inboxKey("", 1)), a.issueCounters}
-	// The messages' counts are read once a list of them was: the start asks
-	// for none.
 	var messages []refreshRead
-	if len(a.messageCounts) > 0 && a.messagesOn() {
+	if a.messagesOn() {
 		messages = []refreshRead{{!a.pending(a.messagesKey("", 1)), a.issueMessageCounts}}
 	}
 	// The ticket opened from a notification takes R when the pane is

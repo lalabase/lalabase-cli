@@ -136,8 +136,10 @@ navigation again.
 
 * **The start** asks `/api/v1/me` first; only after that succeeds it reads
   the server's capabilities (`initialize`, `tools/list`), the organisations
-  and the global unread page 1 for the counters: five requests in all,
-  none shared with anything else. `/me` names the REST API's capabilities
+  and the global unread page 1 for the counters: five requests, and a
+  sixth on a server that lists `conversations.list`, page 1 of the
+  conversations of all organisations for the counts of messages; none is
+  shared with anything else. `/me` names the REST API's capabilities
   since the core's R0: with those of R1 (`tickets.list` and
   `tickets.show`, each with `tickets.paging`; `posts.show` for a text read
   whole) the ticket list and the ticket are read over REST (K1), without
@@ -218,9 +220,10 @@ navigation again.
   conversations stand in the list like any other: the server does not mark
   them.
   The number beside the entry is that of the conversations with something
-  unread. It is "?" until a list was read, as the start asks for none; the
-  list of all organisations fills in all of them, but for one the token
-  reads no conversation in, which keeps its "?". From then on `R` in the
+  unread. The start reads the list of all organisations for them, whose
+  answer names every organisation (N9); until it is there, or when it
+  failed, they are "?". An organisation the token reads no conversation in
+  has no number and its entry is faint. `R` in the
   chooser reads them again with those of the notifications (one request more). An unread message
   counts under Notifications too, where the server also sends a notification of it;
   reading the conversation clears both (below).
@@ -1120,7 +1123,7 @@ navigation again.
   and the write permission comes from this run's `/me` alone. A page found
   on disk shows as "Cached" and is reloaded once like a page from memory; a
   hit, a restart or a failed reload extends no lifetime. The start makes
-  its five requests as before; the disk adds none and saves none. Meetings
+  its requests as before; the disk adds none and saves none. Meetings
   never reach it (K7a, K7b), nor do conversations (N1, N2): the memory keeps
   their pages, the conversations and the meetings read whole for the session, and no change of
   theirs is written or read back.
