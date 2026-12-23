@@ -28,7 +28,7 @@ func TestPTYMessagesFlow(t *testing.T) {
 			home := t.TempDir()
 			c := startDisk(t, inboxfixture.Normal, width, url, home)
 			c.expect(t, "the directory and the counters", width, "All organisations", "Nordlicht GmbH", "Südwind AG", "33", "30")
-			c.moveTo(t, keyDown, width, "All organisations", "Messages", 1)
+			toAllMessages(t, c, width)
 			c.act(t, keyEnter, width, "> Angebot Relaunch", "All organisations › Messages · page 1 of 2",
 				"Hier ist es.", "Passt dir Donnerstag für die Durchsicht?", "2 new")
 			// Without a title the names stand in, the person's own aside.
@@ -86,7 +86,7 @@ func TestPTYConversationFlow(t *testing.T) {
 			f, url := fixtureServer(t, inboxfixture.Normal)
 			home := t.TempDir()
 			c := startDisk(t, inboxfixture.Normal, width, url, home)
-			c.moveTo(t, keyDown, width, "All organisations", "Messages", 1)
+			toAllMessages(t, c, width)
 			c.act(t, keyEnter, width, "> Angebot Relaunch", "2 new", "Hier ist es.", "test_document.pdf", "Passt dir Donnerstag für die Durchsicht?", "enter open")
 			if reads := conversationReads(f); reads["conversations.show"] != 1 || reads["conversations.posts"] != 1 || reads["conversations.read"] != 0 {
 				t.Fatalf("the preview read %v", reads)
@@ -332,9 +332,18 @@ func TestPTYTheInboxRowOfAConversation(t *testing.T) {
 // openOffer goes into the first conversation.
 func openOffer(t *testing.T, c *terminalProcess, width uint16) {
 	t.Helper()
-	c.moveTo(t, keyDown, width, "All organisations", "Messages", 1)
+	toAllMessages(t, c, width)
 	c.act(t, keyEnter, width, "> Angebot Relaunch", "enter open")
 	c.act(t, keyEnter, width, "Hier ist es.", offerReply)
+}
+
+// toAllMessages moves the cursor to the messages of all organisations once
+// the start's list of them answered (N9): opened while that read is out, the
+// list shares its request, and the requests the tests count are one fewer.
+func toAllMessages(t *testing.T, c *terminalProcess, width uint16) {
+	t.Helper()
+	c.expect(t, "the counts of messages", width, unreadCount(width, 4))
+	c.moveTo(t, keyDown, width, "All organisations", "Messages", 1)
 }
 
 // repliesOf are the replies the fixture was asked to write.

@@ -105,7 +105,7 @@ func (m Model) receiveStartup(r gateway.StartupResult) (Model, tea.Cmd) {
 		// features (K1), from the first read on.
 		a.scope.Route(gateway.RoutesOf(report))
 		// The titles of the agents' tickets wait for the ticket tool.
-		rest := tea.Batch(a.startMessageCounts(), a.requestTitles(), a.startMeetingTotals())
+		rest := tea.Batch(a.issueMessageCounts(), a.requestTitles(), a.startMeetingTotals())
 		if !a.inboxOn() {
 			a.steps[stepCounters].state = unsupported
 			return m, rest

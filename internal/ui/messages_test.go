@@ -663,6 +663,28 @@ func TestTheStartReadsTheMessageCounts(t *testing.T) {
 	}
 }
 
+// A server with the conversations and without the notifications still
+// gives the start its counts of messages: the read does not hang on the inbox.
+func TestTheStartReadsTheMessageCountsWithoutTheInbox(t *testing.T) {
+	t.Parallel()
+
+	h := newMessagesHarness(t)
+	tools := withoutTool(h.d.tools, "list_notifications")
+	h.f.tools = func() ([]transport.Tool, transport.Answer) {
+		return tools, transport.Answer{Class: transport.Object, Status: 200, Sent: true}
+	}
+	h.start()
+	if a := h.m.app; a.inboxOn() || a.steps[stepCounters].state != unsupported {
+		t.Fatalf("inbox %v, counters %d", a.inboxOn(), a.steps[stepCounters].state)
+	}
+	if got := h.f.conversationReads(); !slices.Equal(got, []api.ConversationQuery{{Page: 1, PerPage: 25}}) {
+		t.Fatalf("reads %+v", got)
+	}
+	if got := messageCountShown(h.m, orgA); got != "3" {
+		t.Errorf("messages %s", got)
+	}
+}
+
 // A start whose list of conversations failed says "?", and R in the chooser
 // asks again; the inbox's counts stand whatever became of it.
 func TestAStartWithoutTheMessageCountsAsksAgain(t *testing.T) {
