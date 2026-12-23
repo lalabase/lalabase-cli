@@ -143,7 +143,17 @@ func TestAPersonIsPreviewedAfterThePause(t *testing.T) {
 		t.Fatalf("focus %d, %d waiters of the person", h.m.focus, users)
 	}
 	opened := h.background(open)
-	h.waitFor("the card on the wire", func() bool { return len(h.f.personReads()) == 3 })
+	// Both callers must have joined before the gate opens: one that joins
+	// after the read landed starts a read of its own.
+	var share string
+	for _, w := range a.waiters {
+		if w.ticket.Area == gateway.Person && w.ticket.Priority == queue.User {
+			share = w.ticket.ShareKey()
+		}
+	}
+	h.waitFor("the card on the wire, shared", func() bool {
+		return len(h.f.personReads()) == 3 && h.q.Sharers(share) == 2
+	})
 	close(gate)
 	h.feed(h.receive(held), h.receive(opened))
 	if got := h.f.personReads(); len(got) != 3 || !strings.Contains(h.personText(), "Kiefernweg 3") {
