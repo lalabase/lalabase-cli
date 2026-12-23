@@ -260,7 +260,7 @@ func (m Model) correctPage() (Model, tea.Cmd) {
 	v.corrected = true
 	a.moveInbox()
 	v.page, v.key.Page = last, last
-	v.known, v.loading = false, true
+	v.known, v.loading, v.fromBelow = false, true, true
 	a.remember()
 	return m, a.issue(gateway.Inbox, v.key, forInbox, queue.User)
 }
@@ -269,7 +269,7 @@ func (m Model) correctPage() (Model, tea.Cmd) {
 // the return to it.
 func (a *app) remember() {
 	if v := a.active; v != nil {
-		a.remembered[v.org] = position{page: v.page, selected: v.selected}
+		a.remembered[v.org] = position{page: v.page, selected: v.selected, order: v.order}
 	}
 }
 
@@ -300,7 +300,7 @@ func (m Model) activate(org string) (Model, tea.Cmd) {
 	if o := a.organisation(org); o != nil {
 		name = o.Name
 	}
-	a.active = &inboxView{org: org, name: name, page: page, key: a.inboxKey(org, page), selected: pos.selected}
+	a.active = &inboxView{org: org, name: name, page: page, key: a.inboxKey(org, page), selected: pos.selected, order: pos.order}
 	m.focus = view.List
 	return m, a.load()
 }
@@ -355,7 +355,7 @@ func (m Model) turnPage(delta int) (Model, tea.Cmd) {
 	v.page, v.key.Page = target, target
 	v.rows, v.status = nil, status{}
 	v.selected, v.opened, v.offset, v.detailOffset = "", "", 0, 0
-	v.corrected = false
+	v.corrected, v.fromBelow = false, false
 	a.remember()
 	if m.focus == view.Object {
 		m.focus = view.List

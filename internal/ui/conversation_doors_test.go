@@ -422,6 +422,22 @@ func TestTheDoorMarksTheConversation(t *testing.T) {
 		t.Errorf("%d reads of the inbox, %+v", n, h.m.app.active)
 	}
 
+	// The server read the row with the messages, so it has left; the cursor is on
+	// the one that followed, not at the top.
+	h = newReadingHarness(t)
+	h.aboutTalks(talkAlone, talkAlone, talkOffer)
+	h.start()
+	h.drive(h.choose(orgA))
+	h.press("down")
+	h.press("down")
+	row, next := h.m.app.active.rows[2].ID, h.m.app.active.rows[3].ID
+	h.drive(h.press("enter"))
+	h.f.execute(row)
+	h.drive(h.press("esc"))
+	if v := h.m.app.active; v == nil || v.index(row) >= 0 || v.selected != next {
+		t.Errorf("back in the inbox: %+v", v)
+	}
+
 	// Going through the door again sends a mark that did not go through once more.
 	h = newReadingHarness(t)
 	h.aboutTalks(talkOffer)

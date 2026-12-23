@@ -2,6 +2,7 @@ package ui
 
 import (
 	"reflect"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -18,6 +19,120 @@ import (
 )
 
 // Mark as read (C1f). Every test names the change it would miss.
+
+// A row marked as read leaves the list and the cursor goes to the one that
+// followed: r again is about the next row, never about one far above that nobody
+// looked at. At the end of a page the row that moved up takes the place, on the
+// last page the one before.
+func TestTheCursorGoesOnAfterAMark(t *testing.T) {
+	t.Parallel()
+
+	h := newHarness(t)
+	h.start()
+	h.drive(h.choose(""))
+	a := h.m.app
+	rows := slices.Clone(a.active.rows)
+	on := func(when, want string) {
+		t.Helper()
+		if a.active.selected != want || h.m.focus != view.List {
+			t.Fatalf("%s: the cursor on %s at %d, want %s; focus %d", when, a.active.selected, a.active.index(a.active.selected), want, h.m.focus)
+		}
+	}
+	for range 3 {
+		h.press("down")
+	}
+	h.drive(h.press("r"))
+	on("after r", rows[4].ID)
+	h.drive(h.press("r"))
+	on("after r again", rows[5].ID)
+	h.drive(h.press("enter"))
+	h.drive(h.press("r"))
+	on("after r in the details", rows[6].ID)
+	if got := h.f.executed(); !slices.Equal(got, []string{rows[3].ID, rows[4].ID, rows[5].ID}) {
+		t.Fatalf("marked %q", got)
+	}
+
+	// The last row of a full page, and of the last one.
+	for range 30 {
+		h.press("down")
+	}
+	last := len(a.active.rows) - 1
+	h.drive(h.press("r"))
+	on("after the page's last row", a.active.rows[last].ID)
+	h.drive(h.press("]"))
+	for range 30 {
+		h.press("down")
+	}
+	before := a.active.rows[len(a.active.rows)-2].ID
+	h.drive(h.press("r"))
+	on("after the last row of all", before)
+
+	// New rows above do not move it, and what else has left is passed over.
+	h.drive(h.press("["))
+	h.press("down")
+	h.f.execute(a.active.rows[0].ID)
+	h.f.execute(a.active.rows[2].ID)
+	next := a.active.rows[3].ID
+	h.drive(h.press("r"))
+	on("after three rows left", next)
+
+	// The only row of the last page: the page before comes, and the cursor is on
+	// its last row, the one before, not on its first.
+	h = newHarness(t)
+	h.f.set(func(q api.NotificationQuery) transport.Answer {
+		rows := slices2(h.d.rows(orgA, 1, 26), h.f.readIDs())
+		return pageAnswer(q.Page, q.PerPage, len(rows), len(rows), slice(rows, q.Page, q.PerPage), map[string]int{orgA: len(rows)})
+	})
+	h.start()
+	h.drive(h.choose(orgA))
+	h.drive(h.press("]"))
+	a = h.m.app
+	if a.active.page != 2 || len(a.active.rows) != 1 {
+		t.Fatalf("setup: page %d with %d rows", a.active.page, len(a.active.rows))
+	}
+	h.drive(h.press("r"))
+	if a.active.page != 1 || len(a.active.rows) != 25 {
+		t.Fatalf("after the correction: page %d with %d rows", a.active.page, len(a.active.rows))
+	}
+	on("after the only row of the last page", a.active.rows[24].ID)
+	// That was the correction's alone: the next r goes on as before.
+	h.press("up")
+	h.press("up")
+	next = a.active.rows[23].ID
+	h.drive(h.press("r"))
+	on("after r on the corrected page", next)
+
+	// A correction whose read failed leaves nothing behind: the page turned to
+	// next opens on its first row.
+	h = newHarness(t)
+	failPage := 0
+	h.f.set(func(q api.NotificationQuery) transport.Answer {
+		if q.Page == failPage {
+			return failing(transport.Temporary, 503)
+		}
+		rows := slices2(h.d.rows(orgA, 1, 51), h.f.readIDs())
+		return pageAnswer(q.Page, q.PerPage, len(rows), len(rows), slice(rows, q.Page, q.PerPage), map[string]int{orgA: len(rows)})
+	})
+	h.start()
+	h.drive(h.choose(orgA))
+	h.drive(h.press("]"))
+	h.drive(h.press("]"))
+	a = h.m.app
+	if a.active.page != 3 || len(a.active.rows) != 1 {
+		t.Fatalf("setup: page %d with %d rows", a.active.page, len(a.active.rows))
+	}
+	failPage = 2
+	h.drive(h.press("r"))
+	if a.active.page != 2 || len(a.active.rows) != 0 || a.active.loading {
+		t.Fatalf("setup: the correction's read did not fail, page %d", a.active.page)
+	}
+	failPage = 0
+	h.drive(h.press("["))
+	if a.active.page != 1 || len(a.active.rows) == 0 {
+		t.Fatalf("setup: page %d with %d rows", a.active.page, len(a.active.rows))
+	}
+	on("after a failed correction and [", a.active.rows[0].ID)
+}
 
 // 1. Permission: read_only false offers r, true hides and refuses it, a
 // missing field is unknown and hides it, a server without the tool hides

@@ -214,7 +214,7 @@ func TestPagingTotalsAndInvalidMetadata(t *testing.T) {
 }
 
 // Plan test 11: the selection and the opened row are ids: a reorder keeps
-// them, a resize keeps everything, a removal selects the first row and
+// them, a resize keeps everything, a removal selects the row that followed and
 // closes the details.
 func TestSelectionIsByIDAcrossReorderAndResize(t *testing.T) {
 	t.Parallel()
@@ -263,7 +263,8 @@ func TestSelectionIsByIDAcrossReorderAndResize(t *testing.T) {
 		return pageAnswer(q.Page, q.PerPage, 29, 29, rows, map[string]int{orgA: 29})
 	})
 	h.drive(h.press("R"))
-	if a.active.selected != a.active.rows[0].ID || a.active.opened != "" || h.m.focus != view.List {
+	// The rows stood in reverse, so the second one followed.
+	if a.active.selected != a.active.rows[1].ID || a.active.opened != "" || h.m.focus != view.List {
 		t.Fatalf("after the removal: selected %q opened %q focus %d", a.active.selected, a.active.opened, h.m.focus)
 	}
 }

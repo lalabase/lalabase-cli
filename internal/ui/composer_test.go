@@ -467,6 +467,44 @@ func TestATerminalTooLowForTheField(t *testing.T) {
 	}
 }
 
+// The field never takes the last of the conversation: where its help, at its
+// longest, would leave no line of it, no field stands. From 40 columns and 12
+// rows on there is always one, below 40 columns from 16 rows.
+func TestTheFieldLeavesRoomForTheConversation(t *testing.T) {
+	t.Parallel()
+
+	h := newReadingHarness(t)
+	h.withLauncher()
+	h.aboutTalks(talkOffer)
+	h.drive(h.throughTheDoor(orgA, 0))
+	h.m.shiftEnter = true
+	h.feed(tea.WindowSizeMsg{Width: 40, Height: 14})
+	for _, marked := range []bool{false, true} {
+		if marked {
+			h.press("tab")
+		}
+		help := h.helpText()
+		for _, want := range []string{"shift+enter", "esc notifications", "tab ", "ctrl+u", "ctrl+o", "ctrl+r"} {
+			if !strings.Contains(help, want) || h.m.fileMarked() != marked {
+				t.Fatalf("not the longest help, %q is missing: %s", want, help)
+			}
+		}
+		for height := 8; height <= 26; height++ {
+			for width := 24; width <= 90; width++ {
+				h.feed(tea.WindowSizeMsg{Width: width, Height: height})
+				if h.m.composing() && h.m.small() {
+					t.Errorf("%dx%d, file %v: the field leaves no line of the conversation", width, height, marked)
+				}
+				// The rule the reference names: 12 rows, 16 below 40 columns.
+				if want := height >= 16 || width >= 40 && height >= 12; h.m.composing() != want {
+					t.Errorf("%dx%d, file %v: field %v, want %v", width, height, marked, h.m.composing(), want)
+				}
+			}
+		}
+		h.feed(tea.WindowSizeMsg{Width: 40, Height: 14})
+	}
+}
+
 // What the field says stands above the text and wraps in the pane, in the tone
 // of what it is.
 func TestWhatTheFieldSaysStandsAboveItsText(t *testing.T) {
