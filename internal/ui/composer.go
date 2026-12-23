@@ -305,16 +305,19 @@ func (m Model) giveBack(op *ticketOp, why present.Inline) bool {
 	return d != nil && d.id == op.ticket && m.objectVisible()
 }
 
-// composerNote is what the field says above its text.
+// composerNote is what the field says above its text. A refusal stands before
+// what is unclear of the last reply: an unclear one leaves none (giveBack), and
+// while it holds Enter refuses nothing, so one there came from an Enter after
+// the read back and says why that text did not go.
 func (a *app) composerNote(id string, c *composer) (present.Inline, present.Style) {
 	op := a.replies[id]
 	switch {
 	case c.cut.String() != "":
 		return c.cut, present.NoticeProblem
-	case op != nil && op.unclear && (!op.readBack || c.entry.Value() != ""):
-		return a.replyWrites().held(op)
 	case c.refusal.String() != "":
 		return c.refusal, present.NoticeProblem
+	case op != nil && op.unclear && (!op.readBack || c.entry.Value() != ""):
+		return a.replyWrites().held(op)
 	case op != nil && !op.unclear:
 		return uitext.Inline(uitext.DialogSending), present.NoticeWaiting
 	}

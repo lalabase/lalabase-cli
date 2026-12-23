@@ -307,6 +307,10 @@ func TestAnEnterThatMeetsTheReadBackSendsNothing(t *testing.T) {
 	after := h.feed(messages(t, h.reply("Once."))...)
 	h.press("end")
 	h.now = h.now.Add(2 * samePress)
+	// While it is read, Enter sends nothing, and the field goes on saying so.
+	if h.press("enter") != nil || h.fieldLine() != "Not clear whether it was sent; reading the conversation…" {
+		t.Fatalf("an Enter while it is read: line %q", h.fieldLine())
+	}
 	h.drive(after...)
 	h.drive(h.press("enter"))
 	if n := len(h.f.replies()); n != 1 || h.written() != "Once." {
@@ -449,6 +453,95 @@ func TestTheKeysStayWhereTheFieldGoes(t *testing.T) {
 	quiet("the last letter deleted", h)
 }
 
+// aloneHead makes the conversation's head say that nobody else is in it.
+func aloneHead(t *testing.T, h *harness) {
+	t.Helper()
+	head := recordedTalk(t).head("ok")
+	head.State, head.ReadPosition, head.Unread = "alone", 70, 0
+	h.f.setTalk(func(string) transport.Answer { return headAnswer(head) }, nil)
+}
+
+// A text on its way keeps its field, also where the conversation turns out to
+// take no message meanwhile: the field says that it is being sent.
+func TestATextOnItsWayKeepsItsField(t *testing.T) {
+	t.Parallel()
+
+	h := newField(t, 3)
+	out := h.reply("Thursday.")
+	aloneHead(t, h)
+	h.drive(h.refresh())
+	if got := h.foot(); len(got) != 2 || got[0] != "Sending…" {
+		t.Fatalf("the field went while its text was on its way: %q", got)
+	}
+	h.drive(out)
+	if len(h.f.replies()) != 1 {
+		t.Errorf("sent %d times", len(h.f.replies()))
+	}
+}
+
+// After an unclear reply was read back an Enter sends again; where that is
+// refused, the field says why, not that the last one is unclear.
+func TestARefusalAfterTheReadBackSaysWhy(t *testing.T) {
+	t.Parallel()
+
+	h := newField(t, 3)
+	h.f.answerReplies(func() transport.Answer { return replyLost }, false)
+	h.drive(h.reply("Once."))
+	if h.written() != "Once." || h.fieldLine() != "Not clear whether it was sent; check the conversation above" {
+		t.Fatalf("read back: the field %q, line %q", h.written(), h.fieldLine())
+	}
+	aloneHead(t, h)
+	h.drive(h.refresh())
+	if h.again() != nil || h.fieldLine() != "No reply possible; nobody else is here." || len(h.f.replies()) != 1 {
+		t.Errorf("refused after the read back: line %q, sent %d times", h.fieldLine(), len(h.f.replies()))
+	}
+}
+
+// Where no field stands, Tab goes round the files alone; there is no field to
+// stop at between the last and the first.
+func TestTabWithoutAFieldGoesRoundTheFiles(t *testing.T) {
+	t.Parallel()
+
+	h := newReadingHarness(t)
+	h.withLauncher()
+	aloneHead(t, h)
+	h.openTalk(orgA, talkOffer)
+	first := h.tabTo()
+	if first == "" || len(h.foot()) != 0 {
+		t.Fatalf("marked %q, the field %q", first, h.foot())
+	}
+	for range 10 {
+		got := h.tabTo()
+		if got == "" {
+			t.Fatal("Tab stopped at a field that is not there")
+		}
+		if got == first {
+			return
+		}
+	}
+	t.Fatal("Tab never came round")
+}
+
+// Where the keys are the field's the line of the older messages names their key
+// there, also where no field stands.
+func TestTheOlderMessagesNameTheKeyOfTheField(t *testing.T) {
+	t.Parallel()
+
+	for name, alone := range map[string]bool{"a field": false, "no field": true} {
+		h := newReadingHarness(t)
+		head := recordedTalk(t).head("ok")
+		head.ReadPosition, head.Unread = 70, 0
+		if alone {
+			head.State = "alone"
+		}
+		h.f.setTalk(func(string) transport.Answer { return headAnswer(head) }, longTalk(70))
+		h.openTalk(orgA, talkOffer)
+		if !h.m.composing() || !slices.Contains(h.m.objectColumn().Wrapped, "Older messages: ctrl+u at the top.") {
+			t.Errorf("%s: %q", name, h.m.objectColumn().Wrapped[:4])
+		}
+	}
+}
+
 // The arrows move in the text; where the caret cannot go they are the pane's:
 // up and down scroll it, left in an empty field goes to the list.
 func TestTheArrowsOfTheField(t *testing.T) {
@@ -497,10 +590,11 @@ func TestTheArrowsOfTheField(t *testing.T) {
 func TestTheFieldGrowsWithItsText(t *testing.T) {
 	t.Parallel()
 
-	for height, most := range map[int]int{12: 1, 16: 2, 24: 4, 40: composerLines, 80: composerLines} {
+	// Six lines at most, as the reference says.
+	for height, most := range map[int]int{12: 1, 16: 2, 24: 4, 40: 6, 80: 6} {
 		h := newField(t, 40)
 		h.feed(tea.WindowSizeMsg{Width: 100, Height: height})
-		for i := range composerLines + 3 {
+		for i := range 9 {
 			if want := min(i+1, most); len(h.foot()) != want {
 				t.Errorf("height %d: %d lines for %d", height, len(h.foot()), i+1)
 			}
@@ -563,6 +657,11 @@ func TestWhatTheFieldSaysStandsAboveItsText(t *testing.T) {
 	}
 	if said := foot[0].Text.String() + " " + foot[1].Text.String(); strings.Join(strings.Fields(said), " ") != h.fieldLine() || !strings.HasSuffix(said, "Ctrl+R reads it again.") {
 		t.Errorf("wrapped %q", said)
+	}
+	// Narrow, it takes three lines at most, and the last says there is more.
+	h.feed(tea.WindowSizeMsg{Width: 30, Height: 24})
+	if got := h.foot(); len(got) != 4 || !strings.HasSuffix(got[2], "…") || got[3] != "Thursday."+caret() {
+		t.Errorf("narrow: %q", got)
 	}
 }
 
