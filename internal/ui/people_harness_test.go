@@ -46,9 +46,7 @@ func personID(org string, n int) string { return org + ":person:" + idOf(900+n) 
 
 func personRow(org string, n int, name string) api.PersonRow {
 	r := api.PersonRow{ID: personID(org, n), Name: name, Kind: api.PersonContact}
-	r.Sources = append(r.Sources, struct {
-		Organisation api.Ref `json:"organisation"`
-	}{api.Ref{ID: org, Name: map[string]string{orgA: "Nordlicht GmbH", orgB: "S\u00fcdwind AG"}[org]}})
+	r.Sources = append(r.Sources, api.PersonSource{Organisation: api.Ref{ID: org, Name: map[string]string{orgA: "Nordlicht GmbH", orgB: "S\u00fcdwind AG"}[org]}})
 	return r
 }
 

@@ -99,9 +99,7 @@ func (m Model) openPeople() (Model, tea.Cmd) {
 	if a.people != nil {
 		return m, nil
 	}
-	a.leaveInbox()
-	a.leaveTickets()
-	a.leaveMessages()
+	a.leaveListPlace()
 	pos := a.rememberedPeople
 	a.people = &peopleView{query: pos.query, page: max(1, pos.page), selected: pos.selected}
 	a.people.key = a.peopleKey(pos.query, a.people.page)
@@ -354,8 +352,8 @@ func organisationsOf(r api.PersonRow) []string {
 	return names
 }
 
-// personFacts are the lines of a row: the name, what the person is and where,
-// and each fact the row holds.
+// personFacts are the lines of a row: the name, what the person is and the
+// organisations that know them, and each fact the row holds.
 func (a *app) personFacts(r api.PersonRow) ticketLines {
 	t := a.personHead(r.Name, r.Kind, organisationsOf(r))
 	for _, f := range []struct {
@@ -373,7 +371,7 @@ func (a *app) personFacts(r api.PersonRow) ticketLines {
 }
 
 // personHead names the person, what they are and the organisations that know
-// them.
+// them: the head of the row's facts and of the card (person.go).
 func (a *app) personHead(name, kind string, organisations []string) ticketLines {
 	t := ticketLines{file: -1}
 	t.addLead(textOr(name, uitext.UnnamedPerson), present.Strong, "", present.Strong)

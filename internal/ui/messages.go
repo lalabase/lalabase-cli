@@ -106,10 +106,7 @@ func (m Model) openMessages(org string) (Model, tea.Cmd) {
 	if a.messages != nil && a.messages.org == org {
 		return m, nil
 	}
-	a.leaveInbox()
-	a.leaveTickets()
-	a.leaveMessages()
-	a.leavePeople()
+	a.leaveListPlace()
 	pos := a.rememberedMessages[org]
 	v := &messagesView{org: org, page: max(1, pos.page), selected: pos.selected}
 	if o := a.organisation(org); o != nil {

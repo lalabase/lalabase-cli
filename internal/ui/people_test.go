@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/gboyke/lalabase-cli/internal/agents"
 	"github.com/gboyke/lalabase-cli/internal/api"
 	"github.com/gboyke/lalabase-cli/internal/transport"
 	"github.com/gboyke/lalabase-cli/internal/ui/view"
@@ -207,5 +208,24 @@ func TestNoPersonOutlivesTheSession(t *testing.T) {
 	h.drive(h.press("R"))
 	if a := h.m.app; !a.expired || a.people != nil || a.person != nil || a.rememberedPeople != (listPosition{}) {
 		t.Fatalf("expired %v, %+v", a.expired, a.people)
+	}
+}
+
+// The agents' list opened from a person's pane goes back to that pane: it
+// shows the person still.
+func TestThePersonPaneKeepsItsFocusAcrossTheAgents(t *testing.T) {
+	t.Parallel()
+
+	h := newRESTHarness(t)
+	h.withWatcher(agentIn(1, orgA, 6, agents.Working, h.now))
+	h.openedPeople()
+	h.press("right")
+	h.drive(h.press("A"))
+	if h.m.focus != view.Agents {
+		t.Fatalf("A: focus %d", h.m.focus)
+	}
+	h.drive(h.press("esc"))
+	if h.m.focus != view.Object || h.m.app.people == nil || h.m.app.people.selected != personID(orgA, 1) {
+		t.Fatalf("esc: focus %d", h.m.focus)
 	}
 }

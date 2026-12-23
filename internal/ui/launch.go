@@ -277,9 +277,6 @@ func (a *app) paneShows(id string) bool {
 	if a.meetingsSection() {
 		return a.meeting != nil && a.meeting.id == id
 	}
-	if a.people != nil {
-		return false
-	}
 	return a.detail != nil && a.detail.id == id
 }
 

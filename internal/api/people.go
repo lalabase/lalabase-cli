@@ -40,23 +40,29 @@ const (
 type LastContact struct {
 	On   string `json:"on"`
 	Kind string `json:"kind"`
-	// Organisation is the card's alone.
+	// Organisation is the card's alone (P2).
 	Organisation *Ref `json:"organisation"`
 }
 
 // PersonRow is one person of the list. Sources are the organisations that know
 // the person, in the server's order.
 type PersonRow struct {
-	ID          string       `json:"id"`
-	Name        string       `json:"name"`
-	Kind        string       `json:"kind"`
-	Function    *string      `json:"function"`
-	Department  *string      `json:"department"`
-	Company     *string      `json:"company"`
-	LastContact *LastContact `json:"last_contact"`
-	Sources     []struct {
-		Organisation Ref `json:"organisation"`
-	} `json:"sources"`
+	ID          string         `json:"id"`
+	Name        string         `json:"name"`
+	Kind        string         `json:"kind"`
+	Function    *string        `json:"function"`
+	Department  *string        `json:"department"`
+	Company     *string        `json:"company"`
+	LastContact *LastContact   `json:"last_contact"`
+	Sources     []PersonSource `json:"sources"`
+}
+
+// PersonSource is an organisation that knows a person. ID, the entry within
+// the organisation, and Notes are the card's alone (P2).
+type PersonSource struct {
+	ID           string  `json:"id"`
+	Notes        *string `json:"notes"`
+	Organisation Ref     `json:"organisation"`
 }
 
 // PeoplePage is one page of the people. Organisations are those that show
@@ -150,14 +156,6 @@ type PersonField struct {
 		Text            string   `json:"text"`
 		OrganisationIDs []string `json:"organisation_ids"`
 	} `json:"values"`
-}
-
-// PersonSource is what one organisation holds besides the fields. ID is the
-// entry within the organisation.
-type PersonSource struct {
-	ID           string  `json:"id"`
-	Notes        *string `json:"notes"`
-	Organisation Ref     `json:"organisation"`
 }
 
 // Person is the card of one person.
