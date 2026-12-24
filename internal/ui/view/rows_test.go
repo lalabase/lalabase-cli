@@ -2,6 +2,8 @@ package view
 
 import (
 	"reflect"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/charmbracelet/x/ansi"
@@ -137,4 +139,60 @@ func ansiStripAll(lines []string) []string {
 		out[i] = ansi.Strip(l)
 	}
 	return out
+}
+
+// The foot of a text stays at the bottom of the pane under its rule while the
+// text above scrolls, and takes its lines from the room of the text. Without room
+// for all of it its last lines stay: the caret is there.
+func TestAFootStaysUnderTheText(t *testing.T) {
+	t.Parallel()
+
+	text := func(lines ...string) present.Column {
+		return present.Column{Cursor: -1, Wrapped: lines, Styles: make([]present.LineStyle, len(lines))}
+	}
+	plain := func(lines []string) (out []string) {
+		for _, l := range lines {
+			out = append(out, strings.TrimRight(ansi.Strip(l), " \u2502\u2503\u254e"))
+		}
+		return out
+	}
+	c := text("one", "two", "three", "four", "five", "six")
+	c.Offset = len(c.Wrapped)
+	c.Foot = []present.MetaLine{{Text: present.NewInline("said"), Style: present.NoticeProblem}, {Lead: present.NewInline("|"), Text: present.NewInline("write")}}
+	line := strings.Repeat(rule, 20)
+	if got := plain(content(c, 20, 6, true, ansi.WcWidth)); !slices.Equal(got, []string{"four", "five", "six", line, "said", "|write"}) {
+		t.Fatalf("under a long text: %q", got)
+	}
+	c.Notice = present.NewInline("Cached")
+	if got := plain(content(c, 20, 6, true, ansi.WcWidth)); !slices.Equal(got, []string{"Cached", "five", "six", line, "said", "|write"}) {
+		t.Fatalf("with a notice: %q", got)
+	}
+	if got := Capacity(c, Geometry{BodyHeight: 8}); got != 2 {
+		t.Errorf("capacity %d", got)
+	}
+	if got := Capacity(c, Geometry{BodyHeight: 5}); got != 0 {
+		t.Errorf("capacity without room %d", got)
+	}
+	c.Notice = present.Inline{}
+	if got := plain(content(c, 20, 2, true, ansi.WcWidth)); !slices.Equal(got, []string{"said", "|write"}) {
+		t.Errorf("without room: %q", got)
+	}
+	short := text("one")
+	short.Foot = c.Foot[1:]
+	if got := plain(content(short, 20, 5, true, ansi.WcWidth)); !slices.Equal(got, []string{"one", "", "", line, "|write"}) {
+		t.Errorf("under a short text: %q", got)
+	}
+}
+
+// A text folded into few lines says on the last one that there is more.
+func TestFoldMarksWhatDoesNotFit(t *testing.T) {
+	t.Parallel()
+
+	if got := Fold("one two three four", 9, 3, ansi.WcWidth); !slices.Equal(got, []string{"one two", "three", "four"}) {
+		t.Errorf("all of it: %q", got)
+	}
+	got := Fold("one two three four", 9, 2, ansi.WcWidth)
+	if len(got) != 2 || got[0] != "one two" || !strings.HasSuffix(got[1], "\u2026") || ansi.StringWidth(got[1]) > 9 {
+		t.Errorf("two lines of it: %q", got)
+	}
 }

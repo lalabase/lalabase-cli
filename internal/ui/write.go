@@ -17,9 +17,9 @@ import (
 
 // What every write of the interface shares: who may, the key of an action,
 // and the one reading of what the answer says of it; and what a write on a
-// ticket through a dialog shares, the booking (K6) and the comment (K3a), and
-// the reply in a conversation (N4), whose id stands in the ticket's place: its
-// lock, per ticket and kind, its ends and the status line that tells them.
+// ticket shares, the booking (K6) and the comment (K3a), each through a dialog,
+// and the reply in a conversation (N4), whose id stands in the ticket's place:
+// its lock, per ticket and kind, its ends and the status line that tells them.
 
 // writeEnd is what an answer says became of a write.
 type writeEnd uint8
@@ -147,6 +147,11 @@ type ticketWrites struct {
 	// number is a conversation's name (called).
 	why                    func(end writeEnd, r gateway.WriteResult) present.Inline
 	notDone, unclearNotice uitext.ID
+	// field, where the kind is written in a field of its pane and not in a box
+	// (N10), takes the text back that was not sent, or of which nobody knows (why
+	// is empty then), and reports whether the person sees it there: the status
+	// line need not tell them.
+	field func(m Model, op *ticketOp, why present.Inline) bool
 }
 
 // blocks is the ticket's lock of the kind: a write is out, or its end is
@@ -216,6 +221,9 @@ func (m Model) endOnTicket(w ticketWrites, r gateway.WriteResult) (Model, tea.Cm
 			m, _ = m.receiveOutcome(DialogOutcome{Dialog: op.dialog, Held: func() (present.Inline, present.Style) { return w.held(op) }})
 			return m, read
 		}
+		if w.field != nil && w.field(m, op, present.Inline{}) {
+			return m, read
+		}
 		return m, tea.Batch(read, a.tell(w.kind, op.ticket, uitext.Fill(w.unclearNotice, op.called()), present.NoticeProblem, problemFor))
 	default:
 		delete(w.ops, op.ticket)
@@ -226,6 +234,9 @@ func (m Model) endOnTicket(w ticketWrites, r gateway.WriteResult) (Model, tea.Cm
 		}
 		if inBox {
 			m, _ = m.receiveOutcome(DialogOutcome{Dialog: op.dialog, Refusal: why})
+			return m, read
+		}
+		if w.field != nil && w.field(m, op, why) {
 			return m, read
 		}
 		return m, tea.Batch(read, a.tell(w.kind, op.ticket, uitext.Fill(w.notDone, op.called(), why.String()), present.NoticeProblem, problemFor))

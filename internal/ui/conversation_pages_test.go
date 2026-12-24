@@ -17,7 +17,7 @@ import (
 // N2b: the posts beside those the pane holds. Page up at the top reads older
 // ones, R what is new, and a line says from where on it is new.
 
-const olderHint = "Older messages: u at the top loads them."
+const olderHint = "Older messages: ctrl+u at the top."
 
 // up pages up until the top is in sight.
 func (h *harness) up() {
@@ -137,13 +137,13 @@ func TestTheReadOfOlderPostsSaysWhereItIs(t *testing.T) {
 		t.Fatal("page up read a second time")
 	}
 	// Another read that lands meanwhile leaves the line as it is.
-	h.drive(h.press("R"))
+	h.drive(h.refresh())
 	if line() != "Loading older messages…" {
 		t.Fatalf("after another read: %q", line())
 	}
 	h.f.setTalk(nil, func(string) transport.Answer { return failing(transport.Temporary, 503) })
 	h.drive(read)
-	if line() != "Older messages could not be loaded: u tries again." || len(h.shownMessages()) != 30 {
+	if line() != "Older messages failed: ctrl+u retries." || len(h.shownMessages()) != 30 {
 		t.Fatalf("an outage: %q", line())
 	}
 	h.f.setTalk(nil, func(string) transport.Answer {
@@ -173,7 +173,7 @@ func TestNotFoundTakesTheOlderPostsToo(t *testing.T) {
 	for name, c := range map[string]struct {
 		head, posts func(string) transport.Answer
 		key         string
-	}{"the older posts": {nil, gone, "pgup"}, "the head": {gone, nil, "R"}} {
+	}{"the older posts": {nil, gone, "pgup"}, "the head": {gone, nil, "ctrl+r"}} {
 		h := newMessagesHarness(t)
 		heads := h.f.conversation
 		h.f.setTalk(nil, longTalk(100))
@@ -201,7 +201,7 @@ func TestNotFoundTakesTheOlderPostsToo(t *testing.T) {
 			}
 		}
 		h.f.setTalk(heads, longTalk(100))
-		h.drive(h.press("R"))
+		h.drive(h.refresh())
 		if got := h.m.objectColumn().Wrapped; len(got) < 3 || got[2] != olderHint {
 			t.Errorf("%s: found again: %q", name, got[:min(3, len(got))])
 		}
@@ -216,7 +216,7 @@ func TestPostsOutWhenTheConversationIsNotFoundDoNotComeBack(t *testing.T) {
 	h := newMessagesHarness(t)
 	h.openTalk(orgA, talkOffer)
 	h.f.setTalk(func(string) transport.Answer { return restNotFound() }, nil)
-	parts, _ := h.press("R")().(tea.BatchMsg)
+	parts, _ := h.refresh()().(tea.BatchMsg)
 	h.drive(parts[0])
 	a := h.m.app
 	for id, w := range a.waiters {
@@ -244,7 +244,7 @@ func TestPageUpIsOfferedWhereThePageFits(t *testing.T) {
 	h.f.setTalk(nil, longTalk(35))
 	h.openTalk(orgA, talkOffer)
 	h.feed(tea.WindowSizeMsg{Width: 120, Height: 120})
-	if !h.offers(PageUp) || h.offers(Up) {
+	if !h.offers(PageUp) || strings.Contains(h.helpText(), "scroll") {
 		t.Fatalf("offers %q", h.helpText())
 	}
 	h.drive(h.press("pgup"))
@@ -269,12 +269,12 @@ func TestRReadsWhatIsNew(t *testing.T) {
 	h.drive(h.press("esc"))
 	h.drive(h.press("enter"))
 	seen := h.f.talkReads()
-	h.drive(h.press("R"))
+	h.drive(h.refresh())
 	if got := h.newReads(&seen); !slices.Equal(got, refreshed(talkOffer, 70)) || len(h.shownMessages()) != 60 {
 		t.Fatalf("nothing new: read %q, %d messages", got, len(h.shownMessages()))
 	}
 	h.f.setTalk(nil, longTalk(275))
-	parts, _ := h.press("R")().(tea.BatchMsg)
+	parts, _ := h.refresh()().(tea.BatchMsg)
 	h.drive(parts[0])
 	on := h.feed(parts[1]())
 	if h.paneNotice() != "Refreshing…" || len(on) == 0 {
@@ -310,13 +310,13 @@ func TestRReadsWhatIsNew(t *testing.T) {
 	}
 	// A read on that fails keeps what came before it, and R goes on from there.
 	h.f.setTalk(nil, func(string) transport.Answer { return failing(transport.Temporary, 503) })
-	h.drive(h.press("R"))
+	h.drive(h.refresh())
 	if h.paneNotice() != "Possibly stale" || len(h.shownMessages()) != 265 {
 		t.Fatalf("an outage: %q", h.paneNotice())
 	}
 	h.newReads(&seen)
 	h.f.setTalk(nil, longTalk(276))
-	h.drive(h.press("R"))
+	h.drive(h.refresh())
 	if got := h.newReads(&seen); !slices.Equal(got, refreshed(talkOffer, 275)) || len(h.shownMessages()) != 266 {
 		t.Fatalf("after the outage read %q, %d messages", got, len(h.shownMessages()))
 	}
@@ -332,24 +332,24 @@ func TestNewPostsBelowTheSightAreNamed(t *testing.T) {
 	h.openTalk(orgA, talkOffer)
 	h.drive(h.press("pgup"))
 	before := h.sight()
-	h.drive(h.press("R"))
+	h.drive(h.refresh())
 	if h.paneNotice() != "" {
 		t.Fatalf("nothing came: %q", h.paneNotice())
 	}
 	h.f.setTalk(nil, longTalk(33))
-	h.drive(h.press("R"))
+	h.drive(h.refresh())
 	if got := h.sight(); h.paneNotice() != "New messages below." || !slices.Equal(got[:10], before[:10]) {
 		t.Fatalf("notice %q, the text moved to\n%s", h.paneNotice(), strings.Join(got, "\n"))
 	}
 	// What a read brings of its own comes first, and the older posts do not
 	// take the word back.
 	h.f.setTalk(nil, func(string) transport.Answer { return failing(transport.Temporary, 503) })
-	h.drive(h.press("R"))
+	h.drive(h.refresh())
 	if h.paneNotice() != "Possibly stale" {
 		t.Fatalf("an outage: %q", h.paneNotice())
 	}
 	h.f.setTalk(nil, longTalk(33))
-	h.drive(h.press("R"))
+	h.drive(h.refresh())
 	h.up()
 	h.drive(h.press("pgup"))
 	if h.paneNotice() != "New messages below." || len(h.shownMessages()) != 33 {
@@ -367,7 +367,7 @@ func TestNewPostsBelowTheSightAreNamed(t *testing.T) {
 	}
 	// Enter goes to the end, where nothing is below.
 	h.f.setTalk(nil, longTalk(34))
-	h.drive(h.press("R"))
+	h.drive(h.refresh())
 	h.drive(h.press("esc"))
 	h.drive(h.press("enter"))
 	if h.paneNotice() != "" {
@@ -455,7 +455,7 @@ func TestTheNewestPageOverPostsHeld(t *testing.T) {
 		h.drive(h.press("down"))
 		h.drive(h.press("up"))
 		open, _ := h.press("enter")().(tea.BatchMsg)
-		if h.paneNotice() != "Cached" || len(open) != 2 || h.press("R") != nil || h.offers(Refresh) {
+		if h.paneNotice() != "Cached" || len(open) != 2 || h.refresh() != nil || h.offers(Refresh) {
 			t.Fatalf("%s: %q, %d reads, R offered %v", name, h.paneNotice(), len(open), h.offers(Refresh))
 		}
 		h.up()
@@ -527,7 +527,7 @@ func TestAResizeThatShowsTheEndFollowsIt(t *testing.T) {
 		}
 		h.feed(tea.WindowSizeMsg{Width: 120, Height: c.height})
 		h.f.setTalk(nil, longTalk(c.messages+3))
-		h.drive(h.press("R"))
+		h.drive(h.refresh())
 		if got := h.sight(); h.paneNotice() != "" || got[len(got)-1] != fmt.Sprintf("message %d", c.messages+3) {
 			t.Errorf("%s: notice %q, last in sight %q", name, h.paneNotice(), got[len(got)-1])
 		}
@@ -588,7 +588,7 @@ func TestTheLineAboveWhatIsNew(t *testing.T) {
 		t.Errorf("as recorded: %q", got)
 	}
 	h.f.setTalk(head(1, 3), nil)
-	h.drive(h.press("R"))
+	h.drive(h.refresh())
 	if got := lineAt(h); !strings.HasPrefix(got, "3 new above Ben Berger  2 Jan 09:02") {
 		t.Errorf("one more: %q", got)
 	}
@@ -643,7 +643,7 @@ func TestNewsWhileOnePartIsOutReadsTheOtherOnce(t *testing.T) {
 
 	h := newMessagesHarness(t)
 	h.openMessages(orgA)
-	list := h.press("R")
+	list := h.refresh()
 	open, _ := h.press("enter")().(tea.BatchMsg)
 	h.drive(open[0])
 	rows := conversationRows(t, orgA)
@@ -694,7 +694,7 @@ func TestWhatIsNewsToThePane(t *testing.T) {
 	page.Data = append(page.Data, api.ConversationPost{ID: idOf(999), Position: 5, Kind: api.PostMessage, Text: strPtr("One more."), CreatedAt: "2026-01-02T09:30:00Z", Files: []api.Attachment{}})
 	head.LastPostAt, head.LastPostPosition = "2026-01-02T09:30:00Z", 5
 	h.f.setTalk(func(string) transport.Answer { return headAnswer(head) }, func(string) transport.Answer { return objectAnswer(page) })
-	h.drive(h.press("R"))
+	h.drive(h.refresh())
 	seen := len(h.f.talkReads())
 	h.drive(h.press("esc"))
 	h.drive(h.press("enter"))
@@ -706,7 +706,7 @@ func TestWhatIsNewsToThePane(t *testing.T) {
 	head.LastPostAt, head.LastPostPosition = "2026-01-02T09:40:00Z", 6
 	h.f.setTalk(func(string) transport.Answer { return headAnswer(head) }, nil)
 	seen = len(h.f.talkReads())
-	h.drive(h.press("R"))
+	h.drive(h.refresh())
 	if n := len(h.f.talkReads()) - seen; n != 3 {
 		t.Fatalf("R read %d", n)
 	}
@@ -714,7 +714,7 @@ func TestWhatIsNewsToThePane(t *testing.T) {
 	rows[0].LastPostAt = "2026-01-02T09:40:00Z"
 	h.serveConversations(map[string][]api.ConversationRow{orgA: rows})
 	h.drive(h.press("esc"))
-	h.drive(h.press("R"))
+	h.drive(h.refresh())
 	seen = len(h.f.talkReads())
 	h.drive(h.press("enter"))
 	if n := len(h.f.talkReads()) - seen; n != 0 {

@@ -129,16 +129,75 @@ func recordedReply(t *testing.T, name string) transport.Answer {
 	return recordedWrite(t, "POST /api/v1/conversations/:conversation_id/posts", name, transport.Refused)
 }
 
-// writeReply opens the box and pastes text into it, as for a comment.
+// refresh and openPage press what R and w are in the pane: with Ctrl beside the
+// field of a conversation, whose letters are text.
+func (h *harness) refresh() tea.Cmd {
+	h.t.Helper()
+	return h.press(h.besideField("ctrl+r", "R"))
+}
+
+func (h *harness) openPage() tea.Cmd {
+	h.t.Helper()
+	return h.press(h.besideField("ctrl+o", "w"))
+}
+
+func (h *harness) besideField(field, pane string) string {
+	if h.m.composing() {
+		return field
+	}
+	return pane
+}
+
+// writeReply pastes text into the field of the conversation, which has the keys.
 func (h *harness) writeReply(text string) {
 	h.t.Helper()
-	h.fillComment(text)
+	if !h.m.composing() {
+		h.t.Fatalf("no field has the keys: %s", h.helpText())
+	}
+	h.feed(tea.PasteMsg{Content: text})
 }
 
 // reply writes text and sends it: the write waits in the command.
 func (h *harness) reply(text string) tea.Cmd {
 	h.t.Helper()
-	return h.sendComment(text)
+	h.writeReply(text)
+	return h.press("enter")
+}
+
+// again is an Enter of its own on a text that came back.
+func (h *harness) again() tea.Cmd {
+	h.t.Helper()
+	h.now = h.now.Add(samePress)
+	return h.press("enter")
+}
+
+// written is what the field of the conversation in the pane holds, fieldLine
+// what it says above that.
+func (h *harness) written() string {
+	h.t.Helper()
+	return h.field().entry.Value()
+}
+
+func (h *harness) fieldLine() string {
+	h.t.Helper()
+	note, _ := h.m.app.composerNote(h.m.app.conversation.id, h.field())
+	return note.String()
+}
+
+func (h *harness) field() *composer {
+	h.t.Helper()
+	if h.m.app.conversation == nil {
+		h.t.Fatal("no conversation in the pane")
+	}
+	return h.m.app.composerOf(h.m.app.conversation.id)
+}
+
+// foot is the field as drawn, line by line.
+func (h *harness) foot() (lines []string) {
+	for _, l := range h.m.objectColumn().Foot {
+		lines = append(lines, l.Lead.String()+l.Text.String())
+	}
+	return lines
 }
 
 // replyLanding sends text and lands what is read after it: the lists first, or

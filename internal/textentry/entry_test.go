@@ -336,6 +336,31 @@ func TestAPasteIntoTheMiddleKeepsWhatFollows(t *testing.T) {
 	assertEntry(t, e, "awxyb", 4)
 }
 
+// What was in an entry once is put back before what is there, whatever the
+// limit, and the caret stays where the person is writing.
+func TestPutBackCutsNothing(t *testing.T) {
+	e := New(5, true)
+	e.Insert("defgh")
+	e.Left()
+	e.PutBack("abc\n")
+	assertEntry(t, e, "abc\ndefgh", 8)
+	if !e.Insert("x") || e.Value() != "abc\ndefgh" {
+		t.Errorf("over its limit it took more: %q", e.Value())
+	}
+	for range 5 {
+		e.Backspace()
+	}
+	assertEntry(t, e, "abch", 3)
+	if e.Insert("x") || e.Value() != "abcxh" {
+		t.Errorf("under it again: %q", e.Value())
+	}
+	e = New(5, false)
+	e.PutBack("a\nb\x1b")
+	if strings.ContainsAny(e.Value(), "\n\x1b") {
+		t.Errorf("not through the filter: %q", e.Value())
+	}
+}
+
 func TestAPrefilledValueIsAnEntryLikeAnyOther(t *testing.T) {
 	e := New(100, false)
 	e.Insert("Login\x1b[2J bricht ab")
@@ -430,6 +455,21 @@ func TestUpAndDownKeepTheColumn(t *testing.T) {
 	assertEntry(t, e, e.Value(), 2)
 	e.Move(-1)
 	assertEntry(t, e, e.Value(), 2)
+}
+
+// Whether a line stands above or below the caret's is asked of the lines as
+// wrapped.
+func TestReachesAsksForALineAsShown(t *testing.T) {
+	e := sized(t, "aaa bbb\nc", 6, 10) // aaa, bbb, c
+	for _, want := range []struct{ up, down bool }{{true, false}, {true, true}, {false, true}} {
+		if e.Reaches(-1) != want.up || e.Reaches(1) != want.down {
+			t.Errorf("line %d: up %v, down %v", e.caretLine(), e.Reaches(-1), e.Reaches(1))
+		}
+		e.Move(-1)
+	}
+	if e := sized(t, "", 4, 10); e.Reaches(-1) || e.Reaches(1) {
+		t.Error("an empty one has another line")
+	}
 }
 
 func TestUpAndDownWalkWrappedLinesAndWideCharacters(t *testing.T) {

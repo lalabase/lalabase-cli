@@ -75,7 +75,7 @@ func TestPTYMessagesFlow(t *testing.T) {
 // marks nothing; Enter goes into it. With a
 // file, a system entry, a name and a file name that try to reach the
 // terminal, and a conversation longer than its newest page, whose older posts
-// page up brings (N2b). R reads what is new, Esc goes back to the list. Each is
+// page up brings (N2b). Ctrl-R reads what is new, Esc goes back to the list. Each is
 // marked as read once its newest message was in sight (N3). No word of a message
 // is on the disk.
 func TestPTYConversationFlow(t *testing.T) {
@@ -93,7 +93,7 @@ func TestPTYConversationFlow(t *testing.T) {
 			}
 			c.act(t, keyEnter, width, "Hier ist es.", "test_document.pdf", "Anna Albers (you)", "Passt dir Donnerstag für die Durchsicht?", "esc list")
 			// It was read (N3): the count goes, what was new stays marked until
-			// R reads the conversation again.
+			// Ctrl-R reads the conversation again.
 			c.expect(t, "the line of what is new", width, "2 new")
 			if err := c.until("the read mark and the counts after it", readyLimit, func() bool {
 				reads := conversationReads(f)
@@ -102,7 +102,7 @@ func TestPTYConversationFlow(t *testing.T) {
 				t.Fatal(err)
 			}
 			from := c.screen(24, int(width))
-			if err := c.send("R"); err != nil {
+			if err := c.send(keyCtrlR); err != nil {
 				t.Fatal(err)
 			}
 			if err := c.until("the line gone", readyLimit, func() bool {
@@ -110,9 +110,9 @@ func TestPTYConversationFlow(t *testing.T) {
 			}); err != nil {
 				t.Fatalf("%v\n%s", err, strings.Join(c.screen(24, int(width)), "\n"))
 			}
-			// R's two reads reach the server before Down drops the
-			// conversation and cancels what of them is still queued.
-			if err := c.until("R's reads", readyLimit, func() bool {
+			// Its two reads reach the server before Down drops the conversation
+			// and cancels what of them is still queued.
+			if err := c.until("the reads of ctrl+r", readyLimit, func() bool {
 				reads := conversationReads(f)
 				return reads["conversations.show"] == 2 && reads["conversations.posts"] == 2
 			}); err != nil {
@@ -136,20 +136,20 @@ func TestPTYConversationFlow(t *testing.T) {
 				t.Fatal("the long conversation opened at the start of its page")
 			}
 			// Page up to its top, and once more reads the page before (N2b).
-			for !c.screenShows(width, "Older messages: u at the top loads them.") {
+			for !c.screenShows(width, "Older messages: ctrl+u at the top.") {
 				from := c.screen(24, int(width))
-				if err := c.send("u"); err != nil {
+				if err := c.send(keyCtrlU); err != nil {
 					t.Fatal(err)
 				}
 				if err := c.until("the page above", readyLimit, func() bool { return !slices.Equal(c.screen(24, int(width)), from) }); err != nil {
 					t.Fatalf("%v\n%s", err, strings.Join(from, "\n"))
 				}
 			}
-			c.expect(t, "the top of the page", width, "Older messages: u at the top loads them.", "Message 41 of a long")
-			c.act(t, "u", width, "Message 40 of a long", "Message 41 of a long")
-			// Somebody writes: R says that it is below, Enter goes there.
+			c.expect(t, "the top of the page", width, "Older messages: ctrl+u at the top.", "Message 41 of a long")
+			c.act(t, keyCtrlU, width, "Message 40 of a long", "Message 41 of a long")
+			// Somebody writes: Ctrl-R says that it is below, Enter goes there.
 			f.Say(inboxfixture.LongConversation, "Written just now.")
-			c.act(t, "R", width, "New messages below.", "Message 41 of a long")
+			c.act(t, keyCtrlR, width, "New messages below.", "Message 41 of a long")
 			c.act(t, keyEsc, width, "> Conversation 7", "enter open")
 			c.act(t, keyEnter, width, "1 new", "Written just now.")
 			if err := c.until("the mark of the new message", readyLimit, func() bool { return conversationReads(f)["conversations.read"] == 4 }); err != nil {
@@ -211,10 +211,12 @@ func TestPTYConversationFlow(t *testing.T) {
 	}
 }
 
-// A reply (N4) through a real terminal, at 80 and 120 columns: k, a draft left
-// with esc and brought back, Ctrl-S, the message at the end of the pane. One
-// message, as written, with the newest one seen; neither it nor a draft is on
-// the disk.
+// A reply (N4) through a real terminal, at 80 and 120 columns: the field has the
+// keys as soon as the conversation has the focus (N10), by Enter and by the
+// arrow; a text left with esc is still there, a new line and a paste send
+// nothing, Enter does, and the message stands at the end of the pane. One
+// message, as written, with the newest one seen; neither it nor what is left in
+// the field is on the disk.
 func TestPTYReply(t *testing.T) {
 	t.Parallel()
 
@@ -224,19 +226,16 @@ func TestPTYReply(t *testing.T) {
 			home := t.TempDir()
 			c := startDisk(t, inboxfixture.Normal, width, url, home)
 			openOffer(t, c, width)
-			c.act(t, "k", width, "Reply", "Angebot Relaunch", "ctrl+s", "send", "esc", "cancel")
-			c.act(t, "Ja, das", width, "Ja, das"+boxCaret)
-			c.act(t, keyEsc, width, offerReply)
-			c.act(t, "k", width, "Ja, das"+boxCaret)
-			c.act(t, keyEnter+pasteStart+"passt gut."+pasteEnd, width, "passt gut."+boxCaret)
-			if err := c.send("\x13"); err != nil {
+			c.act(t, "q: Ja, das", width, "q: Ja, das"+boxCaret)
+			c.act(t, keyEsc, width, "> Angebot Relaunch", "enter open")
+			c.act(t, keyRight, width, "q: Ja, das"+boxCaret, offerReply)
+			c.act(t, keyCtrlJ+pasteStart+"passt\rgut."+pasteEnd, width, "passt", "gut."+boxCaret)
+			if err := c.send(keyEnter); err != nil {
 				t.Fatal(err)
 			}
-			c.expect(t, "the message in the pane", width, "Reply sent in Angebot Relaunch", "Ja, das", "passt gut.", offerReply)
-			c.act(t, "k", width, boxCaret)
+			c.expect(t, "the message in the pane", width, "Reply sent in Angebot Relaunch", "q: Ja, das", "gut.", emptyField)
 			c.act(t, "UNSENT", width, "UNSENT"+boxCaret)
-			c.act(t, keyEsc, width, offerReply)
-			c.act(t, keyEsc, width, "> Angebot Relaunch", "You: Ja, das", "enter open")
+			c.act(t, keyEsc, width, "> Angebot Relaunch", "You: q: Ja,", "enter open")
 			// The mark and the reply take the inbox out of the memory; q before
 			// it is read again would leave none on the disk.
 			if err := c.until("the inbox read after the reply", readyLimit, func() bool { return inboxReadAfterMarks(f, 1) }); err != nil {
@@ -245,18 +244,18 @@ func TestPTYReply(t *testing.T) {
 			c.act(t, keyEsc, width, "enter open messages", "32", "29")
 			c.quit(t)
 			sent := repliesOf(f)
-			if len(sent) != 1 || sent[0].Status != 201 || sent[0].Args["body"] != "Ja, das\npasst gut." || sent[0].Args["seen_up_to"] != lastOfRecorded {
+			if len(sent) != 1 || sent[0].Status != 201 || sent[0].Args["body"] != "q: Ja, das\npasst\ngut." || sent[0].Args["seen_up_to"] != lastOfRecorded {
 				t.Fatalf("sent %+v", sent)
 			}
 			if err := terminalOutputError(c.bytes()); err != nil {
 				t.Fatal(err)
 			}
-			noConversationOnDisk(t, home, "Ja, das", "passt gut", "UNSENT")
+			noConversationOnDisk(t, home, "Ja, das", "passt", "UNSENT")
 		})
 	}
 }
 
-// The answer to a reply is lost: the box holds with its text, the conversation
+// The answer to a reply is lost: the text is back in the field, the conversation
 // is read and shows the message, and nothing sends it a second time.
 func TestPTYReplyWithoutAnAnswer(t *testing.T) {
 	t.Parallel()
@@ -264,15 +263,11 @@ func TestPTYReplyWithoutAnAnswer(t *testing.T) {
 	f, url := fixtureServer(t, inboxfixture.Lost)
 	c := startDisk(t, inboxfixture.Lost, 120, url, t.TempDir())
 	openOffer(t, c, 120)
-	c.act(t, "k", 120, "Reply", boxCaret)
 	c.act(t, "Nur einmal.", 120, "Nur einmal."+boxCaret)
-	c.act(t, "\x13", 120, "Not clear whether it was sent; check the conversation behind this box")
-	c.act(t, keyEsc, 120, "Nur einmal.", offerReply)
-	if err := c.send("\x13"); err != nil {
-		t.Fatal(err)
-	}
-	c.act(t, "k", 120, "Nur einmal."+boxCaret)
-	c.act(t, keyEsc, 120, offerReply)
+	c.act(t, keyEnter, 120, "Not clear whether it was sent; check the conversation above", "Nur einmal."+boxCaret)
+	c.act(t, keyEsc, 120, "> Angebot Relaunch", "Nur einmal.", "enter open")
+	c.act(t, keyRight, 120, "Nur einmal."+boxCaret, offerReply)
+	c.act(t, keyEsc, 120, "enter open")
 	c.quit(t)
 	if sent := repliesOf(f); len(sent) != 1 || sent[0].Status != 0 {
 		t.Fatalf("sent %+v", sent)
@@ -289,7 +284,8 @@ func TestPTYReplyWithoutAnAnswer(t *testing.T) {
 }
 
 const (
-	offerReply = "k reply"
+	// offerReply and emptyField are the field of a conversation with the keys.
+	offerReply, emptyField = "enter send", boxCaret + "Write a message…"
 	// lastOfRecorded is the newest message of the first conversation.
 	lastOfRecorded = "00000000-0000-4000-8000-000000000134"
 )
@@ -334,7 +330,7 @@ func openOffer(t *testing.T, c *terminalProcess, width uint16) {
 	t.Helper()
 	toAllMessages(t, c, width)
 	c.act(t, keyEnter, width, "> Angebot Relaunch", "enter open")
-	c.act(t, keyEnter, width, "Hier ist es.", offerReply)
+	c.act(t, keyEnter, width, "Hier ist es.", offerReply, emptyField)
 }
 
 // toAllMessages moves the cursor to the messages of all organisations once
