@@ -192,9 +192,18 @@ func TestPTYConversationFlow(t *testing.T) {
 				t.Fatalf("marked %q, want %q", marks, want)
 			}
 			// Two reads for each conversation and for each refresh, one for the
-			// older page: going in reads again nothing its preview read, and a
-			// row passed is not read.
-			if reads := conversationReads(f); reads["conversations.show"] != 6 || reads["conversations.posts"] != 7 {
+			// older page: going in reads again nothing its preview read. The
+			// rows passed are left out: on a slow machine the cursor rests on
+			// one for the pause that brings its preview. That a row passed is
+			// not read is pinned with the test's own clock in internal/ui.
+			passed := []string{inboxfixture.ConversationID(3), inboxfixture.ConversationID(4), inboxfixture.ConversationID(6)}
+			reads := map[string]int{}
+			for _, r := range f.Requests() {
+				if !slices.Contains(passed, fmt.Sprint(r.Args["id"])) {
+					reads[r.Route]++
+				}
+			}
+			if reads["conversations.show"] != 6 || reads["conversations.posts"] != 7 {
 				t.Fatalf("the looks at the conversations read %v", reads)
 			}
 			var beside []string
