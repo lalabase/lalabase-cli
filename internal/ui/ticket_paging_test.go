@@ -1162,7 +1162,10 @@ func (h *harness) spendBudgets() {
 	quick := func(context.Context) transport.Answer {
 		return transport.Answer{Class: transport.Object, Payload: []byte("{}"), Status: 200, Sent: true}
 	}
-	for range queue.PreviewBudget {
+	h.f.mu.Lock()
+	spent := len(h.f.totalReads) // the start's, how many meetings there are (K7e)
+	h.f.mu.Unlock()
+	for range queue.PreviewBudget - spent {
 		h.q.Do(context.Background(), queue.Job{Priority: queue.Preview, Run: quick})
 	}
 	for range queue.BackgroundBudget {

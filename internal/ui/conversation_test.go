@@ -71,11 +71,18 @@ Passt dir Donnerstag für die Durchsicht?`
 	for _, l := range c.Meta {
 		bar = append(bar, l.Text.String())
 	}
-	if got := strings.Join(bar, "|"); got != "Organisation|Nordlicht GmbH||Project|Website-Relaunch||People|Ben Berger|Anna Albers (you)||Actions|reply|refresh" {
+	if got := strings.Join(bar, "|"); got != "Organisation|Nordlicht GmbH||Project|Website-Relaunch||People|Ben Berger|Anna Albers (you)" {
 		t.Errorf("bar %q", got)
 	}
 	if got := strings.Join(c.Wrapped[:3], "|"); got != "Angebot Relaunch||Ben Berger  2 Jan 09:00" {
 		t.Errorf("head %q", got)
+	}
+	// What acts here stands in it where no field has the keys.
+	h = newMessagesHarness(t)
+	h.setToken(boolPtr(true))
+	h.openTalk(orgA, talkOffer)
+	if got := h.actionsOf(); !slices.Equal(got, []string{"R refresh"}) {
+		t.Errorf("actions %q", got)
 	}
 }
 
@@ -134,7 +141,7 @@ func TestAMessageWithoutWordsAndAPageWithOlderPosts(t *testing.T) {
 		return objectAnswer(page)
 	})
 	h.openTalk(orgA, talkUntitled)
-	want := `Older messages: u at the top loads them.
+	want := `Older messages: ctrl+u at the top.
 
 Unknown user  3 Jan 09:00
 plan.pdf · type unknown · 2.0 KiB
@@ -293,7 +300,7 @@ func TestARowWithANewEntryReadsItsConversationAgain(t *testing.T) {
 		page.Data = append(page.Data, postsOf(api.ConversationPost{Text: strPtr("Brand new.")}).Data...)
 		page.Data[4].Position = 5
 		h.f.setTalk(nil, func(string) transport.Answer { return objectAnswer(page) })
-		look(h, h.press("R"))
+		look(h, h.refresh())
 		if got := h.talkText(); h.m.focus != view.Object || !strings.Contains(got, "Brand new.") || !strings.Contains(got, "Hier ist es.") {
 			t.Fatalf("%s: the pane shows\n%s", name, got)
 		}
@@ -317,7 +324,7 @@ func TestARowsNewEntryDuringAReadIsReadAtTheNextLook(t *testing.T) {
 	for name, in := range map[string][]int{"both": nil, "the posts": {0}, "the head": {1}} {
 		h := newMessagesHarness(t)
 		h.openMessages(orgA)
-		list := h.press("R")
+		list := h.refresh()
 		open, _ := h.press("enter")().(tea.BatchMsg)
 		rows := conversationRows(t, orgA)
 		rows[0].LastPostAt = "2026-01-04T08:00:00Z"
@@ -405,7 +412,7 @@ func TestTheConversationOpensAtTheNewestPost(t *testing.T) {
 		t.Fatalf("opened at\n%s", got)
 	}
 	h.f.setTalk(nil, long(22))
-	h.drive(h.press("R"))
+	h.drive(h.refresh())
 	if got := sight(); !strings.HasSuffix(got, "message V") {
 		t.Fatalf("after new posts\n%s", got)
 	}
@@ -413,7 +420,7 @@ func TestTheConversationOpensAtTheNewestPost(t *testing.T) {
 	h.press("up")
 	before := sight()
 	h.f.setTalk(nil, long(24))
-	h.drive(h.press("R"))
+	h.drive(h.refresh())
 	if got := sight(); !strings.HasPrefix(before, got) { // the notice takes a line
 		t.Fatalf("scrolled up, then\n%s\nwant\n%s", got, before)
 	}
@@ -421,7 +428,7 @@ func TestTheConversationOpensAtTheNewestPost(t *testing.T) {
 		h.press("down")
 	}
 	h.f.setTalk(nil, long(26))
-	h.drive(h.press("R"))
+	h.drive(h.refresh())
 	if got := sight(); !strings.HasSuffix(got, "message Z") {
 		t.Fatalf("scrolled to the end, then\n%s", got)
 	}
@@ -458,12 +465,12 @@ func TestTheConversationIsWrappedOncePerWidth(t *testing.T) {
 	if h.rendered(); d.wraps != n+1 {
 		t.Fatalf("another width wrapped it %d times", d.wraps-n)
 	}
-	h.drive(h.press("R"))
+	h.drive(h.refresh())
 	if h.rendered(); d.wraps != n+1 {
 		t.Fatalf("nothing new wrapped it %d times", d.wraps-n-1)
 	}
 	h.f.setTalk(nil, longTalk(5))
-	h.drive(h.press("R"))
+	h.drive(h.refresh())
 	if h.rendered(); d.wraps != n+2 {
 		t.Fatalf("new posts wrapped it %d times", d.wraps-n-1)
 	}
@@ -485,12 +492,12 @@ func TestRReadsTheConversationInThePane(t *testing.T) {
 	h := newMessagesHarness(t)
 	h.openTalk(orgA, talkOffer)
 	lists := len(h.f.conversationReads())
-	h.drive(h.press("R"))
+	h.drive(h.refresh())
 	if n := len(h.f.talkReads()); n != 4 || len(h.f.conversationReads()) != lists {
 		t.Fatalf("%d reads of the conversation, %d of the list", n, len(h.f.conversationReads())-lists)
 	}
 	h.drive(h.press("esc"))
-	h.drive(h.press("R"))
+	h.drive(h.refresh())
 	if n := len(h.f.talkReads()); n != 4 || len(h.f.conversationReads()) != lists+1 {
 		t.Fatalf("R in the list: %d reads of the conversation, %d of the list", n, len(h.f.conversationReads())-lists)
 	}
@@ -508,13 +515,13 @@ func TestRReadsNoPartThatIsOut(t *testing.T) {
 		h.f.mu.Lock()
 		h.f.gate, h.f.gateTalk = gate, true
 		h.f.mu.Unlock()
-		batch, _ := h.press("R")().(tea.BatchMsg)
+		batch, _ := h.refresh()().(tea.BatchMsg)
 		if len(batch) != 2 {
 			t.Fatalf("%d commands", len(batch))
 		}
 		parts := []<-chan tea.Msg{h.background(batch[0]), h.background(batch[1])}
 		h.waitFor("both reads on the wire", func() bool { return len(h.f.talkReads()) == 4 })
-		if h.offers(Refresh) || h.press("R") != nil || h.paneNotice() != "Refreshing…" {
+		if h.offers(Refresh) || h.refresh() != nil || h.paneNotice() != "Refreshing…" {
 			t.Fatalf("R while it is read: %q", h.paneNotice())
 		}
 		close(gate)
@@ -523,7 +530,7 @@ func TestRReadsNoPartThatIsOut(t *testing.T) {
 		if !h.offers(Refresh) || d.head.loading != (early == 1) || d.posts.loading != (early == 0) {
 			t.Errorf("with %q in: head loading %v, posts loading %v", read, d.head.loading, d.posts.loading)
 		}
-		h.drive(h.press("R"))
+		h.drive(h.refresh())
 		h.feed(h.receive(parts[1-early]))
 		want := slices.Sorted(slices.Values(append(append(opened(talkOffer), refreshed(talkOffer, 4)...), read)))
 		if got := h.f.talkReads(); !slices.Equal(got, want) {
@@ -543,7 +550,7 @@ func TestAResultOfAnotherConversationLandsNowhere(t *testing.T) {
 	h.f.mu.Lock()
 	h.f.gate, h.f.gateTalk = gate, true
 	h.f.mu.Unlock()
-	batch, _ := h.press("R")().(tea.BatchMsg)
+	batch, _ := h.refresh()().(tea.BatchMsg)
 	if len(batch) != 2 {
 		t.Fatalf("%d commands", len(batch))
 	}
@@ -597,7 +604,7 @@ func TestAPartOfAConversationThatFails(t *testing.T) {
 	if got := h.f.talkReads(); len(got) != 3 || h.paneNotice() != "" || !strings.Contains(h.talkText(), "Website-Relaunch") {
 		t.Fatalf("%q, notice %q", got, h.paneNotice())
 	}
-	h.drive(h.press("R"))
+	h.drive(h.refresh())
 	if got := h.paneNotice(); got != "Possibly stale" || !strings.Contains(h.talkText(), "Hier ist es.") {
 		t.Fatalf("an outage: %q", got)
 	}
@@ -614,7 +621,7 @@ func TestAPartOfAConversationThatFails(t *testing.T) {
 		t.Fatalf("never read: %q %q\n%s", c.Title.String(), c.Notice.String(), c.Text.String())
 	}
 	h.f.setTalk(nil, posts)
-	h.drive(h.press("R"))
+	h.drive(h.refresh())
 	if h.m.shownConversation() == nil || !strings.HasPrefix(h.paneNotice(), "No reply possible") {
 		t.Fatalf("after the outage: %q", h.paneNotice())
 	}
@@ -647,7 +654,7 @@ func TestTheRowsNameStaysWithoutTheHead(t *testing.T) {
 	h.f.setTalk(func(string) transport.Answer { return failing(transport.Temporary, 503) }, nil)
 	h.openMessages(orgA)
 	h.press("down")
-	list := h.press("R")
+	list := h.refresh()
 	open := h.press("enter")
 	h.serveConversations(map[string][]api.ConversationRow{orgA: conversationRows(t, orgA)[2:5]})
 	h.drive(list)
@@ -681,7 +688,7 @@ func TestAConversationNoLongerReadLeavesThePane(t *testing.T) {
 			t.Fatalf("%s: opened as %q", name, got)
 		}
 		set(h.f)
-		h.drive(h.press("R"))
+		h.drive(h.refresh())
 		a, c := h.m.app, h.m.objectColumn()
 		if d := a.conversation; d.head.known || d.posts.known {
 			t.Errorf("%s: a part still counts as read: %+v", name, d)
@@ -712,7 +719,7 @@ func TestAConversationNoLongerReadLeavesThePane(t *testing.T) {
 		// under the row's name, not under none, nor the head's gone.
 		posts := recordedTalk(t).posts("ok")
 		h.f.setTalk(func(string) transport.Answer { return failing(transport.Temporary, 503) }, func(string) transport.Answer { return objectAnswer(posts) })
-		h.drive(h.press("R"))
+		h.drive(h.refresh())
 		if c := h.m.objectColumn(); h.m.shownConversation() == nil || c.Title.String() != listTitle || !slices.Contains(metaText(c), "Nordlicht GmbH") {
 			t.Errorf("%s: read again, title %q\n%s", name, c.Title.String(), h.talkText())
 		}
@@ -727,7 +734,7 @@ func TestANewListLeavesTheOpenConversation(t *testing.T) {
 	for name, rows := range map[string][]api.ConversationRow{"its row left": conversationRows(t, orgA)[1:4], "the list is empty": {}} {
 		h := newMessagesHarness(t)
 		h.openMessages(orgA)
-		list := h.press("R")
+		list := h.refresh()
 		h.drive(h.press("enter"))
 		h.serveConversations(map[string][]api.ConversationRow{orgA: rows})
 		h.drive(list)
@@ -748,7 +755,7 @@ func TestANewListLeavesTheOpenConversation(t *testing.T) {
 		}
 		h.serveConversations(map[string][]api.ConversationRow{orgA: rows})
 		h.drive(h.m.app.refreshMessages())
-		if !h.offers(Refresh) || !strings.Contains(h.helpText(), "scroll") && h.offers(Up) {
+		if !h.offers(Refresh) || strings.Contains(h.helpText(), "scroll") {
 			t.Errorf("%s: help %q", name, h.helpText())
 		}
 		h.drive(h.press("esc"))
@@ -759,7 +766,7 @@ func TestANewListLeavesTheOpenConversation(t *testing.T) {
 	// An organisation out of reach takes the conversation with it.
 	h := newMessagesHarness(t)
 	h.openMessages(orgA)
-	list := h.press("R")
+	list := h.refresh()
 	h.drive(h.press("enter"))
 	h.serveConversations(map[string][]api.ConversationRow{})
 	h.drive(list)
@@ -828,7 +835,7 @@ func TestLeavingAConversationTakesItsReadsBack(t *testing.T) {
 	h.f.setTalk(func(string) transport.Answer {
 		return transport.Answer{Class: transport.Unauthenticated, Status: 401, Sent: true}
 	}, nil)
-	h.drive(h.press("R"))
+	h.drive(h.refresh())
 	if a := h.m.app; !a.expired || a.conversation != nil || strings.Contains(h.rendered(), "Hier ist es.") {
 		t.Fatalf("expired %v, still there: %+v", a.expired, a.conversation)
 	}

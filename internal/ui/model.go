@@ -26,6 +26,8 @@ type Model struct {
 	intoTicket  bool
 	mode        Mode
 	widthMethod ansi.Method
+	// shiftEnter: the terminal tells Shift with Enter apart.
+	shiftEnter bool
 	// painted: the terminal takes colours, so the window gets the palette's
 	// ground and text (the first frame comes before the answer).
 	painted bool

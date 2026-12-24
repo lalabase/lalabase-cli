@@ -116,10 +116,10 @@ func meCapabilities(t *testing.T, path string) []string {
 var ticketView = []string{"tickets", "tickets_search", "ticket", "ticket_posts_paged", "ticket_full_text"}
 
 // ownWay are the other features that name capabilities, each with a test of
-// its own: the booking (K6), the comment (K3a), the meetings and the meeting
-// (K7a, K7b), the conversations, the conversation, its read mark and a reply
-// (N1 to N4).
-var ownWay = []string{bookFeature, commentFeature, meetingsFeature, meetingFeature, conversationsFeature, conversationFeature, conversationReadFeature, conversationReplyFeature}
+// its own: the booking (K6), the comment (K3a), the meetings, the meeting and
+// how many an organisation has (K7a, K7b, K7e), the conversations, the conversation, its read mark and a reply
+// (N1 to N4), the people and one of them (P1, P2).
+var ownWay = []string{bookFeature, commentFeature, meetingsFeature, meetingFeature, organisationMeetingsFeature, conversationsFeature, conversationFeature, conversationReadFeature, conversationReplyFeature, peopleFeature, personFeature}
 
 // K1: a server that lists the capabilities of the core's R1 gets the
 // ticket view over REST, feature by feature; one before R1 (its /me of
@@ -426,4 +426,46 @@ func TestACommentTakesRESTOrTheToolWithItsFormat(t *testing.T) {
 			t.Errorf("%s: on %v via %v (missing %v)", tc.name, report.Enabled[commentFeature], report.Via[commentFeature], report.Missing[commentFeature])
 		}
 	}
+}
+
+// organisationMeetingsFeature is how many meetings an organisation has (K7e).
+const organisationMeetingsFeature = "organisation_meetings"
+
+// K7e: how many meetings an organisation has is a feature of its own: a server
+// before API 1.28 keeps the meetings of a project.
+func TestTheMeetingsOfAnOrganisationTakeTheRESTWayAlone(t *testing.T) {
+	restWayAlone(t, organisationMeetingsFeature, "organisation_meetings.list", meetingsFeature)
+}
+
+// restWayAlone: the feature takes the REST way on the contract's server, and
+// one without its capability lacks it alone and keeps the feature kept.
+func restWayAlone(t *testing.T, feature, capability, kept string) {
+	t.Helper()
+	tools, _ := contractTools(t)
+	caps := contractCapabilities(t)
+	if on := Detect(contractServer, tools, caps); !on.Enabled[feature] || on.Via[feature] != REST {
+		t.Fatalf("on %v via %v, missing %v", on.Enabled[feature], on.Via[feature], on.Missing[feature])
+	}
+	report := Detect(contractServer, tools, slices.DeleteFunc(slices.Clone(caps), func(c string) bool { return c == capability }))
+	if report.Enabled[feature] || !report.Enabled[kept] || !slices.Equal(report.Missing[feature], []string{"capability " + capability}) {
+		t.Fatalf("on %v, %s %v, missing %v", report.Enabled[feature], kept, report.Enabled[kept], report.Missing[feature])
+	}
+}
+
+// peopleFeature is the feature of the people of all organisations (P1),
+// personFeature that of the card of one (P2).
+const (
+	peopleFeature = "people"
+	personFeature = "person"
+)
+
+// P1: the people have the REST way alone; a server before API 1.19 keeps
+// everything else.
+func TestThePeopleTakeTheRESTWayAlone(t *testing.T) {
+	restWayAlone(t, peopleFeature, "all_people.list", "inbox")
+}
+
+// P2: the card of a person has the REST way alone; without it the list stays.
+func TestThePersonTakesTheRESTWayAlone(t *testing.T) {
+	restWayAlone(t, personFeature, "all_people.show", peopleFeature)
 }

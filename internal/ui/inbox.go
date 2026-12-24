@@ -147,6 +147,12 @@ func (a *app) settleLoading() {
 	if v := a.messages; v != nil {
 		v.loading = a.pending(v.key)
 	}
+	if v := a.people; v != nil {
+		v.loading = a.pending(v.key)
+	}
+	if d := a.person; d != nil {
+		d.loading = a.pending(d.key)
+	}
 	if d := a.conversation; d != nil {
 		a.settleConversation(d)
 	}
@@ -254,7 +260,7 @@ func (m Model) correctPage() (Model, tea.Cmd) {
 	v.corrected = true
 	a.moveInbox()
 	v.page, v.key.Page = last, last
-	v.known, v.loading = false, true
+	v.known, v.loading, v.fromBelow = false, true, true
 	a.remember()
 	return m, a.issue(gateway.Inbox, v.key, forInbox, queue.User)
 }
@@ -263,7 +269,7 @@ func (m Model) correctPage() (Model, tea.Cmd) {
 // the return to it.
 func (a *app) remember() {
 	if v := a.active; v != nil {
-		a.remembered[v.org] = position{page: v.page, selected: v.selected}
+		a.remembered[v.org] = position{page: v.page, selected: v.selected, order: v.order}
 	}
 }
 
@@ -280,6 +286,7 @@ func (m Model) activate(org string) (Model, tea.Cmd) {
 	}
 	a.leaveTickets()
 	a.leaveMessages()
+	a.leavePeople()
 	a.leaveLinkedTicket()
 	a.forgetSettledMarks()
 	a.remember()
@@ -293,7 +300,7 @@ func (m Model) activate(org string) (Model, tea.Cmd) {
 	if o := a.organisation(org); o != nil {
 		name = o.Name
 	}
-	a.active = &inboxView{org: org, name: name, page: page, key: a.inboxKey(org, page), selected: pos.selected}
+	a.active = &inboxView{org: org, name: name, page: page, key: a.inboxKey(org, page), selected: pos.selected, order: pos.order}
 	m.focus = view.List
 	return m, a.load()
 }
@@ -348,7 +355,7 @@ func (m Model) turnPage(delta int) (Model, tea.Cmd) {
 	v.page, v.key.Page = target, target
 	v.rows, v.status = nil, status{}
 	v.selected, v.opened, v.offset, v.detailOffset = "", "", 0, 0
-	v.corrected = false
+	v.corrected, v.fromBelow = false, false
 	a.remember()
 	if m.focus == view.Object {
 		m.focus = view.List
@@ -403,8 +410,8 @@ type refreshRead struct {
 // failed page reads the page, not only the counters. Healthy: the ticket
 // opened from a notification, the active page, the conversation in the pane
 // or the page of them, the section; from the
-// chooser the directory, the counters (the messages' too, once a list of them
-// was read) and the agents' failed titles.
+// chooser the directory, the counters (the messages' too, where the server has
+// them) and the agents' failed titles.
 func (m Model) refreshPlan() []refreshRead {
 	a := m.app
 	if a.expired {
@@ -421,10 +428,8 @@ func (m Model) refreshPlan() []refreshRead {
 		return []refreshRead{titles}
 	}
 	counters := refreshRead{!a.pending(a.inboxKey("", 1)), a.issueCounters}
-	// The messages' counts are read once a list of them was: the start asks
-	// for none.
 	var messages []refreshRead
-	if len(a.messageCounts) > 0 && a.messagesOn() {
+	if a.messagesOn() {
 		messages = []refreshRead{{!a.pending(a.messagesKey("", 1)), a.issueMessageCounts}}
 	}
 	// The ticket opened from a notification takes R when the pane is
@@ -440,6 +445,10 @@ func (m Model) refreshPlan() []refreshRead {
 		shown = []refreshRead{{a.canRefreshConversation(), a.refreshConversation}}
 	case m.focus != view.Navigation && a.messages != nil:
 		shown = []refreshRead{{!a.pending(a.messages.key), a.retryMessages}}
+	case m.focus == view.Object && a.personSelected():
+		shown = []refreshRead{{!a.pending(a.person.key), a.refreshPerson}}
+	case m.focus != view.Navigation && a.people != nil:
+		shown = []refreshRead{{!a.pending(a.people.key), a.refreshPeople}}
 	}
 	switch {
 	case m.focus != view.Navigation && a.meetingsSection():

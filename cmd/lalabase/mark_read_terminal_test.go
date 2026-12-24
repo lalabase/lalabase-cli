@@ -42,7 +42,7 @@ func startMark(t *testing.T, scenario inboxfixture.Scenario, width uint16, marke
 func openInboxA(t *testing.T, c *terminalProcess, width uint16) {
 	t.Helper()
 	c.expect(t, "the directory and the counters", width, "All organisations", "Nordlicht GmbH", "Südwind AG", "33", "30")
-	c.moveTo(t, keyDown, width, "Nordlicht GmbH", "Notifications", 2)
+	c.moveTo(t, keyDown, width, "Nordlicht GmbH", "Notifications", 3)
 	c.act(t, keyEnter, width, "#1 Benachrichtigung", "Nordlicht GmbH › Notifications · page 1 of 2")
 }
 
@@ -201,14 +201,15 @@ func TestPTYMarkReadFlow(t *testing.T) {
 				}
 			}
 			// The whole run: the start (/me, initialize, tools/list,
-			// /organisations, the counters), A's page 1, three reads of
+			// /organisations, the counters, the counts of messages, N9, the
+			// meetings of either organisation, K7e), A's page 1, three reads of
 			// ticket #6 over REST (the open, comments page 2, attachments
 			// page 2), its booked time (S6, read with the open), the write,
 			// the two reloads.
 			if way := viewWay(f); way != "rest" {
 				t.Fatalf("the ticket went over %q", way)
 			}
-			if n := len(f.Requests()); n != 13 {
+			if n := len(f.Requests()); n != 16 {
 				var lines []string
 				for _, r := range f.Requests() {
 					lines = append(lines, fmt.Sprintf("%s %s %s %v", r.Method, r.Path, r.Tool, r.Args))

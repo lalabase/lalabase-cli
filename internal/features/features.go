@@ -117,6 +117,9 @@ var All = []Feature{
 	// K7b: one meeting, whole, in the object pane; without it the pane
 	// shows the row's facts as in K7a.
 	{Name: "meeting", Spec: api.MeetingRESTSpec, Since: "R8", Capabilities: []string{"meetings.show"}},
+	// K7e: how many meetings an organisation has, for its entry of the
+	// chooser; without it the entry says nothing of it.
+	{Name: "organisation_meetings", Spec: api.OrganisationMeetingsRESTSpec, Since: "API 1.28", Capabilities: []string{"organisation_meetings.list"}},
 	// N1: the person's conversations, the REST way alone.
 	{Name: "conversations", Spec: api.ConversationsRESTSpec, Since: "API 1.18", Capabilities: []string{"conversations.list"}},
 	// N2: one conversation and its posts in the object pane; without it the
@@ -127,6 +130,11 @@ var All = []Feature{
 	{Name: "conversation_read", Spec: api.MarkConversationSpec, Since: "API 1.18", Capabilities: []string{"conversations.read"}},
 	// N4: a reply; without it k does nothing there.
 	{Name: "conversation_reply", Spec: api.PostToConversationSpec, Since: "API 1.18", Capabilities: []string{"conversations.post"}},
+	// P1: the people of all organisations, read only, the REST way alone.
+	{Name: "people", Spec: api.PeopleRESTSpec, Since: "API 1.19", Capabilities: []string{"all_people.list"}},
+	// P2: the card of one person in the object pane; without it the pane shows
+	// what the row says as in P1.
+	{Name: "person", Spec: api.PersonRESTSpec, Since: "API 1.19", Capabilities: []string{"all_people.show"}},
 }
 
 // Report is what one server supports.

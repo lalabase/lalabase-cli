@@ -41,6 +41,15 @@ var MeetingRESTSpec = Spec{
 	MemoryOnly: true,
 }
 
+// OrganisationMeetingsRESTSpec is the meeting list of an organisation across
+// its projects (K7e, the core's API 1.28.0), read for how many there are: the
+// rows are shown nowhere, so nothing of them but their id is relied on.
+var OrganisationMeetingsRESTSpec = Spec{
+	Name: "GET /api/v1/organisations/:organisation_id/meetings", Path: "/api/v1/organisations/:organisation_id/meetings",
+	Required:   []string{"data[].id", "meta.page", "meta.per_page", "meta.total"},
+	MemoryOnly: true,
+}
+
 // MeetingRow is one meeting of a list.
 type MeetingRow struct {
 	ID              string `json:"id"`
@@ -106,22 +115,35 @@ func DecodeMeetingsREST(ans transport.Answer) (MeetingPage, transport.Answer) {
 	return page, ans
 }
 
+// OrganisationMeetingsRESTAnswer sends the read of a page of an
+// organisation's meetings and returns the answer undecoded
+// (DecodeOrganisationMeetingsREST).
+func (a *API) OrganisationMeetingsRESTAnswer(ctx context.Context, organisationID string, page, perPage int) transport.Answer {
+	organisation, ok := segment(organisationID)
+	if !ok {
+		return noSegment(OrganisationMeetingsRESTSpec, "organisation")
+	}
+	query := url.Values{"page": {strconv.Itoa(page)}, "per_page": {strconv.Itoa(perPage)}}
+	return a.c.Get(ctx, withQuery("/api/v1/organisations/"+organisation+"/meetings", query))
+}
+
+// DecodeOrganisationMeetingsREST checks an answer of
+// OrganisationMeetingsRESTAnswer and decodes a new page from it.
+func DecodeOrganisationMeetingsREST(ans transport.Answer) (MeetingPage, transport.Answer) {
+	var page MeetingPage
+	if ans = decode(OrganisationMeetingsRESTSpec, ans, &page); !ans.OK() {
+		return MeetingPage{}, ans
+	}
+	return page, ans
+}
+
 // CheckMeetingPage checks what the spec cannot say about a page: its
 // counts agree with its rows, every row's id comes once, no duration is
 // below zero.
 func CheckMeetingPage(p MeetingPage) error {
 	m := p.Meta
-	switch {
-	case m.Page <= 0:
-		return errors.New("meetings: meta.page is not above zero")
-	case m.PerPage <= 0:
-		return errors.New("meetings: meta.per_page is not above zero")
-	case m.Total < 0:
-		return errors.New("meetings: meta.total is negative")
-	case len(p.Data) > m.PerPage:
-		return errors.New("meetings: more rows than meta.per_page")
-	case len(p.Data) > m.Total:
-		return errors.New("meetings: more rows than meta.total")
+	if err := checkCounts("meetings", m.Page, m.PerPage, m.Total, len(p.Data)); err != nil {
+		return err
 	}
 	for i, row := range p.Data {
 		if row.DurationMinutes != nil && *row.DurationMinutes < 0 {

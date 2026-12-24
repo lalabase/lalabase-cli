@@ -29,6 +29,9 @@ const (
 	keyUp    = "\x1b[A"
 	keyEnter = "\r"
 	keyEsc   = "\x1b"
+	keyRight = "\x1b[C"
+	// In the field of a conversation (N10).
+	keyCtrlJ, keyCtrlO, keyCtrlR, keyCtrlU = "\n", "\x0f", "\x12", "\x15"
 )
 
 func fixtureServer(t *testing.T, scenario inboxfixture.Scenario, opts ...inboxfixture.Option) (*inboxfixture.Fixture, string) {
@@ -128,7 +131,7 @@ func TestPTYInboxFlow(t *testing.T) {
 		t.Run(fmt.Sprintf("%d", width), func(t *testing.T) {
 			c, f := startInbox(t, inboxfixture.Temporary, width)
 			c.expect(t, "the directory and the counters", width, "All organisations", "Nordlicht GmbH", "Südwind AG", "33", "30")
-			c.moveTo(t, keyDown, width, "Nordlicht GmbH", "Notifications", 2)
+			c.moveTo(t, keyDown, width, "Nordlicht GmbH", "Notifications", 3)
 			c.act(t, keyEnter, width, "#1 Benachrichtigung", "Nordlicht GmbH › Notifications · page 1 of 2")
 			if width == 120 {
 				// Highlighting another organisation relabels nothing: the
@@ -194,7 +197,7 @@ func TestPTYInboxExpiresOn401(t *testing.T) {
 	t.Parallel()
 
 	c, _ := startInbox(t, inboxfixture.Unauthorized, 80)
-	c.moveTo(t, keyDown, 80, "Nordlicht GmbH", "Notifications", 2)
+	c.moveTo(t, keyDown, 80, "Nordlicht GmbH", "Notifications", 3)
 	c.act(t, keyEnter, 80, "#1 Benachrichtigung", "Nordlicht GmbH › Notifications")
 	c.act(t, "]", 80, "Session expired. Restart lalabase.")
 	if c.screenShows(80, "Benachrichtigung") || c.screenShows(80, "Nordlicht") || c.screenShows(80, "Anna Albers") {
@@ -223,7 +226,7 @@ func TestPTYInboxShowsTheRateLimitPause(t *testing.T) {
 	t.Parallel()
 
 	c, f := startInbox(t, inboxfixture.RateLimited, 80)
-	c.moveTo(t, keyDown, 80, "Nordlicht GmbH", "Notifications", 2)
+	c.moveTo(t, keyDown, 80, "Nordlicht GmbH", "Notifications", 3)
 	c.act(t, keyEnter, 80, "#1 Benachrichtigung", "Nordlicht GmbH › Notifications")
 	c.act(t, "]", 80, "Rate limited until")
 	c.expect(t, "the retry after the window", 80, "#26 Benachrichtigung")
@@ -281,7 +284,7 @@ func TestPTYInboxInterrupt(t *testing.T) {
 	t.Parallel()
 
 	c, _ := startInbox(t, inboxfixture.Normal, 80)
-	c.moveTo(t, keyDown, 80, "Nordlicht GmbH", "Notifications", 2)
+	c.moveTo(t, keyDown, 80, "Nordlicht GmbH", "Notifications", 3)
 	c.act(t, keyEnter, 80, "#1 Benachrichtigung", "Nordlicht GmbH › Notifications")
 	if err := c.send("\x03"); err != nil {
 		t.Fatal(err)

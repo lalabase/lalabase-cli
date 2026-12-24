@@ -24,6 +24,10 @@ const (
 	// own: TextEntry stays the list's search line wherever it is read.
 	// Its keys are routed as the search line's.
 	FindEntry
+	// Compose is the field of the next message in a conversation (N10): every
+	// printable key is text, Enter sends, and what a letter does elsewhere has
+	// a key with Ctrl. A model is never in it: keyMode finds it in Navigate.
+	Compose
 )
 
 type Action uint8
@@ -97,6 +101,9 @@ func routeKey(mode Mode, key tea.KeyPressMsg) keyAction {
 	}
 	if mode == Dialog || mode == DialogLines {
 		return routeDialog(mode, key)
+	}
+	if mode == Compose {
+		return routeCompose(key)
 	}
 	if mode == TextEntry || mode == FindEntry {
 		switch name {
@@ -236,6 +243,32 @@ func routeDialog(mode Mode, key tea.KeyPressMsg) keyAction {
 	return keyAction{}
 }
 
+// routeCompose names what a key does in the field of a conversation (N10): the
+// pane's keys, those of a dialog's text, and Enter, which sends. Ctrl-S sends
+// too, as in a dialog; Ctrl-U and Ctrl-D are the pages of a keyboard without
+// PgUp and PgDn.
+func routeCompose(key tea.KeyPressMsg) keyAction {
+	switch key.String() {
+	case "enter", "ctrl+s":
+		return keyAction{Kind: Submit}
+	case "shift+enter", "alt+enter", "ctrl+j":
+		return keyAction{Kind: InsertText, Text: "\n"}
+	case "esc":
+		return keyAction{Kind: Back}
+	case "tab":
+		return keyAction{Kind: NextArea}
+	case "ctrl+u":
+		return keyAction{Kind: PageUp}
+	case "ctrl+d":
+		return keyAction{Kind: PageDown}
+	case "ctrl+r":
+		return keyAction{Kind: Refresh}
+	case "ctrl+o":
+		return keyAction{Kind: OpenPage}
+	}
+	return routeDialog(DialogLines, key)
+}
+
 // binding is one action that is active right now: what the key does, and
 // how the help names it. The dispatch and the help read the same list.
 type binding struct {
@@ -321,7 +354,7 @@ func (m Model) bindings(small bool) []binding {
 			return out
 		}
 		out = append([]binding{{Submit, uitext.EnterKey, uitext.SearchHelp}}, out...)
-		if a := m.app; a != nil && ((a.tickets != nil && a.tickets.entry != "") || (a.meetings != nil && a.meetings.entry != "")) {
+		if a := m.app; a != nil && ((a.tickets != nil && a.tickets.entry != "") || (a.meetings != nil && a.meetings.entry != "") || (a.people != nil && a.people.entry != "")) {
 			out = append(out[:2:2], binding{DeleteBack, uitext.BackspaceKey, uitext.DeleteHelp}, out[2])
 		}
 		return out
@@ -338,6 +371,9 @@ func (m Model) bindings(small bool) []binding {
 			out = append(out[:2:2], binding{DeleteBack, uitext.BackspaceKey, uitext.DeleteHelp}, out[2])
 		}
 		return out
+	}
+	if m.composing() {
+		return m.composeBindings(small)
 	}
 	out := []binding{{Quit, uitext.QuitKey, uitext.QuitHelp}, {Interrupt, uitext.InterruptKey, uitext.InterruptHelp}}
 	if small {
@@ -387,7 +423,7 @@ func (m Model) bindings(small bool) []binding {
 	return m.withoutIdleScroll(append(out, binding{Left, uitext.FocusKey, uitext.FocusHelp}))
 }
 
-// refreshBinding is R, when it would read anything.
+// refreshBinding is R, or Ctrl-R beside a field, when it would read anything.
 func (m Model) refreshBinding() []binding {
 	if !m.canRefresh() {
 		return nil
@@ -396,12 +432,18 @@ func (m Model) refreshBinding() []binding {
 	if m.app.anyFailed() {
 		help = uitext.RetryHelp
 	}
-	return []binding{{Refresh, uitext.RefreshKey, help}}
+	key := uitext.RefreshKey
+	if m.composing() {
+		key = uitext.CtrlRKey
+	}
+	return []binding{{Refresh, key, help}}
 }
 
-// shown: something is open in the list pane (an inbox, the messages or the
-// tickets section), so Esc from the chooser has somewhere to go.
-func (a *app) shown() bool { return a.active != nil || a.messages != nil || a.projects != nil }
+// shown: something is open in the list pane (an inbox, the messages, the people
+// or the tickets section), so Esc from the chooser has somewhere to go.
+func (a *app) shown() bool {
+	return a.active != nil || a.messages != nil || a.people != nil || a.projects != nil
+}
 
 func (m Model) chooserBindings() []binding {
 	a := m.app
@@ -418,6 +460,8 @@ func (m Model) chooserBindings() []binding {
 			help = uitext.OpenMeetingsHelp
 		case sectionMessages:
 			help = uitext.OpenMessagesHelp
+		case sectionPeople:
+			help = uitext.OpenPeopleHelp
 		}
 		out = append(out, binding{OpenList, uitext.EnterKey, help})
 	}
@@ -426,6 +470,8 @@ func (m Model) chooserBindings() []binding {
 		switch {
 		case a.messages != nil:
 			help = uitext.MessagesHelp
+		case a.people != nil:
+			help = uitext.PeopleHelp
 		case a.meetingsSection():
 			help = uitext.MeetingsHelp
 		case a.projects != nil:
@@ -488,6 +534,25 @@ func (m Model) listBindings() []binding {
 			}
 		}
 		out = append(out, binding{Back, uitext.EscapeKey, uitext.OrganisationsHelp})
+	case a.people != nil:
+		// P1, P2: the rows, the pages and the search; the pane follows the row,
+		// Enter goes there.
+		v := a.people
+		if len(v.rows) > 1 {
+			out = append(out, binding{Up, uitext.UpDownKey, uitext.SelectHelp}, binding{PageUp, uitext.PageUpDownKey, uitext.MoveHelp})
+		}
+		if v.index(v.selected) >= 0 && a.personOn() {
+			out = append(out, binding{OpenList, uitext.EnterKey, uitext.OpenTicketHelp})
+		}
+		if !v.loading {
+			if v.page > 1 {
+				out = append(out, binding{PrevPage, uitext.PrevPageKey, uitext.PrevPageHelp})
+			}
+			if v.known && v.page < lastPage(v.total, v.perPage) {
+				out = append(out, binding{NextPage, uitext.NextPageKey, uitext.NextPageHelp})
+			}
+		}
+		out = append(out, binding{Search, uitext.SearchKey, uitext.SearchHelp}, binding{Back, uitext.EscapeKey, uitext.OrganisationsHelp})
 	case a.tickets != nil:
 		v := a.tickets
 		if v.isGrouped() {
@@ -577,7 +642,8 @@ func (m Model) objectBindings() []binding {
 		}
 		out = append(out, binding{Back, uitext.EscapeKey, uitext.CloseHelp})
 	case a.messages != nil:
-		// The conversation (N2), or the facts of the selected one (N1).
+		// The conversation (N2), or the facts of the selected one (N1), where no
+		// field has the keys (composeBindings).
 		d := m.shownConversation()
 		if d != nil || a.messages.index(a.messages.selected) >= 0 {
 			out = append(out, binding{Up, uitext.UpDownKey, uitext.ScrollHelp}, binding{PageUp, uitext.PageUpDownKey, uitext.PageScrollHelp})
@@ -585,15 +651,20 @@ func (m Model) objectBindings() []binding {
 		if d != nil && a.deps.Launcher != nil && d.hasFiles() {
 			out = append(out, binding{NextArea, uitext.TabKey, uitext.NextFileHelp})
 		}
-		if _, _, ok := m.fileTarget(); ok {
+		if m.fileMarked() {
 			out = append(out, binding{OpenList, uitext.EnterKey, uitext.OpenFileHelp})
 		}
-		out = append(append(out, m.pageBinding()...), m.replyBinding()...)
+		out = append(out, m.pageBinding()...)
 		help := uitext.ListHelp
 		if a.openedFromInbox() {
 			help = uitext.InboxHelp
 		}
 		out = append(out, binding{Back, uitext.EscapeKey, help})
+	case a.people != nil:
+		if a.people.index(a.people.selected) >= 0 {
+			out = append(out, binding{Up, uitext.UpDownKey, uitext.ScrollHelp}, binding{PageUp, uitext.PageUpDownKey, uitext.PageScrollHelp})
+		}
+		out = append(out, binding{Back, uitext.EscapeKey, uitext.ListHelp})
 	case a.tickets != nil:
 		out = append(out, m.ticketBindings()...)
 		help := uitext.ListHelp
@@ -695,21 +766,17 @@ func (m Model) ticketBindings() []binding {
 	return append(out, binding{PageUp, uitext.PageUpDownKey, uitext.PageScrollHelp})
 }
 
-// pageBinding is w where it acts: the pane shows a ticket, a meeting or a
-// conversation whose page can be opened (pageTarget).
+// pageBinding is w, or Ctrl-O beside a field, where it acts: the pane shows a
+// ticket, a meeting or a conversation whose page can be opened (pageTarget).
 func (m Model) pageBinding() []binding {
 	if _, ok := m.pageTarget(); !ok {
 		return nil
 	}
-	return []binding{{OpenPage, uitext.OpenPageKey, uitext.OpenPageHelp}}
-}
-
-// replyBinding is k on a conversation, where it acts (N4).
-func (m Model) replyBinding() []binding {
-	if _, ok := m.replyTarget(); !ok {
-		return nil
+	key := uitext.OpenPageKey
+	if m.composing() {
+		key = uitext.CtrlOKey
 	}
-	return []binding{{AddComment, uitext.AddCommentKey, uitext.ReplyHelp}}
+	return []binding{{OpenPage, key, uitext.OpenPageHelp}}
 }
 
 // writeBindings are the keys that write on the ticket in the pane, each

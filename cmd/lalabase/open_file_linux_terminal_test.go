@@ -107,10 +107,11 @@ func TestPTYOpenFromAConversationHandsTheAddressesToTheOpener(t *testing.T) {
 			t.Fatalf("args %q, want one argument %q", got, want)
 		}
 	}
-	c.act(t, "w", 120, "Sent the conversation to the browser")
+	c.act(t, keyCtrlO, 120, "Sent the conversation to the browser")
 	handed(page)
 	c.act(t, keyTab, 120, "> test_document.pdf")
 	c.act(t, keyEnter, 120, "Sent test_document.pdf to the browser")
 	handed(page + "/posts/00000000-0000-4000-8000-000000000133/files/00000000-0000-4000-8000-000000000139")
+	c.act(t, keyEsc, 120, "> Angebot Relaunch", "esc organisations")
 	c.quit(t)
 }

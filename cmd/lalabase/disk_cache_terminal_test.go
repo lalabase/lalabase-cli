@@ -94,7 +94,7 @@ func (c *terminalProcess) noticeGone(t *testing.T, width uint16, notice string, 
 
 // Two runs on one home: the second shows the inbox and the ticket from
 // disk at once while the slow reloads are out, then fresh; the start of
-// the second run asks /me again and makes the same five requests.
+// the second run asks /me again and makes the same six requests.
 func TestPTYDiskCacheRestartFlow(t *testing.T) {
 	t.Parallel()
 
@@ -131,8 +131,9 @@ func TestPTYDiskCacheRestartFlow(t *testing.T) {
 			c.finish(t, 0)
 			first := len(f.Requests())
 			// The ticket opened from the notification reads its booked
-			// time beside it (S6): one request more than before.
-			if first != 8 {
+			// time beside it (S6), the start the counts of messages (N9)
+			// and the meetings of either organisation (K7e).
+			if first != 11 {
 				t.Fatalf("%d requests in the first run", first)
 			}
 			// Since S6 the ticket's booked time is one entry more.
@@ -146,7 +147,7 @@ func TestPTYDiskCacheRestartFlow(t *testing.T) {
 				t.Fatalf("/me was asked %d times", n)
 			}
 			c.expect(t, "the directory and the counters", width, "All organisations", "Nordlicht GmbH", "Südwind AG", "33", "30")
-			c.moveTo(t, keyDown, width, "Nordlicht GmbH", "Notifications", 2)
+			c.moveTo(t, keyDown, width, "Nordlicht GmbH", "Notifications", 3)
 			c.act(t, keyEnter, width, "Cached", "#1 Benachrichtigung", "Nordlicht GmbH › Notifications · page 1 of 2")
 			c.noticeGone(t, width, "Cached", "#1 Benachrichtigung", "page 1 of 2")
 			openRow6Details(t, c, width)
@@ -178,7 +179,7 @@ func TestPTYDiskCacheRestartFlow(t *testing.T) {
 			// The second run made the same requests as the first: the disk
 			// added none and saved none (every cached page is reloaded
 			// once, the booked time read again with the open).
-			if n := len(f.Requests()) - first; n != 8 {
+			if n := len(f.Requests()) - first; n != first {
 				var lines []string
 				for _, r := range f.Requests()[first:] {
 					lines = append(lines, fmt.Sprintf("%s %s %s %v", r.Method, r.Path, r.Tool, r.Args))
@@ -268,7 +269,7 @@ func TestPTYDiskCache401ClearsTheDirectory(t *testing.T) {
 	before := len(f.Requests())
 	c = startDisk(t, inboxfixture.Unauthorized, width, url, home)
 	c.expect(t, "the directory and the counters", width, "All organisations", "Nordlicht GmbH", "33", "30")
-	c.moveTo(t, keyDown, width, "Nordlicht GmbH", "Notifications", 2)
+	c.moveTo(t, keyDown, width, "Nordlicht GmbH", "Notifications", 3)
 	if err := c.send(keyEnter); err != nil {
 		t.Fatal(err)
 	}

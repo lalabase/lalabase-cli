@@ -50,6 +50,16 @@ func (h *harness) marked() (name string, inSight bool) {
 	return name, inSight
 }
 
+// entersFile: Enter opens a file now, and the help says so.
+func (h *harness) entersFile() bool {
+	h.t.Helper()
+	offered := h.offers(OpenList) || h.offers(Submit) && h.m.fileMarked()
+	if said := strings.Contains(strings.Join(strings.Fields(h.helpText()), " "), "enter open file"); said != offered {
+		h.t.Fatalf("enter opens a file: %v, the help: %q", offered, h.helpText())
+	}
+	return offered
+}
+
 // tabTo presses Tab and says which file has the mark then; it must be in sight.
 func (h *harness) tabTo() string {
 	h.t.Helper()
@@ -71,12 +81,12 @@ func TestWOpensTheConversationShownInTheBrowser(t *testing.T) {
 	if !h.offers(OpenPage) || !strings.Contains(helpText(h.m), "open in browser") {
 		t.Fatalf("w is not offered: %q", helpText(h.m))
 	}
-	if got := h.actionsOf(); len(got) == 0 || got[0] != "w open in browser" {
-		t.Fatalf("actions %q", got)
+	if !strings.Contains(h.helpText(), "ctrl+o open in browser") {
+		t.Fatalf("help %q", h.helpText())
 	}
 	// The pane's conversation, not the row under the list's cursor.
 	h.m.app.messages.selected = talkAlone
-	cmd := h.press("w")
+	cmd := h.openPage()
 	want := launch.Page{Kind: launch.ConversationPage, Org: orgA, ID: talkOffer}
 	if calls := f.pages(); len(calls) != 1 || calls[0] != want {
 		t.Fatalf("pages %+v", calls)
@@ -84,7 +94,7 @@ func TestWOpensTheConversationShownInTheBrowser(t *testing.T) {
 	if got := h.status(); got != "Opening the conversation in the browser…" {
 		t.Fatalf("status %q", got)
 	}
-	h.press("w")
+	h.openPage()
 	if n := len(f.pages()); n != 1 || h.offers(OpenPage) {
 		t.Fatalf("%d opens, offered %v", n, h.offers(OpenPage))
 	}
@@ -104,7 +114,7 @@ func TestWTakesTheConversationsOwnOrganisation(t *testing.T) {
 	h := newMessagesHarness(t)
 	f := h.withLauncher()
 	h.openTalk("", talkHostile)
-	h.drive(h.press("w"))
+	h.drive(h.openPage())
 	want := launch.Page{Kind: launch.ConversationPage, Org: orgB, ID: talkHostile}
 	if calls := f.pages(); len(calls) != 1 || calls[0] != want {
 		t.Fatalf("pages %+v", calls)
@@ -121,7 +131,7 @@ func TestTheBrowserIsReachedThroughTheInboxDoor(t *testing.T) {
 	h.aboutTalks(talkOffer)
 	h.drive(h.throughTheDoor("", 0))
 	h.m.app.messages.rows = nil
-	h.drive(h.press("w"))
+	h.drive(h.openPage())
 	if calls := f.pages(); len(calls) != 1 || calls[0] != (launch.Page{Kind: launch.ConversationPage, Org: orgA, ID: talkOffer}) {
 		t.Fatalf("pages %+v", calls)
 	}
@@ -153,7 +163,7 @@ func TestWNeedsTheConversationInThePane(t *testing.T) {
 	if h.offers(OpenPage) {
 		t.Fatal("w is offered without the messages")
 	}
-	h.drive(h.press("w"))
+	h.drive(h.openPage())
 	if calls := f.pages(); len(calls) != 0 {
 		t.Fatalf("pages %+v", calls)
 	}
@@ -168,7 +178,7 @@ func TestTheBrowsersAnswerStandsWithItsConversation(t *testing.T) {
 	f := h.withLauncher()
 	f.openKind = launch.NoOpener
 	h.openTalk(orgA, talkOffer)
-	h.drive(h.press("w"))
+	h.drive(h.openPage())
 	if got := h.status(); got != "No browser can be opened here" {
 		t.Fatalf("status %q", got)
 	}
@@ -177,7 +187,7 @@ func TestTheBrowsersAnswerStandsWithItsConversation(t *testing.T) {
 		t.Fatalf("beside another conversation: %q", got)
 	}
 	f.openKind = launch.NotHandedOver
-	h.drive(h.press("w"))
+	h.drive(h.openPage())
 	if got := h.status(); got != "The page's address did not pass its check" {
 		t.Fatalf("status %q", got)
 	}
@@ -191,7 +201,7 @@ func TestTabMarksAFileOfAMessageAndEnterOpensIt(t *testing.T) {
 	f := h.withLauncher()
 	h.openTalk(orgA, talkOffer)
 	reads := len(h.f.talkReads())
-	if h.offers(OpenList) {
+	if h.entersFile() {
 		t.Fatal("enter is offered without a marked file")
 	}
 	h.drive(h.press("enter"))
@@ -204,7 +214,7 @@ func TestTabMarksAFileOfAMessageAndEnterOpensIt(t *testing.T) {
 	if got := h.tabTo(); got != "test_document.pdf" {
 		t.Fatalf("marked %q", got)
 	}
-	if !h.offers(OpenList) || !strings.Contains(helpText(h.m), "enter open file") {
+	if !h.entersFile() {
 		t.Fatalf("enter is not offered: %q", helpText(h.m))
 	}
 	cmd := h.press("enter")
@@ -220,7 +230,7 @@ func TestTabMarksAFileOfAMessageAndEnterOpensIt(t *testing.T) {
 		t.Fatal("tab is not offered while the browser is asked")
 	}
 	h.press("enter")
-	h.press("w")
+	h.openPage()
 	if n := len(f.opened()) + len(f.pages()); n != 1 {
 		t.Fatalf("%d opens at once", n)
 	}
@@ -248,7 +258,7 @@ func TestTabNeedsAFileAndALauncher(t *testing.T) {
 	if h.offers(NextArea) {
 		t.Fatalf("without a file: %q", helpText(h.m))
 	}
-	if got := h.tabTo(); got != "" || h.offers(OpenList) {
+	if got := h.tabTo(); got != "" || h.entersFile() {
 		t.Fatalf("marked %q", got)
 	}
 	// No id, an empty one, or a file on a system entry, which the pane does
@@ -263,14 +273,15 @@ func TestTabNeedsAFileAndALauncher(t *testing.T) {
 	if h.offers(NextArea) {
 		t.Fatalf("with files nobody can open: %q", helpText(h.m))
 	}
-	if got := h.tabTo(); got != "" || h.offers(OpenList) {
+	if got := h.tabTo(); got != "" || h.entersFile() {
 		t.Fatalf("marked %q", got)
 	}
 }
 
 // Tab begins with what is in sight and goes on from the mark, round the files
-// the pane holds. A mark the person scrolled away from is no start: the next
-// Tab begins with what is in sight again.
+// the pane holds and by way of the field of the next message. A mark the person
+// scrolled away from is no start: the next Tab begins with what is in sight
+// again.
 func TestTabGoesFromWhatIsInSight(t *testing.T) {
 	t.Parallel()
 
@@ -280,10 +291,10 @@ func TestTabGoesFromWhatIsInSight(t *testing.T) {
 	h.openTalk(orgA, talkUntitled)
 	h.feed(tea.WindowSizeMsg{Width: 120, Height: 24})
 	var got []string
-	for range 5 {
+	for range 7 {
 		got = append(got, h.tabTo())
 	}
-	if want := []string{"file 25.txt", "file 27.txt", "file 3.txt", "file 12.txt", "file 25.txt"}; !slices.Equal(got, want) {
+	if want := []string{"file 25.txt", "file 27.txt", "", "file 25.txt", "file 27.txt", "", "file 25.txt"}; !slices.Equal(got, want) {
 		t.Fatalf("marked %q", got)
 	}
 	h.up()
@@ -518,14 +529,14 @@ func TestTabStopsAtTheFilesThatCanBeOpened(t *testing.T) {
 	})
 	h.openTalk(orgA, talkUntitled)
 	var got, posts []string
-	for range 4 {
+	for range 5 {
 		got = append(got, h.tabTo())
 		h.drive(h.press("enter"))
 	}
 	for _, o := range f.opened() {
 		posts = append(posts, o.file.Post+" "+o.file.ID+" "+o.file.Name)
 	}
-	if want := []string{"one.txt", "two.txt", "one elsewhere.txt", "one.txt"}; !slices.Equal(got, want) {
+	if want := []string{"one.txt", "two.txt", "one elsewhere.txt", "", "one.txt"}; !slices.Equal(got, want) {
 		t.Fatalf("marked %q", got)
 	}
 	want := []string{
@@ -554,8 +565,8 @@ func TestAMarkGoesWithItsFile(t *testing.T) {
 		page.Data[1].Files, page.Data[1].WithdrawnFiles = nil, 1
 		return page
 	}())
-	if name, _ := h.marked(); name != "" || h.offers(OpenList) {
-		t.Fatalf("mark %q, enter offered %v", name, h.offers(OpenList))
+	if name, _ := h.marked(); name != "" || h.entersFile() {
+		t.Fatalf("mark %q, enter offered %v", name, h.entersFile())
 	}
 	h.drive(h.press("enter"))
 	if len(f.opened()) != 0 {
@@ -593,10 +604,10 @@ func TestAReplyAtTheEndTakesTheMarkAway(t *testing.T) {
 		h := newReadingHarness(t)
 		h.withLauncher()
 		h.openTalk(orgA, talkOffer)
-		h.tabTo()
 		h.m.app.conversation.below = below
-		h.writeReply("Thursday")
-		h.drive(h.press("ctrl+s"))
+		out := h.reply("Thursday")
+		h.tabTo()
+		h.drive(out)
 		if len(h.f.replies()) != 1 {
 			t.Fatal("no reply went out")
 		}
@@ -604,8 +615,8 @@ func TestAReplyAtTheEndTakesTheMarkAway(t *testing.T) {
 		if below {
 			want = "test_document.pdf"
 		}
-		if name, _ := h.marked(); name != want || h.offers(OpenList) != below {
-			t.Errorf("messages below %v: marked %q, enter offered %v", below, name, h.offers(OpenList))
+		if name, _ := h.marked(); name != want || h.entersFile() != below {
+			t.Errorf("messages below %v: marked %q, enter offered %v", below, name, h.entersFile())
 		}
 	}
 }

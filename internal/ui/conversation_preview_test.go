@@ -240,7 +240,7 @@ func TestAPreviewFollowsItsRow(t *testing.T) {
 	rows[0].LastPostAt = "2026-01-04T08:00:00Z"
 	h.serveConversations(map[string][]api.ConversationRow{orgA: rows})
 	h.f.setTalk(nil, longTalk(120))
-	h.drive(h.press("R"))
+	h.drive(h.refresh())
 	seen := h.f.talkReads()
 	next := h.feed(gateway.Due{Session: h.m.app.session, Token: h.m.app.previewToken})
 	for len(next) > 0 {
@@ -466,7 +466,7 @@ func TestALaterEntryIsLookedForOnce(t *testing.T) {
 	}
 	h.drive(h.press("esc"))
 	rows[0].LastPostAt, rows[0].Unread = lateEntry, 2
-	h.drive(h.press("R"))
+	h.drive(h.refresh())
 	h.previewDue()
 	if got := h.newReads(&seen); len(got) != 0 {
 		t.Errorf("the list names the entry the head did: read %q", got)
@@ -528,7 +528,7 @@ func TestALaterEntryIsNotForgotten(t *testing.T) {
 	h.openTalk(orgA, talkOffer)
 	h.f.setTalk(laterHead(t), nil)
 	seen := h.f.talkReads()
-	refresh, _ := h.press("R")().(tea.BatchMsg)
+	refresh, _ := h.refresh()().(tea.BatchMsg)
 	h.press("esc")
 	h.drive(refresh[1]) // the posts first
 	h.drive(refresh[0])
@@ -637,7 +637,7 @@ func TestReadElsewhereBesideItsPreview(t *testing.T) {
 		h.previewDue()
 		h.f.reading.positions[talkOffer] = 4
 		seen := h.f.talkReads()
-		h.drive(h.press("R"))
+		h.drive(h.refresh())
 		if !fast {
 			h.previewDue()
 			if h.m.app.messages.rows[0].Unread != 0 || strings.Contains(h.talkText(), "new") {
@@ -696,15 +696,15 @@ func TestReadElsewhereWithoutATitle(t *testing.T) {
 	for i := range 2 {
 		// The list knows of it first.
 		list(0)
-		h.drive(h.press("R"))
+		h.drive(h.refresh())
 		h.previewDue()
 		if !strings.Contains(h.talkText(), "2 new") {
 			t.Fatalf("%d: an old head without its line", i)
 		}
 		h.f.setTalk(head(0), nil)
-		h.drive(h.press("R"))
+		h.drive(h.refresh())
 		h.previewDue()
-		h.drive(h.press("R"))
+		h.drive(h.refresh())
 		h.previewDue()
 		if strings.Contains(h.talkText(), "new") {
 			t.Fatalf("%d: read elsewhere\n%s", i, h.talkText())
@@ -712,7 +712,7 @@ func TestReadElsewhereWithoutATitle(t *testing.T) {
 		// Unread again, under the same entry.
 		list(2)
 		h.f.setTalk(head(2), nil)
-		h.drive(h.press("R"))
+		h.drive(h.refresh())
 		h.previewDue()
 		if !strings.Contains(h.talkText(), "2 new") {
 			t.Fatalf("%d: unread again\n%s", i, h.talkText())
@@ -738,7 +738,7 @@ func TestAListThatSaysOtherwiseHasTheHeadRead(t *testing.T) {
 		h.serveConversations(map[string][]api.ConversationRow{orgA: rows})
 		h.f.setTalk(func(string) transport.Answer { return headAnswer(head) }, nil)
 		seen := h.f.talkReads()
-		h.drive(h.press("R"))
+		h.drive(h.refresh())
 		h.previewDue()
 		if got := h.newReads(&seen); !slices.Equal(got, []string{"head " + talkOffer}) {
 			t.Errorf("%s: read %q", name, got)
@@ -762,11 +762,12 @@ func TestAListAndAHeadThatDisagree(t *testing.T) {
 	}, nil)
 	h.serveConversations(map[string][]api.ConversationRow{orgA: conversationRows(t, orgA)})
 	h.openMessages("") // its page is the counts' too
+	lists := len(h.f.conversationReads())
 	for range 5 {
 		h.previewDue()
 	}
-	if heads := len(h.f.talkReads()) - 1; heads > 2 || len(h.f.conversationReads()) > 3 {
-		t.Errorf("read %q and %d times the list", h.f.talkReads(), len(h.f.conversationReads()))
+	if heads := len(h.f.talkReads()) - 1; heads > 2 || len(h.f.conversationReads())-lists > 2 {
+		t.Errorf("read %q and %d times the list", h.f.talkReads(), len(h.f.conversationReads())-lists)
 	}
 }
 
@@ -777,6 +778,7 @@ func TestTheAgentsLeaveWhatIsReadAlone(t *testing.T) {
 
 	h := newMessagesHarness(t)
 	h.withWatcher(agentOn(6, agents.Working, h.now))
+	h.setToken(boolPtr(true)) // beside a field A is a letter
 	h.openTalk(orgA, talkOffer)
 	h.press("A")
 	rows := conversationRows(t, orgA)
@@ -804,7 +806,7 @@ func TestRReadsAFailedHeadOfAReadConversation(t *testing.T) {
 	}
 	h.f.setTalk(heads, nil)
 	seen := h.f.talkReads()
-	h.drive(h.press("R"))
+	h.drive(h.refresh())
 	h.previewDue()
 	if got := h.newReads(&seen); !slices.Equal(got, []string{"head " + talkUntitled}) || h.paneNotice() != "" {
 		t.Errorf("read %q, %q", got, h.paneNotice())
@@ -841,7 +843,7 @@ func TestThePaneFollowsTheNameOfItsRow(t *testing.T) {
 	rows := conversationRows(t, orgA)
 	rows[2].Title = strPtr("Neuer Name")
 	h.serveConversations(map[string][]api.ConversationRow{orgA: rows})
-	h.drive(h.press("R"))
+	h.drive(h.refresh())
 	if got := h.m.objectColumn().Title.String(); got != "Neuer Name" {
 		t.Errorf("the pane is named %q", got)
 	}

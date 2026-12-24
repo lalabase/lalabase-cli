@@ -122,19 +122,11 @@ func DecodeConversationsREST(ans transport.Answer) (ConversationPage, transport.
 // counts agree with its rows, every id comes once, nothing counts below zero.
 func CheckConversationPage(p ConversationPage) error {
 	m := p.Meta
-	switch {
-	case m.Page <= 0:
-		return errors.New("conversations: meta.page is not above zero")
-	case m.PerPage <= 0:
-		return errors.New("conversations: meta.per_page is not above zero")
-	case m.Total < 0:
-		return errors.New("conversations: meta.total is negative")
-	case m.Unread < 0:
+	if err := checkCounts("conversations", m.Page, m.PerPage, m.Total, len(p.Data)); err != nil {
+		return err
+	}
+	if m.Unread < 0 {
 		return errors.New("conversations: meta.unread_conversations is negative")
-	case len(p.Data) > m.PerPage:
-		return errors.New("conversations: more rows than meta.per_page")
-	case len(p.Data) > m.Total:
-		return errors.New("conversations: more rows than meta.total")
 	}
 	for i, row := range p.Data {
 		if row.Unread < 0 || (row.LastMessage != nil && row.LastMessage.FilesCount < 0) {

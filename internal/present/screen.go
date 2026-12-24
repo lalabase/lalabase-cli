@@ -71,6 +71,10 @@ type Column struct {
 	// entry per line; nil for none. The view draws it only where the pane
 	// is wide enough (view.MetaFits), and it does not scroll.
 	Meta []MetaLine
+	// Foot are the lines that stay at the bottom of a text's pane, under a rule
+	// of their own, and do not scroll: the field of the next message (N10);
+	// nil for none.
+	Foot []MetaLine
 	// Switch stands in the frame's top border after the title: a key and
 	// the modes of the list (C11), or nothing.
 	Switch *ModeSwitch
@@ -83,7 +87,8 @@ type ModeSwitch struct {
 	Key, Modes, Active Inline
 }
 
-// MetaLine is one line of the meta bar: a label or a value, in its style.
+// MetaLine is one line of the meta bar or of a foot: a label or a value, in its
+// style.
 // Lead, when set, stands before the text in a style of its own: the glyph
 // of an agent's state (C9b), one cell.
 type MetaLine struct {

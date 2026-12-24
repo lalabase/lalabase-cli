@@ -55,8 +55,9 @@ const (
 	// conversation's), background work with a
 	// budget of its own (PreviewBudget), before the other background work.
 	Preview
-	// Background: other background work, with BackgroundBudget; no
-	// caller sends it today but through idle work, whose window it is.
+	// Background: other background work, with BackgroundBudget: how many
+	// meetings the organisations of a long directory have (K7e). Idle work
+	// shares its window.
 	Background
 	// Idle: work nobody looks at yet (C9b), after every background job and
 	// within IdleShare of the budget. It stays the last priority: highest

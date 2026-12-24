@@ -1,7 +1,7 @@
 <h1 align="center">Lalabase CLI</h1>
 
 <p align="center">
-  <strong>Your Lalabase tickets in the terminal, and Claude Code one key away.</strong>
+  <strong>Tickets, messages and meetings from Lalabase in your terminal, and Claude Code one key away.</strong>
 </p>
 
 <p align="center">
@@ -11,90 +11,77 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/interface.png" width="900" alt="The interface in three panes: organisations with unread counts and the running agents on the left, a project's tickets in the middle, the open ticket on the right with its description, comments, attachments and a bar of facts. One agent is waiting for you on the open ticket.">
+  <img src="docs/images/interface.png" width="900" alt="The interface in three panes. On the left the organisations, each with its notifications, messages, tickets and meetings and the number of unread ones, and below them two running agents. In the middle the tickets of a project with their status. On the right the selected ticket with its description, comments and attachments; its agent is waiting for you.">
 </p>
 
-`lalabase` is a full-screen terminal client for
-[Lalabase](https://github.com/lalabase/lalabase), the self-hosted project
-tool for software teams and their clients. It is for developers who live in
-the terminal: read your notifications, go through tickets, answer, book your time,
-and hand a ticket to [Claude Code](https://claude.com/claude-code) without
-opening the browser.
+[Lalabase](https://github.com/lalabase/lalabase) is a self-hosted project tool
+for software teams and their clients. `lalabase` is its full-screen client for
+the terminal, made for developers: see what is new in all your organisations,
+read a ticket, answer, book your time, and let
+[Claude Code](https://claude.com/claude-code) work on it, without opening the
+browser.
 
-The picture shows the real program with invented data.
+## What you can do
 
-## What it is good for
+**See what waits for you.** The left pane lists your organisations and counts
+what is unread in each. "All organisations" has one list of all your
+notifications and one of all your messages.
 
-* **Working through your notifications.** The unread ones of all your
-  organisations, with counts. Open the ticket a notification names, mark it
-  as read with one key.
-* **Reading tickets quickly.** Move through a project's list and the ticket
-  appears beside it, with its comments and attachments. Search, or group the
-  list by status.
-* **Answering and booking without a context switch.** `k` writes a comment
-  or answers a message, `b` books time on the ticket.
-* **Handing a ticket to an agent.** `x` starts Claude Code beside the ticket,
-  with the ticket as its task and the folder you assigned to that project.
-* **Keeping track of several agents.** The client shows which agent is
-  working, which waits for your approval and which has finished, across all
-  your organisations. One key jumps to an agent or starts it again.
+**Work on tickets.** Move through a project's list and each ticket appears
+beside it, with comments and attachments. Search the list or group it by
+status, find a word in a ticket and all its comments, write a comment (`k`),
+book time for today (`b`).
 
-## How it fits with Lalabase
+**Hand a ticket to Claude Code.** `x` starts Claude Code with the ticket as its
+task, in the folder you chose for the project. You see which agents work, which
+wait for you and which are done, in every organisation, and `x` takes you back
+to one.
 
-The CLI is a second way into your Lalabase server, not a replacement for it.
-Your data stays on the server, and you still need the web app for everything
-but the daily work on tickets.
+**Write messages.** Conversations open like a chat: what is new is marked, and
+the field for your answer is always there. `Enter` sends.
 
-| | Web app | CLI |
+<p align="center">
+  <img src="docs/images/messages.png" width="900" alt="A conversation. On the left the list of conversations with their last message, on the right the open one: a line marks two new messages, one of them has a file, and in the field at the bottom an answer of two lines is being written.">
+</p>
+
+**Read meetings.** Summary, notes and transcript of every meeting in a project,
+with a search over all of it.
+
+**Look people up.** Everybody your organisations know in one list: function,
+company, email, phone, notes and the last contact.
+
+The pictures show the real program with invented data.
+
+## What stays in the web app
+
+The client covers the daily work, not all of Lalabase.
+
+| | In the terminal | In the web app only |
 |---|---|---|
-| Notifications, reading tickets, comments | yes | yes |
-| Booking time on a ticket | yes | yes, for today |
-| Creating tickets, changing status, title or assignee | yes | not yet |
-| Boards, time reports, exports | yes | no |
-| Meetings of a project: list and search | yes | yes |
-| Reading a meeting's summary, notes and transcript | yes | yes |
-| Your messages: the list of conversations with what is unread | yes | yes |
-| Reading a conversation, from the list or from its notification, marked as read as you go | yes | yes |
-| Answering in a conversation, in plain text | yes | yes |
-| Starting a conversation | yes | not yet |
-| Docs, the AI assistant | yes | no |
-| Clients, roles, settings, administration | yes | no |
-| Starting and watching Claude Code on a ticket | no | yes |
+| Tickets | read, comment, book time for today | create; change status, title, assignee; edit or delete a comment |
+| Messages | read, answer | start a conversation, send files |
+| Meetings, people | read | add, change |
+| Files and pictures | names and sizes; `Enter` opens one in your browser | upload |
+| Everything else | | boards, documents, reports, AI assistant, settings |
 
-The core's [MCP server](https://github.com/lalabase/lalabase#what-it-does)
-lets an agent reach Lalabase. The CLI adds the part a person needs around it:
-it starts the agent on the right ticket and in the right folder, and shows
-what it is doing.
-
-## What it does not do
-
-* **No scripting yet.** The client is an interactive program. There is no
-  JSON or plain text output, and in a pipe it stops with an error.
-* **No ticket management yet.** You cannot create a ticket, or change its
-  status, title or assignee. A comment cannot be edited or deleted.
-* **Plain text comments only**, and no uploads.
-* **No images in the terminal.** A file opens in your browser, which uses
-  its own login. The client downloads nothing.
-* **No offline mode.** Pages you have seen are shown at once from a cache,
-  but every start needs the server.
-* **Meetings are read only**, and never written to disk: they are read
-  again in every session. Messages between people are never written to disk
-  either.
+* **Plain text only** in comments (up to 10,000 characters) and messages (up to
+  1,000).
+* **No scripting yet.** It is an interactive program without JSON or plain
+  output; in a pipe it stops with an error.
+* **No offline mode.** Every start needs the server.
 * **Claude Code only.** `x` starts no other agent.
-* **No Windows.** Release builds cover macOS and Linux. Opening panes and
-  jumping to them works in iTerm on macOS; elsewhere Claude Code takes over
-  the terminal until it ends.
+* **No Windows.** Agents get a pane of their own in iTerm on macOS; elsewhere
+  Claude Code takes over the terminal until it ends.
 
-What you see also depends on your server and your token: a key is offered
-only when the server supports it and the token may use it. With a read-only
-token you can read everything but `r`, `b` and `k` are gone.
+What you see also depends on your server's version and on your token. A key is
+offered only where it works; with a read-only token `r`, `b`, `k` and the
+message field are gone.
 
 ## Getting started
 
-You need a Lalabase server, self-hosted or hosted, with an access token you
-created in Lalabase. You also need [Go 1.27](https://go.dev/dl/) or newer,
-since there is no prebuilt release yet, and for `x`
-[Claude Code](https://claude.com/claude-code) on your `PATH`.
+You need a Lalabase server, an access token you created there, and
+[Go 1.27](https://go.dev/dl/) or newer, since there is no prebuilt release yet.
+For `x` you also need `claude` on your `PATH`.
 
 **1. Build it.**
 
@@ -105,16 +92,16 @@ go build ./cmd/lalabase
 mv lalabase /usr/local/bin/    # or any folder on your PATH
 ```
 
-**2. Connect it.** If Claude Code already has your Lalabase server, take it
-from there. The command lists what it finds, asks which entry to use and
-checks the token first:
+**2. Connect it.** If Claude Code already knows your Lalabase server, take the
+address and the token from there. The command shows what it finds and asks which
+one to use:
 
 ```sh
 lalabase auth import
 ```
 
-Otherwise create `~/.config/lalabase/config.toml`, readable by you alone
-(`chmod 600`, and `chmod 700` for its folder), or the client refuses it:
+Otherwise write `~/.config/lalabase/config.toml` yourself. It must be readable
+by you alone (`chmod 600`, its folder `chmod 700`), or the client refuses it:
 
 ```toml
 [profiles.default]
@@ -129,51 +116,78 @@ lalabase auth status    # who the token belongs to, what the server supports
 lalabase                # open the interface
 ```
 
-It needs a UTF-8 locale and a terminal of at least 24 columns and 8 rows.
-Two columns start at 80, three at 120.
+The terminal needs a UTF-8 locale and at least 50 columns by 12 rows. From 80
+columns you get two panes, from 120 three.
 
-To see it without a server, use the
+**4. Tell it where your projects are,** so that `x` starts Claude Code in the
+right folder. Without an entry it is the folder you started `lalabase` in. The
+project's id is in its address in the web app:
+
+```toml
+[profiles.default.folders]
+00000000-0000-4000-8000-000000000031 = "~/dev/webshop"
+```
+
+No server at hand? Try the interface with the
 [stand-in server](docs/reference.md#trying-the-interface-without-a-server).
 
 ## Keys
 
-The help line at the bottom always names the keys that work right now.
+You need not learn them: the line at the bottom always names the keys that work
+right now.
 
-| Key | Action |
+| Everywhere | |
 |---|---|
-| `↑` `↓` / `Enter` / `Esc` | move / open / go back |
-| `←` `→` | move between panes |
-| `/` | search the ticket or meeting list; in a meeting, find in the section shown; in a ticket, in its text and every page of comments |
-| `n` `N` | next and previous hit of the find |
-| `g` | group the list by status |
+| `↑` `↓`, `Enter`, `Esc` | move, open, go back |
+| `←` `→` | change the pane |
+| `/`, then `n` `N` | search tickets, meetings or people; find in the open ticket or meeting |
 | `[` `]` | previous and next page |
-| `Tab` | description, comments, attachments of a ticket; summary, notes, transcript of a meeting; the next file of a conversation |
-| `e` | read a long text whole, or fold a group |
-| `R` | refresh what is shown |
-| `r` | mark a notification as read |
-| `k` | write a comment, or a reply in a conversation |
-| `b` | book time |
-| `w` | open the ticket, meeting or conversation in the browser |
-| `x` | start Claude Code on the ticket, or jump back to its agent |
-| `A` | show the agents |
-| `d` | remove an agent |
+| `Tab` | next section of a ticket or a meeting |
+| `R` | read again |
+| `w` | open the page in the browser |
+| `A` | go to the agents |
 | `q` | quit |
+
+| On a ticket | |
+|---|---|
+| `k` | write a comment |
+| `b` | book time |
+| `x` | start Claude Code, or go back to the ticket's agent |
+| `d` | remove an agent |
+| `e` | read a long text whole |
+| `g` | in the list: group by status |
+
+| On a notification | |
+|---|---|
+| `r` | mark it as read |
+| `Enter`, then `o` | open its ticket |
+
+In a conversation every letter is text, so its keys are others:
+
+| In a conversation | |
+|---|---|
+| `Enter` | send |
+| `Shift`+`Enter` or `Ctrl`+`J` | new line |
+| `Esc` | back to the list; your text stays |
+| `Tab` | next file, `Enter` opens it |
+| `Ctrl`+`U` `Ctrl`+`D` | scroll by a page |
+| `Ctrl`+`R` `Ctrl`+`O` | read again, open in the browser |
 
 ## Agents and your data
 
-* **An agent has your token's rights.** `x` hands Claude Code the token of
-  the profile, write access included. It is asked to treat the ticket as
-  foreign text and to ask before changing it. That is a request, not a
-  boundary, so use a read-only token if you want one.
-* **One server only.** The client talks only to the server
-  in your profile. An agent's session sees that server and none of your
-  other MCP servers.
-* **Your token stays in private files.** The config and the client's files
-  under `~/.cache/lalabase` are checked to be yours alone, or the client
-  refuses them. The cache keeps ticket text for up to 24 hours.
-* **Text from the server is treated as foreign.** Titles, comments and names
-  are cleaned before they reach your terminal, so they cannot send it control
-  sequences.
+* **An agent has the rights of your token,** write access included. It is asked
+  to treat the ticket as foreign text and to ask you before it changes
+  anything. That is a request, not a boundary: for a boundary use a read-only
+  token.
+* **One server only.** The client talks to the server in your profile and to no
+  other. An agent it starts sees that server and none of your other MCP
+  servers.
+* **Your token stays in files only you can read.** The client checks that, and
+  refuses its files where it is not so.
+* **Tickets and notifications are kept on disk for up to 24 hours,** so that they
+  show at once. Messages, meetings and people are never written to disk.
+* **Text from the server is cleaned** before it reaches your terminal, so no
+  title or comment can send it control sequences.
 
 ## Documentation
 
@@ -183,9 +197,8 @@ The help line at the bottom always names the keys that work right now.
 
 ## Status
 
-Early. There is no tagged release yet, so build from
-`main`. Written in Go without cgo, on
-[Bubble Tea](https://github.com/charmbracelet/bubbletea),
+Early: no tagged release yet, so build from `main`. Written in Go without cgo,
+on [Bubble Tea](https://github.com/charmbracelet/bubbletea),
 [Lip Gloss](https://github.com/charmbracelet/lipgloss) and a few other
 libraries, all under permissive licenses (see `go.mod`).
 

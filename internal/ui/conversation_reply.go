@@ -6,34 +6,33 @@ import (
 	"github.com/gboyke/lalabase-cli/internal/gateway"
 	"github.com/gboyke/lalabase-cli/internal/present"
 	"github.com/gboyke/lalabase-cli/internal/queue"
-	"github.com/gboyke/lalabase-cli/internal/ui/view"
 	"github.com/gboyke/lalabase-cli/internal/uitext"
 )
 
-// A reply in a conversation (N4): k on the conversation in the focused pane
-// opens the large dialog, Ctrl-S sends its text, plain, with the newest message
-// the person had seen when the box opened: the server marks the conversation as
-// read up to it in the same step. A conversation that takes no message has a
-// sentence in k's place.
+// A reply in a conversation (N4): the field at its foot (composer.go) sends its
+// text, plain, with the newest message the person had seen: the server marks the
+// conversation as read up to it in the same step. A conversation that takes no
+// message has a sentence in place of the field.
 //
-// The lock, the ends and the draft are those of every write through a dialog
-// (write.go, comment.go), with the conversation in the ticket's place. A message
-// sent twice cannot be taken back: one whose end nobody knows is never sent
-// again. What came after the last message held is read instead, the lock holds
-// until a read has reached the end of it, and the text stays a draft.
+// The lock and the ends are those of every write on a ticket (write.go), with the
+// conversation in the ticket's place. A message sent twice cannot be taken back:
+// one whose end nobody knows is never sent again. What came after the last
+// message held is read instead, the lock holds until a read has reached the end
+// of it, and the text goes back into the field.
 
 // replyAllowed: the token may write, and the server takes a reply.
 func (a *app) replyAllowed() bool {
 	return a.tokenWrites() && a.on("conversation_reply") && a.deps.Gateway != nil
 }
 
-// replyWrites is the reply among the writes through a dialog (write.go).
+// replyWrites is the reply among the writes on a ticket (write.go).
 func (a *app) replyWrites() ticketWrites {
 	return ticketWrites{
 		kind: gateway.Reply, name: "reply", ops: a.replies, busy: uitext.ReplyBusy,
 		clearing: func(op *ticketOp) bool { return !op.readBack },
 		done: func(op *ticketOp, r gateway.WriteResult) (present.Inline, tea.Cmd) {
-			delete(a.drafts, op.ticket)
+			c := a.composerOf(op.ticket)
+			c.sent, c.refusal = "", present.Inline{}
 			return uitext.Fill(uitext.ReplyDone, op.called()), a.afterReply(op, &r)
 		},
 		unclear: func(op *ticketOp) tea.Cmd { return a.afterReply(op, nil) },
@@ -54,34 +53,20 @@ func (a *app) replyWrites() ticketWrites {
 			return notDone(notDoneWords{uitext.ReplyNotSent, uitext.ReplyRateLimited, uitext.ReplyForbidden, uitext.NotFoundRemoved}, end, r.Answer)
 		},
 		notDone: uitext.ReplyNotDone, unclearNotice: uitext.ReplyUnclearNotice,
+		field: Model.giveBack,
 	}
 }
 
 // readBack: the conversation was read to its end, so it says whether a reply
 // with an unknown end is there.
 func (a *app) readBack(conversation string) {
-	if op := a.replies[conversation]; op != nil && op.unclear {
-		op.readBack = true
+	if op := a.replies[conversation]; op != nil && op.unclear && !op.readBack {
+		op.readBack, a.entered = true, a.now() // from here on Enter sends again
 	}
 }
 
-// replyTarget is the conversation k would write in right now: the one in the
-// focused pane, once its head says that it takes one, while no reply of it is
-// out.
-func (m Model) replyTarget() (DialogTarget, bool) {
-	a := m.app
-	if a == nil || a.expired || a.messages == nil || m.mode != Navigate || m.focus != view.Object || !a.replyAllowed() {
-		return DialogTarget{}, false
-	}
-	d := m.shownConversation()
-	if d == nil || d.head.record.State != api.ConversationOpen || a.replyWrites().blocks(d.id) {
-		return DialogTarget{}, false
-	}
-	return DialogTarget{Ticket: d.id, Organisation: d.head.key.Organisation, Title: a.conversationName(d.head.record.ConversationHead)}, true
-}
-
-// noReply is what stands in k's place where the conversation takes no message,
-// empty where it does, or where k would not be offered anyway.
+// noReply is what the pane says where the conversation takes no message, empty
+// where it does, or where the person could write in none.
 func (a *app) noReply(d *conversationDetail) present.Inline {
 	switch {
 	case !a.replyAllowed() || !d.head.known || d.head.record.State == api.ConversationOpen:
@@ -90,20 +75,6 @@ func (a *app) noReply(d *conversationDetail) present.Inline {
 		return uitext.Inline(uitext.NoReplyAlone)
 	}
 	return uitext.Inline(uitext.NoReply)
-}
-
-// pressReply is k on a conversation: the box with the conversation's draft in
-// it. What the person has seen is taken here; behind the box more may come.
-func (m Model) pressReply() Model {
-	t, ok := m.replyTarget()
-	if !ok {
-		return m
-	}
-	a := m.app
-	seen, _ := a.newestSeen(a.conversation)
-	return m.openDialog(a.textDialog(uitext.ReplyAction, t, func(s Submission) tea.Cmd {
-		return a.sendOnTicket(a.replyWrites(), s, gateway.WriteTicket{Value: s.Values[0], Seen: seen.ID, Position: seen.Position})
-	}))
 }
 
 // afterReply follows a confirmed reply (r) and one nobody knows the end of

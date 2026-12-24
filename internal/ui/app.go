@@ -2,6 +2,7 @@ package ui
 
 import (
 	"context"
+	"slices"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
@@ -55,6 +56,13 @@ type count struct {
 	seq   uint64
 }
 
+// setNewer files c for id unless a newer request's observation is there.
+func setNewer(counts map[string]count, id string, c count) {
+	if c.seq > counts[id].seq {
+		counts[id] = c
+	}
+}
+
 // purpose says what a waiter's result is for.
 type purpose uint8
 
@@ -79,6 +87,12 @@ const (
 	forFindPage
 	// forMessages: a page of the person's conversations (N1).
 	forMessages
+	// forPeople: a page of the people of all organisations (P1).
+	forPeople
+	// forPerson: the person in the object pane (P2).
+	forPerson
+	// forMeetingTotal: how many meetings an organisation has (K7e).
+	forMeetingTotal
 	// forConversation: the conversation in the object pane (N2).
 	forConversation
 )
@@ -104,6 +118,8 @@ const (
 	// sectionMessages: the person's conversations (N1), of all
 	// organisations or of one.
 	sectionMessages
+	// sectionPeople: the people of all organisations (P1).
+	sectionPeople
 )
 
 // position is where the person was in an organisation's inbox: remembered
@@ -111,6 +127,8 @@ const (
 type position struct {
 	page     int
 	selected string
+	// order is the inbox's alone (inboxView).
+	order []string
 }
 
 // inboxView is the active inbox: one organisation (or all), one page.
@@ -126,6 +144,12 @@ type inboxView struct {
 	status
 	selected, opened     string // notification ids
 	offset, detailOffset int
+	// order is the ids of the page as the cursor last stood on it, which say
+	// what followed its row once that has left.
+	order []string
+	// fromBelow: the page shown was corrected from beyond its end (the last page
+	// shrank away), so the cursor comes from below its last row.
+	fromBelow bool
 	// corrected: the one page correction after a shrink was done; an
 	// explicit R frees it again.
 	corrected bool
@@ -144,17 +168,46 @@ func (v *inboxView) index(id string) int {
 }
 
 // reselect keeps the selected row by its id when it is still there, else
-// takes the first; opened details whose row is gone are closed.
+// takes the one that followed it; opened details whose row is gone are closed.
 func (v *inboxView) reselect() {
 	if v.index(v.selected) < 0 {
-		v.selected = ""
-		if len(v.rows) > 0 {
-			v.selected = v.rows[0].ID
-		}
+		v.selected = v.successor()
+	}
+	v.fromBelow = false
+	v.order = make([]string, len(v.rows))
+	for i, row := range v.rows {
+		v.order[i] = row.ID
 	}
 	if v.opened != "" && v.index(v.opened) < 0 {
 		v.opened = ""
 	}
+}
+
+// successor is the row the cursor goes to when its own has left, most often
+// because it was marked as read: the next one below that is still there, so that
+// r again is about the next row and not about one nobody looked at. Below the
+// last of them it is the row that moved up; on a page corrected from below, its
+// last row. The first where nothing is known.
+func (v *inboxView) successor() string {
+	if len(v.rows) == 0 {
+		return ""
+	}
+	if v.fromBelow {
+		return v.rows[len(v.rows)-1].ID
+	}
+	if at := slices.Index(v.order, v.selected); at >= 0 {
+		for _, id := range v.order[at+1:] {
+			if v.index(id) >= 0 {
+				return id
+			}
+		}
+		for _, id := range slices.Backward(v.order[:at]) {
+			if i := v.index(id); i >= 0 {
+				return v.rows[min(i+1, len(v.rows)-1)].ID
+			}
+		}
+	}
+	return v.rows[0].ID
 }
 
 // app is the state of one session.
@@ -209,7 +262,13 @@ type app struct {
 	// for the meetings section; rememberedMeetings the page, row and
 	// search per project.
 	meetings           *meetingsView
-	rememberedMeetings map[string]meetingPosition
+	rememberedMeetings map[string]listPosition
+	// meetingTotals is how many meetings an organisation has (K7e), by its id,
+	// meetingAsks the organisations still to be asked, meetingPreviews how
+	// many of the session's asks went as previews.
+	meetingTotals   map[string]count
+	meetingAsks     []string
+	meetingPreviews int
 	// meeting is the meeting in the object pane (K7b), of the list's
 	// selected row.
 	meeting *meetingDetail
@@ -217,10 +276,16 @@ type app struct {
 	// inbox or projects; rememberedMessages the page and row per
 	// organisation ("" for all); messageCounts how many conversations hold
 	// something unread, per organisation and for all, known once a list
-	// named it.
+	// named it: the start reads one of all (N9).
 	messages           *messagesView
 	rememberedMessages map[string]position
 	messageCounts      map[string]count
+	// people is the open list of people (P1), never beside another list;
+	// rememberedPeople its page, row and search.
+	people           *peopleView
+	rememberedPeople listPosition
+	// person is the person in the object pane (P2), previewed or opened.
+	person *personDetail
 	// conversation is the conversation in the object pane (N2), of the list's
 	// selected row or, with the focus there, the one opened.
 	conversation *conversationDetail
@@ -251,6 +316,11 @@ type app struct {
 	comments    map[string]*ticketOp
 	bookNotices []bookNotice
 	drafts      map[string]string
+	// composers are the fields of the conversations written in (N10), by id;
+	// entered is when a text came into sight in one that no key wrote just now
+	// (samePress), until the next key.
+	composers map[string]*composer
+	entered   time.Time
 	// groupNotice says why g did not group (C11); it stands as long as a
 	// hint.
 	groupNotice bookNotice
@@ -293,13 +363,15 @@ func (a *app) reset() {
 	a.highlight, a.highlightSection, a.active, a.remembered = "", sectionInbox, nil, map[string]position{}
 	a.projects, a.tickets, a.detail, a.meetings, a.meeting = nil, nil, nil, nil, nil
 	a.rememberedProject, a.rememberedTickets, a.previewToken = map[string]string{}, map[string]ticketPosition{}, 0
-	a.rememberedMeetings = map[string]meetingPosition{}
+	a.rememberedMeetings, a.meetingTotals, a.meetingAsks, a.meetingPreviews = map[string]listPosition{}, map[string]count{}, nil, 0
 	a.conversation, a.conversationMarks = nil, map[string]*conversationMark{}
 	a.messages, a.rememberedMessages, a.messageCounts = nil, map[string]position{}, map[string]count{}
+	a.people, a.person, a.rememberedPeople = nil, nil, listPosition{}
 	a.titles = map[string]*title{}
 	a.marks, a.origin = map[string]*markOp{}, nil
 	a.bookings, a.bookNotices, a.groupNotice = map[string]*ticketOp{}, nil, bookNotice{}
 	a.comments, a.replies, a.drafts = map[string]*ticketOp{}, map[string]*ticketOp{}, map[string]string{}
+	a.composers, a.entered = map[string]*composer{}, time.Time{}
 	a.pause = time.Time{}
 }
 
@@ -334,7 +406,7 @@ func (a *app) fullTextOn() bool { return a.on("ticket_full_text") }
 // opened: the capabilities are known and allow it. Without the organisation
 // filter only the inbox of all organisations opens; the tickets open per
 // organisation only, with the list tool; the messages open for all of them
-// and for one.
+// and for one; the people for all of them alone.
 func (a *app) canOpen(org string, s section) bool {
 	if a.expired || a.scope == nil {
 		return false
@@ -347,6 +419,9 @@ func (a *app) canOpen(org string, s section) bool {
 	}
 	if s == sectionMessages {
 		return a.messagesOn()
+	}
+	if s == sectionPeople {
+		return org == "" && a.peopleOn()
 	}
 	return a.inboxOn() && (org == "" || a.byOrgOn())
 }

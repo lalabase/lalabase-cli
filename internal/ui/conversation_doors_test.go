@@ -65,7 +65,13 @@ func TestEnterOnAnInboxRowOpensItsConversation(t *testing.T) {
 		if a.active != nil || a.messages == nil || a.messages.org != org || h.m.focus != view.Object || a.conversation == nil || a.conversation.id != talkAlone {
 			t.Fatalf("org %q: focus %d, messages %+v, conversation %+v", org, h.m.focus, a.messages, a.conversation)
 		}
-		if c := h.m.objectColumn(); c.Notice.String() != "Loading…" || c.Text.String() != "" || c.Title.String() != "Conversation" {
+		// The list of all is in the memory since the start (N9), so its row
+		// already says what the conversation is; of one organisation none is.
+		title, text := "Conversation", ""
+		if org == "" {
+			title, text = "Übergabe", "Übergabe\nNordlicht GmbH\nAnna Albers (you)\n\nBen Berger\nDanke, dann bin ich raus."
+		}
+		if c := h.m.objectColumn(); c.Notice.String() != "Loading…" || c.Text.String() != text || c.Title.String() != title {
 			t.Errorf("while it is read: %q, %q, %q", c.Title.String(), c.Notice.String(), c.Text.String())
 		}
 		h.drive(open)
@@ -219,6 +225,7 @@ func TestTheDoorToAConversationBesideItsPage(t *testing.T) {
 	far := idOf(720030)
 	h := newMessagesHarness(t)
 	h.withWatcher(agentIn(1, orgA, 6, agents.Working, h.now))
+	h.setToken(boolPtr(true)) // beside a field A is a letter
 	h.aboutTalks(far)
 	h.drive(h.throughTheDoor(orgA, 0))
 	a := h.m.app
@@ -250,6 +257,7 @@ func TestTheDoorToAConversationBesideItsPage(t *testing.T) {
 	// The same with no list at all, as its read failed.
 	h = newMessagesHarness(t)
 	h.withWatcher(agentIn(1, orgA, 6, agents.Working, h.now))
+	h.setToken(boolPtr(true)) // beside a field A is a letter
 	h.aboutTalks(far)
 	h.f.setConversations(func(api.ConversationQuery) transport.Answer { return failing(transport.Temporary, 503) })
 	h.drive(h.throughTheDoor(orgA, 0))
@@ -412,6 +420,22 @@ func TestTheDoorMarksTheConversation(t *testing.T) {
 	h.drive(h.press("esc"))
 	if n := len(h.f.inboxCalls()) - inboxes; n != 1 || h.m.app.active == nil || h.m.app.active.stale {
 		t.Errorf("%d reads of the inbox, %+v", n, h.m.app.active)
+	}
+
+	// The server read the row with the messages, so it has left; the cursor is on
+	// the one that followed, not at the top.
+	h = newReadingHarness(t)
+	h.aboutTalks(talkAlone, talkAlone, talkOffer)
+	h.start()
+	h.drive(h.choose(orgA))
+	h.press("down")
+	h.press("down")
+	row, next := h.m.app.active.rows[2].ID, h.m.app.active.rows[3].ID
+	h.drive(h.press("enter"))
+	h.f.execute(row)
+	h.drive(h.press("esc"))
+	if v := h.m.app.active; v == nil || v.index(row) >= 0 || v.selected != next {
+		t.Errorf("back in the inbox: %+v", v)
 	}
 
 	// Going through the door again sends a mark that did not go through once more.
