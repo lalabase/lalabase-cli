@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/gboyke/lalabase-cli/internal/privatefs"
+	"github.com/lalabase/lalabase-cli/internal/privatefs"
 )
 
 // seenRecord is <agent id>.seen: the format and when it was first seen.

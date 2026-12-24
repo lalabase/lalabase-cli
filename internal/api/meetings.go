@@ -7,7 +7,7 @@ import (
 	"net/url"
 	"strconv"
 
-	"github.com/gboyke/lalabase-cli/internal/transport"
+	"github.com/lalabase/lalabase-cli/internal/transport"
 )
 
 // Meetings over REST (K7a, the core's R8): a project's meetings, newest

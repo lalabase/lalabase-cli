@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gboyke/lalabase-cli/internal/ui"
+	"github.com/lalabase/lalabase-cli/internal/ui"
 )
 
 func TestTheFixtureRefusesOnceThenGoesThrough(t *testing.T) {

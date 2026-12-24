@@ -4,7 +4,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/gboyke/lalabase-cli/internal/present"
+	"github.com/lalabase/lalabase-cli/internal/present"
 )
 
 // A dialog carries display values alone: an opaque value, a tone, a number

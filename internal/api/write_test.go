@@ -6,7 +6,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/gboyke/lalabase-cli/internal/transport"
+	"github.com/lalabase/lalabase-cli/internal/transport"
 )
 
 // The writes of C2 (server slice S2, MCP 0.10.0 and 0.11.0): update_ticket,

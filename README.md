@@ -79,17 +79,33 @@ message field are gone.
 
 ## Getting started
 
-You need a Lalabase server, an access token you created there, and
-[Go 1.27](https://go.dev/dl/) or newer, since there is no prebuilt release yet.
-For `x` you also need `claude` on your `PATH`.
+You need a Lalabase server and an access token you created there, and for `x`
+also `claude` on your `PATH`. Everything but the files of a message works with
+Lalabase 2026.12.2; an older server offers less.
 
-**1. Build it.**
+**1. Install it.** Every [release](https://github.com/lalabase/lalabase-cli/releases)
+has a program for `darwin_arm64` (Mac with an Apple chip), `darwin_amd64` (Mac
+with an Intel chip), `linux_amd64` and `linux_arm64`. Put yours into the second
+line. `/usr/local/bin` can be any folder on your `PATH`; on Linux the check is
+`sha256sum -c`.
 
 ```sh
-git clone https://github.com/lalabase/lalabase-cli
-cd lalabase-cli
-go build ./cmd/lalabase
-mv lalabase /usr/local/bin/    # or any folder on your PATH
+version=v0.1.0
+name=lalabase_${version}_darwin_arm64
+base=https://github.com/lalabase/lalabase-cli/releases/download/$version
+curl -fL -O "$base/$name.tar.gz" -O "$base/checksums.txt"
+grep "$name" checksums.txt | shasum -a 256 -c
+tar -xzf "$name.tar.gz"
+mv "$name/lalabase" /usr/local/bin/
+```
+
+The programs are not signed by Apple. macOS blocks one your browser downloaded
+until you run `xattr -d com.apple.quarantine` on it; one from `curl` just runs.
+
+With [Go 1.27](https://go.dev/dl/) or newer you can build it instead:
+
+```sh
+go install github.com/lalabase/lalabase-cli/cmd/lalabase@latest
 ```
 
 **2. Connect it.** If Claude Code already knows your Lalabase server, take the
@@ -197,8 +213,9 @@ In a conversation every letter is text, so its keys are others:
 
 ## Status
 
-Early: no tagged release yet, so build from `main`. Written in Go without cgo,
-on [Bubble Tea](https://github.com/charmbracelet/bubbletea),
+Early: until 1.0 a new version may change keys, files and commands. What changed
+is in the [changelog](CHANGELOG.md). Written in Go without cgo, on
+[Bubble Tea](https://github.com/charmbracelet/bubbletea),
 [Lip Gloss](https://github.com/charmbracelet/lipgloss) and a few other
 libraries, all under permissive licenses (see `go.mod`).
 

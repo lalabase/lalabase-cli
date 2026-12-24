@@ -23,10 +23,10 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/creack/pty"
-	"github.com/gboyke/lalabase-cli/internal/inboxfixture"
-	"github.com/gboyke/lalabase-cli/internal/profile"
-	"github.com/gboyke/lalabase-cli/internal/ui"
-	"github.com/gboyke/lalabase-cli/internal/worker"
+	"github.com/lalabase/lalabase-cli/internal/inboxfixture"
+	"github.com/lalabase/lalabase-cli/internal/profile"
+	"github.com/lalabase/lalabase-cli/internal/ui"
+	"github.com/lalabase/lalabase-cli/internal/worker"
 	"golang.org/x/sys/unix"
 )
 

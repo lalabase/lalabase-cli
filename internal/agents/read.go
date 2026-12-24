@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gboyke/lalabase-cli/internal/privatefs"
+	"github.com/lalabase/lalabase-cli/internal/privatefs"
 )
 
 // Agent is one agent as the interface shows it: its address, and what it

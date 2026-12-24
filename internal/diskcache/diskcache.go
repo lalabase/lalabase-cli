@@ -66,9 +66,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/gboyke/lalabase-cli/internal/cache"
-	"github.com/gboyke/lalabase-cli/internal/privatefs"
-	"github.com/gboyke/lalabase-cli/internal/safefile"
+	"github.com/lalabase/lalabase-cli/internal/cache"
+	"github.com/lalabase/lalabase-cli/internal/privatefs"
+	"github.com/lalabase/lalabase-cli/internal/safefile"
 )
 
 // The bounds.

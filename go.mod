@@ -1,4 +1,4 @@
-module github.com/gboyke/lalabase-cli
+module github.com/lalabase/lalabase-cli
 
 go 1.27
 

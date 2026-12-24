@@ -6,8 +6,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/gboyke/lalabase-cli/internal/api"
-	"github.com/gboyke/lalabase-cli/internal/transport"
+	"github.com/lalabase/lalabase-cli/internal/api"
+	"github.com/lalabase/lalabase-cli/internal/transport"
 )
 
 // A comment over REST (K3a) against the fixture, through the real adapter and

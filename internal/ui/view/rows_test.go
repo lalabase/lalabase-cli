@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/charmbracelet/x/ansi"
-	"github.com/gboyke/lalabase-cli/internal/present"
+	"github.com/lalabase/lalabase-cli/internal/present"
 )
 
 // boldIn is whether bold is set somewhere in a line.

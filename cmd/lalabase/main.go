@@ -13,8 +13,8 @@ import (
 	"path/filepath"
 	"runtime/debug"
 
-	"github.com/gboyke/lalabase-cli/internal/agents"
-	"github.com/gboyke/lalabase-cli/internal/worker"
+	"github.com/lalabase/lalabase-cli/internal/agents"
+	"github.com/lalabase/lalabase-cli/internal/worker"
 	"golang.org/x/term"
 )
 

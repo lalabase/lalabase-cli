@@ -12,9 +12,9 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/creack/pty"
-	"github.com/gboyke/lalabase-cli/internal/present"
-	"github.com/gboyke/lalabase-cli/internal/ui"
-	"github.com/gboyke/lalabase-cli/internal/worker"
+	"github.com/lalabase/lalabase-cli/internal/present"
+	"github.com/lalabase/lalabase-cli/internal/ui"
+	"github.com/lalabase/lalabase-cli/internal/worker"
 )
 
 // The dialog (M1) through a real terminal, on its own: the child starts

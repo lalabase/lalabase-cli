@@ -6,10 +6,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gboyke/lalabase-cli/internal/agents"
-	"github.com/gboyke/lalabase-cli/internal/api"
-	"github.com/gboyke/lalabase-cli/internal/transport"
-	"github.com/gboyke/lalabase-cli/internal/ui/view"
+	"github.com/lalabase/lalabase-cli/internal/agents"
+	"github.com/lalabase/lalabase-cli/internal/api"
+	"github.com/lalabase/lalabase-cli/internal/transport"
+	"github.com/lalabase/lalabase-cli/internal/ui/view"
 )
 
 // P1: the people of all organisations: an entry under "All organisations" on a

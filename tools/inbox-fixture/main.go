@@ -23,8 +23,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gboyke/lalabase-cli/internal/inboxfixture"
-	"github.com/gboyke/lalabase-cli/internal/safefile"
+	"github.com/lalabase/lalabase-cli/internal/inboxfixture"
+	"github.com/lalabase/lalabase-cli/internal/safefile"
 )
 
 // maxContract bounds the contract copy read from disk.

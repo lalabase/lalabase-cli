@@ -5,12 +5,12 @@ import (
 	"unicode/utf8"
 
 	tea "charm.land/bubbletea/v2"
-	"github.com/gboyke/lalabase-cli/internal/api"
-	"github.com/gboyke/lalabase-cli/internal/gateway"
-	"github.com/gboyke/lalabase-cli/internal/present"
-	"github.com/gboyke/lalabase-cli/internal/textentry"
-	"github.com/gboyke/lalabase-cli/internal/ui/view"
-	"github.com/gboyke/lalabase-cli/internal/uitext"
+	"github.com/lalabase/lalabase-cli/internal/api"
+	"github.com/lalabase/lalabase-cli/internal/gateway"
+	"github.com/lalabase/lalabase-cli/internal/present"
+	"github.com/lalabase/lalabase-cli/internal/textentry"
+	"github.com/lalabase/lalabase-cli/internal/ui/view"
+	"github.com/lalabase/lalabase-cli/internal/uitext"
 )
 
 // The field of the next message (N10) stands at the foot of a conversation, as

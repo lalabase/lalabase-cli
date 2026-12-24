@@ -5,11 +5,11 @@ import (
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
-	"github.com/gboyke/lalabase-cli/internal/api"
-	"github.com/gboyke/lalabase-cli/internal/cache"
-	"github.com/gboyke/lalabase-cli/internal/gateway"
-	"github.com/gboyke/lalabase-cli/internal/transport"
-	"github.com/gboyke/lalabase-cli/internal/ui/view"
+	"github.com/lalabase/lalabase-cli/internal/api"
+	"github.com/lalabase/lalabase-cli/internal/cache"
+	"github.com/lalabase/lalabase-cli/internal/gateway"
+	"github.com/lalabase/lalabase-cli/internal/transport"
+	"github.com/lalabase/lalabase-cli/internal/ui/view"
 )
 
 // Review round 3 of C1e.

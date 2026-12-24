@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gboyke/lalabase-cli/internal/transport"
-	"github.com/gboyke/lalabase-cli/internal/worker"
+	"github.com/lalabase/lalabase-cli/internal/transport"
+	"github.com/lalabase/lalabase-cli/internal/worker"
 )
 
 func TestReviewQueueBrokenBody401MustNotRetry(t *testing.T) {

@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gboyke/lalabase-cli/internal/api"
-	"github.com/gboyke/lalabase-cli/internal/features"
-	"github.com/gboyke/lalabase-cli/internal/transport"
+	"github.com/lalabase/lalabase-cli/internal/api"
+	"github.com/lalabase/lalabase-cli/internal/features"
+	"github.com/lalabase/lalabase-cli/internal/transport"
 )
 
 // Review of #16, finding 1: a read serialises the rows outside the lock

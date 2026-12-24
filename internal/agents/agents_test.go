@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gboyke/lalabase-cli/internal/privatefs"
+	"github.com/lalabase/lalabase-cli/internal/privatefs"
 )
 
 const (

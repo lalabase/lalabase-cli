@@ -7,9 +7,9 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/gboyke/lalabase-cli/internal/api"
-	"github.com/gboyke/lalabase-cli/internal/contract"
-	"github.com/gboyke/lalabase-cli/internal/transport"
+	"github.com/lalabase/lalabase-cli/internal/api"
+	"github.com/lalabase/lalabase-cli/internal/contract"
+	"github.com/lalabase/lalabase-cli/internal/transport"
 )
 
 func contractTools(t *testing.T) ([]transport.Tool, *contract.File) {

@@ -19,7 +19,7 @@ import (
 	"testing"
 )
 
-const clientModule = "github.com/gboyke/lalabase-cli/"
+const clientModule = "github.com/lalabase/lalabase-cli/"
 
 // rootController is the root model's package: it may use the infrastructure
 // (queue, gateway, cache), its views may not.

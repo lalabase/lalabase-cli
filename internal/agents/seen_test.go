@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gboyke/lalabase-cli/internal/privatefs"
-	"github.com/gboyke/lalabase-cli/internal/worker"
+	"github.com/lalabase/lalabase-cli/internal/privatefs"
+	"github.com/lalabase/lalabase-cli/internal/worker"
 )
 
 // C9b: an agent the person opened once is seen; the client alone records

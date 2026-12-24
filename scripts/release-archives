@@ -1,0 +1,86 @@
+#!/bin/sh
+# Builds what a release consists of, one archive per platform and checksums.txt:
+#   scripts/release-archives v0.1.0 DIR      DIR is new or empty
+# The release workflow runs this, so a build by hand shows what a release would
+# hold. An archive has the program, the README, the LICENSE and the license
+# texts of everything linked into the program, which those licenses ask for.
+set -eu
+cd "$(git rev-parse --show-toplevel)"
+
+fail() {
+	echo "release-archives: $1" >&2
+	exit 1
+}
+
+[ $# -eq 2 ] || fail "usage: scripts/release-archives VERSION DIR"
+version=$1
+# A version as Go's modules read it, or go install could not fetch the tag.
+case "$version" in
+*[!A-Za-z0-9.-]*) fail "$version carries characters a version does not have" ;;
+esac
+printf '%s\n' "$version" |
+	LC_ALL=C grep -qxE 'v(0|[1-9][0-9]*)(\.(0|[1-9][0-9]*)){2}(-[0-9A-Za-z]+([.-][0-9A-Za-z]+)*)?' ||
+	fail "$version is no version like v0.1.0 or v0.1.0-rc.1"
+
+mkdir -p "$2"
+dist=$(cd "$2" && pwd)
+[ -z "$(ls -A "$dist")" ] || fail "$dist is not empty"
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+
+goroot=$(go env GOROOT)
+# Homebrew keeps Go's license one level above GOROOT.
+go_license=$goroot/LICENSE
+[ -f "$go_license" ] || go_license=$goroot/../LICENSE
+[ -f "$go_license" ] || fail "no license of Go in $goroot"
+
+# licenses prints the texts for the platform GOOS and GOARCH name. A module
+# without one stops the release.
+licenses() {
+	go list -deps -f '{{with .Module}}{{if not .Main}}{{.Path}} {{.Version}} {{.Dir}}{{end}}{{end}}' \
+		./cmd/lalabase >"$work/deps"
+	sort -u "$work/deps" >"$work/modules"
+	echo "The program lalabase contains the software below, each under its own license."
+	license "Go, its standard library and runtime ($(go env GOVERSION))" "$go_license"
+	while read -r path module_version dir; do
+		found=
+		for file in "$dir"/LICENSE* "$dir"/LICENCE* "$dir"/COPYING* "$dir"/NOTICE*; do
+			[ -f "$file" ] || continue
+			license "$path $module_version" "$file"
+			found=yes
+		done
+		[ -n "$found" ] || fail "no license file in $path $module_version"
+	done <"$work/modules"
+}
+
+license() {
+	printf '\n%s\n%s\n\n' "================================================================================" "$1"
+	cat "$2"
+}
+
+export CGO_ENABLED=0
+host=$(go env GOHOSTOS)/$(go env GOHOSTARCH)
+for target in darwin/arm64 darwin/amd64 linux/amd64 linux/arm64; do
+	GOOS=${target%/*}
+	GOARCH=${target#*/}
+	export GOOS GOARCH
+	name=lalabase_${version}_${GOOS}_${GOARCH}
+	mkdir "$work/$name"
+	go build -trimpath -ldflags "-s -w -X main.version=$version" -o "$work/$name/lalabase" ./cmd/lalabase
+	if [ "$target" = "$host" ]; then
+		said=$("$work/$name/lalabase" version)
+		[ "$said" = "lalabase $version" ] || fail "the program says \"$said\""
+	fi
+	licenses >"$work/$name/THIRD_PARTY_LICENSES"
+	cp LICENSE README.md "$work/$name/"
+	# COPYFILE_DISABLE: macOS's tar would add its own ._ files.
+	COPYFILE_DISABLE=1 tar -C "$work" -czf "$dist/$name.tar.gz" "$name"
+done
+
+cd "$dist"
+if command -v sha256sum >/dev/null; then
+	sha256sum -- *.tar.gz >checksums.txt
+else
+	shasum -a 256 -- *.tar.gz >checksums.txt
+fi
+ls -l

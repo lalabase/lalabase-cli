@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gboyke/lalabase-cli/internal/inboxfixture"
+	"github.com/lalabase/lalabase-cli/internal/inboxfixture"
 )
 
 // The disk cache (C1e) through a real terminal, against the loopback

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gboyke/lalabase-cli/internal/inboxfixture"
+	"github.com/lalabase/lalabase-cli/internal/inboxfixture"
 )
 
 // wheelAt is one turn of the wheel as an SGR mouse report: 64 up, 65 down,

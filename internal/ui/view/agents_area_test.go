@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/charmbracelet/x/ansi"
-	"github.com/gboyke/lalabase-cli/internal/present"
+	"github.com/lalabase/lalabase-cli/internal/present"
 )
 
 // C9b: the Agents area stands under the organisations while an agent

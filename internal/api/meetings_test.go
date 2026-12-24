@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gboyke/lalabase-cli/internal/transport"
+	"github.com/lalabase/lalabase-cli/internal/transport"
 )
 
 // K7a: a project's meetings over REST (the core's R8). Every answer is a

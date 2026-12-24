@@ -14,7 +14,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/gboyke/lalabase-cli/internal/privatefs"
+	"github.com/lalabase/lalabase-cli/internal/privatefs"
 )
 
 // The events the launch registers a hook for, as Claude Code names them.

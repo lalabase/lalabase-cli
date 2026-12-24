@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/gboyke/lalabase-cli/internal/safefile"
+	"github.com/lalabase/lalabase-cli/internal/safefile"
 )
 
 // Start reads /proc/<pid>/stat, a file the client does not control, through

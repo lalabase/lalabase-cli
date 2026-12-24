@@ -11,8 +11,8 @@ import (
 	"time"
 
 	"github.com/creack/pty"
-	"github.com/gboyke/lalabase-cli/internal/contract"
-	"github.com/gboyke/lalabase-cli/internal/inboxfixture"
+	"github.com/lalabase/lalabase-cli/internal/contract"
+	"github.com/lalabase/lalabase-cli/internal/inboxfixture"
 )
 
 // The production wiring through a real terminal: the child runs the

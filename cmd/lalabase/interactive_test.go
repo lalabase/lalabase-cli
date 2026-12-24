@@ -15,8 +15,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gboyke/lalabase-cli/internal/profile"
-	"github.com/gboyke/lalabase-cli/internal/worker"
+	"github.com/lalabase/lalabase-cli/internal/profile"
+	"github.com/lalabase/lalabase-cli/internal/worker"
 )
 
 func TestNoCommandRequiresBothTerminals(t *testing.T) {

@@ -4,9 +4,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gboyke/lalabase-cli/internal/cache"
-	"github.com/gboyke/lalabase-cli/internal/queue"
-	"github.com/gboyke/lalabase-cli/internal/transport"
+	"github.com/lalabase/lalabase-cli/internal/cache"
+	"github.com/lalabase/lalabase-cli/internal/queue"
+	"github.com/lalabase/lalabase-cli/internal/transport"
 )
 
 // C1e: an entry read from disk passes the scope's checks like a network

@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gboyke/lalabase-cli/internal/ui/view"
+	"github.com/lalabase/lalabase-cli/internal/ui/view"
 )
 
 // line2 is the second line of the screen as written, its trailing spaces

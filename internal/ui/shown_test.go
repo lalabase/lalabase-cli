@@ -5,7 +5,7 @@ import (
 	"testing"
 	"unicode/utf8"
 
-	"github.com/gboyke/lalabase-cli/internal/api"
+	"github.com/lalabase/lalabase-cli/internal/api"
 )
 
 // The pane's bound counts characters, never bytes: a text of the bound in

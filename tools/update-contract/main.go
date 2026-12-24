@@ -32,7 +32,7 @@ const (
 	targetDir    = "internal/contract/testdata"
 	contractFile = "mcp_contract.json"
 	sourceFile   = "SOURCE.json"
-	modulePath   = "github.com/gboyke/lalabase-cli"
+	modulePath   = "github.com/lalabase/lalabase-cli"
 )
 
 // rename is os.Rename; tests replace it to make one rename fail.

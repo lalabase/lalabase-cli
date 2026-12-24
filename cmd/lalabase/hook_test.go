@@ -16,7 +16,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gboyke/lalabase-cli/internal/agents"
+	"github.com/lalabase/lalabase-cli/internal/agents"
 )
 
 const (

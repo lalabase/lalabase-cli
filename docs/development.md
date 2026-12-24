@@ -185,7 +185,35 @@ go-licenses check ./... --include_tests --allowed_licenses=MIT,Apache-2.0,BSD-2-
 
 ## Release
 
-Push a tag `v*` (a version: `v` plus digits, letters, `.`, `+`, `-`). The
-release workflow runs the whole CI on it first, then builds macOS (arm64,
-amd64) and Linux (amd64, arm64) without write access, and only the last job
-attaches the archives with `checksums.txt` to a GitHub release.
+Versions are `v0.1.0`, `v0.1.1`, `v0.2.0`: a new feature raises the middle
+number, a release of fixes the last. `v0.2.0-rc.1` is a version to try out and
+becomes a pre-release.
+
+1. **Write it down.** In a PR, move the entries of `## Unreleased` in
+   `CHANGELOG.md` under `## v0.2.0`, which becomes the text of the release, and
+   name the version in the README's install lines. Merge it.
+2. **Rehearse.** The run does everything but publish, and keeps the archives:
+
+   ```sh
+   gh workflow run release.yml -f version=v0.2.0
+   ```
+
+   `scripts/release-archives v0.2.0 <new folder>` builds the same archives here.
+3. **Tag `main`.** This publishes:
+
+   ```sh
+   git switch main && git pull --ff-only
+   git tag -a v0.2.0 -m v0.2.0 && git push origin v0.2.0
+   ```
+
+4. **Look at it.** Install it with the README's lines, run `lalabase version` and
+   `lalabase auth status`.
+
+The release workflow runs the whole CI on the tag first, then builds macOS
+(arm64, amd64) and Linux (amd64, arm64) without write access, and only the last
+job publishes the archives with `checksums.txt`. It refuses a tag that is not on
+`main` and a version without a section in the changelog. An archive holds the
+license texts of everything linked into the program (`THIRD_PARTY_LICENSES`).
+
+**Never move or reuse a tag.** Go's module proxy keeps what it once saw under
+it. A mistake is fixed in the next patch version.

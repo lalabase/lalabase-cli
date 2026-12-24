@@ -11,7 +11,7 @@ import (
 
 	"github.com/BurntSushi/toml"
 
-	"github.com/gboyke/lalabase-cli/internal/api"
+	"github.com/lalabase/lalabase-cli/internal/api"
 )
 
 func env(vars map[string]string) func(string) string {

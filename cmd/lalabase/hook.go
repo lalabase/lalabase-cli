@@ -5,7 +5,7 @@ import (
 	"io"
 	"time"
 
-	"github.com/gboyke/lalabase-cli/internal/agents"
+	"github.com/lalabase/lalabase-cli/internal/agents"
 )
 
 // runHook is `lalabase hook --dir <agents dir> --event <event> <agent id>`,

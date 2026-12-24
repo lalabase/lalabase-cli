@@ -1,6 +1,6 @@
 package present
 
-import "github.com/gboyke/lalabase-cli/internal/clean"
+import "github.com/lalabase/lalabase-cli/internal/clean"
 
 // Different private fields also prevent conversion between Inline and Body.
 type Inline struct{ inline string }

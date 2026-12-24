@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gboyke/lalabase-cli/internal/transport"
+	"github.com/lalabase/lalabase-cli/internal/transport"
 )
 
 // K0: a REST write (transport.Client.Write) runs through the queue like an

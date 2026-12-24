@@ -1,0 +1,24 @@
+#!/bin/sh
+# Prints the section of a version in CHANGELOG.md, the text of its release:
+#   scripts/release-notes v0.1.0
+# A version to try out (v0.1.0-rc.1) has the section of the version it is for.
+# No section, or one without an entry, is an error: a release says what is in it.
+set -eu
+cd "$(git rev-parse --show-toplevel)"
+
+[ $# -eq 1 ] || {
+	echo "usage: scripts/release-notes VERSION" >&2
+	exit 2
+}
+section=${1%%-*}
+notes=$(awk -v heading="## $section" '
+	$0 == heading { on = 1; next }
+	/^## / { on = 0 }
+	on' CHANGELOG.md)
+case "$notes" in
+*"- "*) printf '%s\n' "$notes" ;;
+*)
+	echo "release-notes: CHANGELOG.md has no entries under \"## $section\"" >&2
+	exit 1
+	;;
+esac

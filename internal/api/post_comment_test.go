@@ -7,8 +7,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/gboyke/lalabase-cli/internal/contract"
-	"github.com/gboyke/lalabase-cli/internal/transport"
+	"github.com/lalabase/lalabase-cli/internal/contract"
+	"github.com/lalabase/lalabase-cli/internal/transport"
 )
 
 // K3a: a comment over REST (the core's R3a), always plain text. Every answer

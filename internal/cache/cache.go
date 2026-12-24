@@ -4,7 +4,7 @@
 // seeing.
 package cache
 
-import "github.com/gboyke/lalabase-cli/internal/transport"
+import "github.com/lalabase/lalabase-cli/internal/transport"
 
 // Decision is what happens to a cached entry when an answer for it arrives.
 type Decision int

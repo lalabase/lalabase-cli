@@ -25,7 +25,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/charmbracelet/x/ansi"
-	"github.com/gboyke/lalabase-cli/internal/clean"
+	"github.com/lalabase/lalabase-cli/internal/clean"
 )
 
 // cluster is one grapheme of the text: where it starts, in runes, and how
