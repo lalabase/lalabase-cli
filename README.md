@@ -83,11 +83,17 @@ You need a Lalabase server and an access token you created there, and for `x`
 also `claude` on your `PATH`. Everything but the files of a message works with
 Lalabase 2026.12.2; an older server offers less.
 
-**1. Install it.** Every [release](https://github.com/lalabase/lalabase-cli/releases)
-has a program for `darwin_arm64` (Mac with an Apple chip), `darwin_amd64` (Mac
-with an Intel chip), `linux_amd64` and `linux_arm64`. Put yours into the second
-line. `/usr/local/bin` can be any folder on your `PATH`; on Linux the check is
-`sha256sum -c`.
+**1. Install it.** With [Homebrew](https://brew.sh), on macOS and Linux:
+
+```sh
+brew install lalabase/tap/lalabase
+```
+
+Without it, take the program from a
+[release](https://github.com/lalabase/lalabase-cli/releases): `darwin_arm64` (Mac
+with an Apple chip), `darwin_amd64` (Mac with an Intel chip), `linux_amd64` or
+`linux_arm64`. Put yours into the second line. `/usr/local/bin` can be any folder
+on your `PATH`; on Linux the check is `sha256sum -c`.
 
 ```sh
 version=v0.1.0
@@ -100,7 +106,8 @@ mv "$name/lalabase" /usr/local/bin/
 ```
 
 The programs are not signed by Apple. macOS blocks one your browser downloaded
-until you run `xattr -d com.apple.quarantine` on it; one from `curl` just runs.
+until you run `xattr -d com.apple.quarantine` on it; one from Homebrew or `curl`
+just runs.
 
 With [Go 1.27](https://go.dev/dl/) or newer you can build it instead:
 
