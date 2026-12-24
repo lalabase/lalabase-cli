@@ -206,8 +206,17 @@ becomes a pre-release.
    git tag -a v0.2.0 -m v0.2.0 && git push origin v0.2.0
    ```
 
-4. **Look at it.** Install it with the README's lines, run `lalabase version` and
-   `lalabase auth status`.
+4. **Bring it to Homebrew,** in a checkout of
+   [lalabase/homebrew-tap](https://github.com/lalabase/homebrew-tap). A
+   pre-release does not go there.
+
+   ```sh
+   scripts/update v0.2.0
+   git commit -am "lalabase 0.2.0" && git push
+   ```
+
+5. **Look at it.** Install it with Homebrew and with the README's lines, run
+   `lalabase version` and `lalabase auth status`.
 
 The release workflow runs the whole CI on the tag first, then builds macOS
 (arm64, amd64) and Linux (amd64, arm64) without write access, and only the last

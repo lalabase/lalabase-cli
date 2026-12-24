@@ -6,6 +6,8 @@ What changes from version to version, for the people who use the client. Before 
 
 ## Unreleased
 
+- Install with Homebrew on macOS and Linux: `brew install lalabase/tap/lalabase`.
+
 ## v0.1.0
 
 The first release: Lalabase from your terminal, on macOS and Linux.
