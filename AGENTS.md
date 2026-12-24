@@ -202,6 +202,8 @@ A diff that touches both gets the stricter budget for those files alone.
   beside this one as a worktree (`../lalabase-cli-<slice>`).
 * Commits carry the GitHub noreply address (`git config user.email`), set in
   every new clone.
+* A change a user notices adds one line under `## Unreleased` in `CHANGELOG.md`
+  in the same PR. How a release is made: `docs/development.md`, "Release".
 * A change in behaviour updates `docs/reference.md` in the same PR (the README
   too when it changes what the program can or cannot do), and after the merge
   the plan's "As built" section for the slice.

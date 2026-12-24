@@ -2,20 +2,29 @@
 # licenses) passed on it. Three jobs, so only the last one holds a token that
 # may write, and it runs no code from the repository:
 #   ci      -> the CI workflow, read-only
-#   build   -> macOS (arm64, amd64) and Linux (amd64, arm64), static
-#              (CGO_ENABLED=0), no local paths (-trimpath), read-only
+#   build   -> scripts/release-archives: macOS (arm64, amd64) and Linux (amd64,
+#              arm64), static, no local paths; and the text of the release,
+#              the version's section in CHANGELOG.md; read-only
 #   publish -> attaches exactly these four archives and checksums.txt to a
 #              GitHub release for the tag, if the tag still names the commit
-#              that was checked
-# The tag reaches a shell only through an environment variable, never pasted
-# into the script, and must look like a version. Build output goes to fresh
-# directories outside the checkout, so no file committed to the repository
-# can ride along into a release.
+#              that was checked and that commit is on main. A tag with a
+#              hyphen (v0.1.0-rc.1) becomes a pre-release
+# Started by hand it is a rehearsal: ci and build for the version given, and
+# nothing is published. The archives stay at the run for a look.
+# The version reaches a shell only through an environment variable, never
+# pasted into the script; scripts/release-archives refuses one that is none.
+# Build output goes to a fresh directory outside the checkout, so no file
+# committed to the repository can ride along into a release.
 name: release
 
 on:
   push:
     tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to rehearse, e.g. v0.1.0. Nothing is published.'
+        required: true
 
 permissions:
   contents: read
@@ -28,18 +37,6 @@ jobs:
     needs: ci
     runs-on: ubuntu-latest
     steps:
-      - name: check the tag
-        env:
-          TAG: ${{ github.ref_name }}
-        run: |
-          case "$TAG" in
-            v[0-9]*) ;;
-            *) echo "tag $TAG is no version" >&2; exit 1 ;;
-          esac
-          if printf '%s' "$TAG" | LC_ALL=C grep -q '[^A-Za-z0-9.+-]'; then
-            echo "tag $TAG carries characters a version does not have" >&2
-            exit 1
-          fi
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
@@ -48,36 +45,21 @@ jobs:
           go-version-file: go.mod
       - name: build
         env:
-          VERSION: ${{ github.ref_name }}
+          VERSION: ${{ inputs.version || github.ref_name }}
         run: |
           set -eu
-          work="$RUNNER_TEMP/lalabase-build"
-          dist="$RUNNER_TEMP/lalabase-dist"
-          rm -rf "$work" "$dist"
-          mkdir -p "$work" "$dist"
-          for target in darwin/arm64 darwin/amd64 linux/amd64 linux/arm64; do
-            os="${target%/*}"; arch="${target#*/}"
-            name="lalabase_${VERSION}_${os}_${arch}"
-            mkdir "$work/$name"
-            CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" go build -trimpath \
-              -ldflags "-s -w -X main.version=${VERSION}" -o "$work/$name/lalabase" ./cmd/lalabase
-            cp LICENSE README.md "$work/$name/"
-            tar -C "$work" -czf "$dist/$name.tar.gz" "$name"
-          done
-          (cd "$dist" && sha256sum -- *.tar.gz > checksums.txt)
-          ls -l "$dist"
+          scripts/release-archives "$VERSION" "$RUNNER_TEMP/lalabase-dist"
+          scripts/release-notes "$VERSION" | tee "$RUNNER_TEMP/notes.md"
+          test -s "$RUNNER_TEMP/notes.md"
+          mv "$RUNNER_TEMP/notes.md" "$RUNNER_TEMP/lalabase-dist/"
       - uses: actions/upload-artifact@v7
         with:
           name: dist
-          path: |
-            ${{ runner.temp }}/lalabase-dist/lalabase_${{ github.ref_name }}_darwin_arm64.tar.gz
-            ${{ runner.temp }}/lalabase-dist/lalabase_${{ github.ref_name }}_darwin_amd64.tar.gz
-            ${{ runner.temp }}/lalabase-dist/lalabase_${{ github.ref_name }}_linux_amd64.tar.gz
-            ${{ runner.temp }}/lalabase-dist/lalabase_${{ github.ref_name }}_linux_arm64.tar.gz
-            ${{ runner.temp }}/lalabase-dist/checksums.txt
+          path: ${{ runner.temp }}/lalabase-dist/
           if-no-files-found: error
 
   publish:
+    if: github.event_name == 'push'
     needs: build
     runs-on: ubuntu-latest
     permissions:
@@ -104,7 +86,7 @@ jobs:
             "lalabase_${TAG}_linux_arm64.tar.gz"
             checksums.txt
           )
-          expected=$(printf '%s\n' "${files[@]}" | sort)
+          expected=$(printf '%s\n' "${files[@]}" notes.md | sort)
           present=$(find . -mindepth 1 -maxdepth 1 -printf '%P\n' | sort)
           if [ "$present" != "$expected" ]; then
             echo "unexpected release files:" >&2
@@ -118,4 +100,12 @@ jobs:
             echo "tag $TAG now names $tagged, this run built $GITHUB_SHA" >&2
             exit 1
           fi
-          gh release create "$TAG" "${files[@]}" --repo "$GITHUB_REPOSITORY" --verify-tag --title "$TAG" --generate-notes
+          # A release is cut from main: work merged elsewhere is not in it.
+          place=$(gh api "repos/$GITHUB_REPOSITORY/compare/main...$GITHUB_SHA" --jq .status)
+          case "$place" in
+            identical|behind) ;;
+            *) echo "tag $TAG is not on main ($place)" >&2; exit 1 ;;
+          esac
+          kind=()
+          case "$TAG" in *-*) kind=(--prerelease) ;; esac
+          gh release create "$TAG" "${files[@]}" --repo "$GITHUB_REPOSITORY" --verify-tag --title "$TAG" --notes-file notes.md "${kind[@]}"
