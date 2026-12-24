@@ -116,3 +116,30 @@ func TestOneMeetingWorksAgainstTheFixture(t *testing.T) {
 		t.Fatalf("a meeting of no list: %v", ans.Class)
 	}
 }
+
+// K7e: the fixture says how many meetings an organisation has, through the
+// client's own reader; one of no directory is not found, and a fixture before R1
+// has no route for it.
+func TestTheFixtureCountsTheMeetingsOfAnOrganisation(t *testing.T) {
+	f, a, c := serve(t, Normal)
+	if report := reportOf(t, a, c); report.Via["organisation_meetings"] != features.REST {
+		t.Fatalf("via %v (missing %v)", report.Via["organisation_meetings"], report.Missing["organisation_meetings"])
+	}
+	for org, want := range map[string]int{OrgA: MeetingCount[ProjectWebsite], OrgB: 0} {
+		page, ans := api.DecodeOrganisationMeetingsREST(a.OrganisationMeetingsRESTAnswer(context.Background(), org, 1, 1))
+		if !ans.OK() || page.Meta.Total != want || len(page.Data) != min(want, 1) || api.CheckMeetingPage(page) != nil {
+			t.Errorf("%s: %v %+v", org, ans.Class, page)
+		}
+	}
+	if last := f.Requests()[len(f.Requests())-1]; last.Route != "organisation_meetings.list" {
+		t.Errorf("recorded as %q", last.Route)
+	}
+	for _, id := range []string{ProjectWebsite, "nobody"} {
+		if ans := a.OrganisationMeetingsRESTAnswer(context.Background(), id, 1, 1); ans.Class != transport.NotFound {
+			t.Errorf("%s: %v", id, ans.Class)
+		}
+	}
+	if ans := a.OrganisationMeetingsRESTAnswer(context.Background(), OrgA, 0, 1); ans.Class != transport.InvalidInput {
+		t.Errorf("page 0: %v", ans.Class)
+	}
+}

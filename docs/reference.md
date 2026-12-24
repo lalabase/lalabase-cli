@@ -136,8 +136,12 @@ navigation again.
 
 * **The start** asks `/api/v1/me` first; only after that succeeds it reads
   the server's capabilities (`initialize`, `tools/list`), the organisations
-  and the global unread page 1 for the counters: five requests in all,
-  none shared with anything else. `/me` names the REST API's capabilities
+  and the global unread page 1 for the counters: five requests, and a
+  sixth on a server that lists `conversations.list`, page 1 of the
+  conversations of all organisations for the counts of messages; none is
+  shared with anything else. On one that lists `organisation_meetings.list`
+  one small read per organisation follows, one after the other in the
+  background, for whether it has a meeting (K7e, below). `/me` names the REST API's capabilities
   since the core's R0: with those of R1 (`tickets.list` and
   `tickets.show`, each with `tickets.paging`; `posts.show` for a text read
   whole) the ticket list and the ticket are read over REST (K1), without
@@ -147,7 +151,8 @@ navigation again.
 * **Keys.** Nothing is loaded by moving the cursor: `↑`/`↓` highlight an
   entry of the chooser (per organisation its notifications, with the unread count,
   on a server that lists `conversations.list` its messages, its tickets and,
-  on a server that lists `meetings.list`, its meetings),
+  on a server that lists `meetings.list`, its meetings; under "All
+  organisations" also the people, on a server that lists `all_people.list`),
   `Enter` opens it. In the notifications (25 rows a page; on a
   return the remembered page and row) `[`/`]` turn the server pages and
   `Enter` on a row shows its details from the row itself (no request), or,
@@ -218,9 +223,10 @@ navigation again.
   conversations stand in the list like any other: the server does not mark
   them.
   The number beside the entry is that of the conversations with something
-  unread. It is "?" until a list was read, as the start asks for none; the
-  list of all organisations fills in all of them, but for one the token
-  reads no conversation in, which keeps its "?". From then on `R` in the
+  unread. The start reads the list of all organisations for them, whose
+  answer names every organisation (N9); until it is there, or when it
+  failed, they are "?". An organisation the token reads no conversation in
+  has no number and its entry is faint. `R` in the
   chooser reads them again with those of the notifications (one request more). An unread message
   counts under Notifications too, where the server also sends a notification of it;
   reading the conversation clears both (below).
@@ -359,6 +365,33 @@ navigation again.
   in the list, `Esc` is the messages' own. It is marked as read as anywhere (N3),
   and the server reads the row with it, so the row has left the notifications you
   come back to; `r` on the row still marks it without opening anything.
+* **People (P1).** On a server whose `/me` lists `all_people.list` (REST API
+  1.19) "All organisations" has a People entry, as the web app has its page
+  above the organisations; a single organisation has none. `Enter` reads the
+  people over REST (`/api/v1/people`), by name, 25 a page: one row per person,
+  whatever organisations know them, with what they do and where below the name
+  ("Member" or "Contact" when nobody wrote it down) and the first organisation
+  that knows them ("+1" for one more). `[`/`]` turn the pages, `/` searches (the
+  server searches name, function, department, company and email), `R` reads the
+  page again, `Esc` goes back to the organisations, and a return finds the
+  page, the row and the search. The object pane follows the row: the name,
+  every organisation, function, department, company and the day of the last
+  contact, then the card (P2). Who is one person, and which organisations show their people to the
+  token, is the server's decision: one the token reaches with some projects
+  alone, or whose people you may not see, is left out, and with none left the
+  list says so. Read only. Every text of a person is foreign and cleaned where
+  it is shown, and none reaches the disk cache (`api.Spec.MemoryOnly`).
+* **The card of a person (P2).** With `all_people.show` in `/me` the object pane
+  shows everything the organisations hold of the selected person, read over REST
+  (`/api/v1/people/:id`): after the pause when the cursor rests on the row, at
+  once with `Enter` or the arrow into the pane, `R` again. A line per value:
+  salutation, function, department, company, email, phone and what an
+  organisation added under a name of its own; several values of one field stand
+  below each other, and where the organisations differ each names those that
+  hold it; a name stands there too when they hold different ones. Then the last
+  contact, and the notes of each organisation. Until it
+  is read, and on a server without it, the pane says what the row says. The
+  picture is not shown. Read only, foreign and off the disk like the list.
 * **Meetings (K7a).** On a server whose `/me` lists `meetings.list` (the
   core's R8, REST API 1.10.0) every organisation has a Meetings entry under
   its tickets; without it there is none, and nothing else changes. It opens
@@ -378,6 +411,17 @@ navigation again.
   in memory for the session alone: no page and no meeting reaches the disk
   cache (the rule is the reader's, `api.Spec.MemoryOnly`), so every start
   reads them from the server again.
+* **An organisation without meetings (K7e).** On a server that also lists
+  `organisation_meetings.list` (API 1.28.0) the Meetings entry of an
+  organisation without a meeting you may read is faint and says `0`, as its
+  other entries are when nothing waits there; it still opens. One that has
+  some says no number: the numbers of the chooser are what is unread. The
+  client reads page 1 of `/api/v1/organisations/:id/meetings` with one row for
+  its total: at the start and with `R` in the chooser, one organisation after
+  the other, the session's first ten asks within the previews' budget, every
+  later one within the other background work's. Until the answer is there, after one that failed and
+  on an older server the entry says nothing. A meeting seen in a project's list
+  ends the faint entry at once.
 * **A meeting (K7b).** On a server that also lists `meetings.show`,
   `Enter` or the right arrow reads the selected meeting
   (`/api/v1/meetings/:id`) into the object pane at once; a row selected
@@ -1120,9 +1164,9 @@ navigation again.
   and the write permission comes from this run's `/me` alone. A page found
   on disk shows as "Cached" and is reloaded once like a page from memory; a
   hit, a restart or a failed reload extends no lifetime. The start makes
-  its five requests as before; the disk adds none and saves none. Meetings
-  never reach it (K7a, K7b), nor do conversations (N1, N2): the memory keeps
-  their pages, the conversations and the meetings read whole for the session, and no change of
+  its requests as before; the disk adds none and saves none. Meetings
+  never reach it (K7a, K7b), nor do conversations (N1, N2) or people (P1, P2): the
+  memory keeps their pages, and what was read whole of them, for the session, and no change of
   theirs is written or read back.
   * **Bounds:** 64 MiB per profile directory, 24 hours since the last
     successful network read (an entry stamped in the future is expired),
@@ -1256,8 +1300,16 @@ a count), 3 in Handbuch, 5 in Archiv; the first organisation's rows name
 Website-Relaunch's tickets (row 6 names ticket #6), the second's name
 tickets the fixture does not have. It
 binds to 127.0.0.1 only, accepts one synthetic token (`inboxfixture.Token`)
-and refuses everything but the reads of C1, K7a, K7b, N1 and N2 and the
+and refuses everything but the reads of C1, K7a, K7b, K7e, N1, N2, P1 and P2 and the
 writes of C1f, C2, K6, K3a, N3 and N4.
+The people (P1) are listed over REST (`/api/v1/people`) when R1's
+capabilities are on: 28 by name, two pages of 25. #1 is known to both
+organisations, of #2 nothing but the name is known, #3 tries to reach the
+terminal. The fixture searches the names alone. Each has a card (P2,
+`/api/v1/people/:id`); #1 and #3 have values and notes the row does not show.
+How many meetings an organisation has (K7e,
+`/api/v1/organisations/:id/meetings`) is served too: the first has those of
+Website-Relaunch, the second none.
 Meetings (K7a) are listed over REST (`/api/v1/projects/:id/meetings`)
 when R1's capabilities are on: 30 in Website-Relaunch (two pages of 25,
 newest first; #2 has no duration, #3 a creator who is gone, #4 a title

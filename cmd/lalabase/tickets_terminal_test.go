@@ -183,7 +183,7 @@ func (c *terminalProcess) moveTo(t *testing.T, key string, width uint16, heading
 // openWebsite goes from the chooser to the tickets of Website-Relaunch.
 func openWebsite(t *testing.T, c *terminalProcess, width uint16) {
 	t.Helper()
-	c.moveTo(t, keyDown, width, "Nordlicht GmbH", "Tickets", 4)
+	c.moveTo(t, keyDown, width, "Nordlicht GmbH", "Tickets", 5)
 	c.act(t, keyEnter, width, "Projects", "Website-Relaunch", "Nordlicht GmbH › Tickets")
 	c.act(t, keyDown, width, "> Handbuch")
 	c.act(t, keyDown, width, "> Intern")

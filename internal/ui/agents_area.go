@@ -137,7 +137,7 @@ func (m Model) agentsColumn() present.Column {
 func (a *app) seen(ag agents.Agent) bool { return ag.Seen || a.agents.seen[ag.ID] }
 
 // chosenOrg is the organisation the person is in: the one of the open
-// inbox or messages ("" for all) or tickets, else the one the chooser's cursor is on.
+// inbox, messages or people ("" for all) or tickets, else the one the chooser's cursor is on.
 func (a *app) chosenOrg() string {
 	switch {
 	case a.projects != nil:
@@ -146,6 +146,8 @@ func (a *app) chosenOrg() string {
 		return a.active.org
 	case a.messages != nil:
 		return a.messages.org
+	case a.people != nil:
+		return ""
 	}
 	return a.highlight
 }
@@ -517,7 +519,8 @@ func (m Model) closeAgents() (Model, tea.Cmd) {
 	}
 	if a := m.app; m.focus == view.Object && a.detail == nil && (a.active == nil || a.active.opened == "") &&
 		(a.meetings == nil || a.meetings.index(a.meetings.selected) < 0) &&
-		(a.messages == nil || a.conversation == nil && a.messages.index(a.messages.selected) < 0) {
+		(a.messages == nil || a.conversation == nil && a.messages.index(a.messages.selected) < 0) &&
+		(a.people == nil || a.people.index(a.people.selected) < 0) {
 		m.focus = view.List
 	}
 	return m, m.selectionChanged()

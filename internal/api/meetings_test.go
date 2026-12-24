@@ -237,15 +237,47 @@ func TestAMeetingLastingLessThanNothingIsRefused(t *testing.T) {
 	}
 }
 
-// Every reader of meetings and of conversations keeps its answers off the
-// disk: the rule is the spec's, so a new reader of either cannot forget it.
-func TestEveryMeetingAndConversationReaderStaysInMemory(t *testing.T) {
+// Every reader of meetings, of conversations and of people keeps its answers off
+// the disk: the rule is the spec's, so a new reader of any cannot forget it.
+func TestEveryReaderOfPrivateMattersStaysInMemory(t *testing.T) {
 	for _, s := range Specs {
-		if private := strings.Contains(s.Path, "meetings") || strings.Contains(s.Path, "conversations"); private != s.MemoryOnly {
+		private := slices.ContainsFunc([]string{"meetings", "conversations", "people"}, func(word string) bool { return strings.Contains(s.Path, word) })
+		if private != s.MemoryOnly {
 			t.Errorf("%s: memory only %v", s.Name, s.MemoryOnly)
 		}
 	}
-	if got := MemoryOnly(); !slices.Equal(got, []string{MeetingsRESTSpec.Name, MeetingRESTSpec.Name, ConversationsRESTSpec.Name, ConversationRESTSpec.Name, ConversationPostsRESTSpec.Name, MarkConversationSpec.Name, PostToConversationSpec.Name}) {
+	if got := MemoryOnly(); !slices.Equal(got, []string{MeetingsRESTSpec.Name, MeetingRESTSpec.Name, OrganisationMeetingsRESTSpec.Name, ConversationsRESTSpec.Name, ConversationRESTSpec.Name, ConversationPostsRESTSpec.Name, MarkConversationSpec.Name, PostToConversationSpec.Name, PeopleRESTSpec.Name, PersonRESTSpec.Name}) {
 		t.Fatalf("%q", got)
+	}
+}
+
+// K7e: how many meetings an organisation has, over REST. The contract records
+// no answer of this route yet, so these have the form the core's
+// OrganisationMeetingsController gives them (API 1.28.0).
+func TestTheMeetingsOfAnOrganisationAreReadForTheirTotal(t *testing.T) {
+	const org = "00000000-0000-4000-8000-000000000001"
+	row := `{"id":"00000000-0000-4000-8000-000000000101","project_id":"` + relaunch + `","title":"Kickoff","occurred_at":"2026-01-04T09:00:00Z",` +
+		`"duration_minutes":null,"creator":{"id":"00000000-0000-4000-8000-000000000011","name":null},"project":{"id":"` + relaunch + `","name":"Website"},"mine":true}`
+	for name, c := range map[string]struct {
+		status int
+		body   string
+		class  transport.Class
+		total  int
+	}{
+		"some":      {200, `{"data":[` + row + `],"meta":{"page":1,"per_page":1,"total":7}}`, transport.Object, 7},
+		"none":      {200, `{"data":[],"meta":{"page":1,"per_page":1,"total":0}}`, transport.Object, 0},
+		"not found": {404, `{"error":"not_found","code":"not_found"}`, transport.NotFound, 0},
+		"no total":  {200, `{"data":[],"meta":{"page":1,"per_page":1}}`, transport.Protocol, 0},
+	} {
+		api, sent := restAnswering(t, c.status, c.body)
+		page, ans := DecodeOrganisationMeetingsREST(api.OrganisationMeetingsRESTAnswer(context.Background(), org, 1, 1))
+		sentOnce(t, *sent, "/api/v1/organisations/"+org+"/meetings?page=1&per_page=1")
+		if ans.Class != c.class || page.Meta.Total != c.total {
+			t.Errorf("%s: %v %q, total %d", name, ans.Class, ans.Message, page.Meta.Total)
+		}
+	}
+	api, sent := restAnswering(t, 200, `{}`)
+	if ans := api.OrganisationMeetingsRESTAnswer(context.Background(), "a/b", 1, 1); ans.Class != transport.InvalidInput || len(*sent) != 0 {
+		t.Errorf("no path segment: %v, sent %q", ans.Class, *sent)
 	}
 }

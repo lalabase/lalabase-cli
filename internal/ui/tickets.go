@@ -224,6 +224,17 @@ func (a *app) leaveInbox() {
 	a.active = nil
 }
 
+// leaveListPlace leaves whatever is open in the list's place: an inbox, the
+// tickets or meetings section, the messages, the people. A section that opens
+// there (enterProjects, openMessages, openPeople) leaves them this one way, so
+// no two stand there at once.
+func (a *app) leaveListPlace() {
+	a.leaveInbox()
+	a.leaveTickets()
+	a.leaveMessages()
+	a.leavePeople()
+}
+
 // leaveTickets closes the tickets section: the ticket list and the ticket
 // (leaveList), then the projects, every position remembered and every read
 // of theirs canceled.
@@ -304,9 +315,7 @@ func (m Model) openProjects(org string, s section) (Model, tea.Cmd) {
 // left them; openAgent selects the agent's project afterwards. The chooser
 // and an agent open the projects this one way.
 func (a *app) enterProjects(org string, s section) tea.Cmd {
-	a.leaveInbox()
-	a.leaveMessages()
-	a.leaveTickets()
+	a.leaveListPlace()
 	name := ""
 	if o := a.organisation(org); o != nil {
 		name = o.Name
@@ -509,6 +518,9 @@ func (m Model) selectionChanged() tea.Cmd {
 	if a.messages != nil {
 		return m.conversationSelectionChanged()
 	}
+	if a.people != nil {
+		return m.personSelectionChanged()
+	}
 	v := a.tickets
 	if v == nil || v.opened != "" {
 		return nil
@@ -584,6 +596,9 @@ func (m Model) due(msg gateway.Due) (Model, tea.Cmd) {
 	}
 	if a.messages != nil {
 		return m.conversationDue()
+	}
+	if a.people != nil {
+		return m.personDue()
 	}
 	if !m.previewable() {
 		return m, nil

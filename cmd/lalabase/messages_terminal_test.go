@@ -28,7 +28,7 @@ func TestPTYMessagesFlow(t *testing.T) {
 			home := t.TempDir()
 			c := startDisk(t, inboxfixture.Normal, width, url, home)
 			c.expect(t, "the directory and the counters", width, "All organisations", "Nordlicht GmbH", "Südwind AG", "33", "30")
-			c.moveTo(t, keyDown, width, "All organisations", "Messages", 1)
+			toAllMessages(t, c, width)
 			c.act(t, keyEnter, width, "> Angebot Relaunch", "All organisations › Messages · page 1 of 2",
 				"Hier ist es.", "Passt dir Donnerstag für die Durchsicht?", "2 new")
 			// Without a title the names stand in, the person's own aside.
@@ -36,9 +36,8 @@ func TestPTYMessagesFlow(t *testing.T) {
 			c.act(t, keyDown+keyDown, width, "Mallory", "voice.pdf", "1 new")
 			c.act(t, "]", width, "> Conversation 26", "All organisations › Messages · page 2 of 2")
 			c.act(t, "R", width, "> Conversation 26")
-			// The list told every organisation's count.
 			c.act(t, keyEsc, width, unreadCount(width, 4), "enter open messages")
-			c.moveTo(t, keyDown, width, "Nordlicht GmbH", "Messages", 2)
+			c.moveTo(t, keyDown, width, "Nordlicht GmbH", "Messages", 3)
 			c.act(t, keyEnter, width, "> Angebot Relaunch", "Nordlicht GmbH › Messages · page 1 of 2")
 			c.act(t, keyEsc, width, "enter open messages")
 			c.moveTo(t, keyDown, width, "Südwind AG", "Messages", 4)
@@ -62,7 +61,8 @@ func TestPTYMessagesFlow(t *testing.T) {
 					pages = append(pages, fmt.Sprintf("%v %v", r.Args["organisation_ids[]"], r.Args["page"]))
 				}
 			}
-			if want := []string{"<nil> 1", "<nil> 2", "<nil> 2", orgA + " 1", inboxfixture.OrgB + " 1"}; !slices.Equal(pages, want) {
+			// The first is the start's, for the counts (N9).
+			if want := []string{"<nil> 1", "<nil> 1", "<nil> 2", "<nil> 2", orgA + " 1", inboxfixture.OrgB + " 1"}; !slices.Equal(pages, want) {
 				t.Fatalf("the conversations were read as %q, want %q", pages, want)
 			}
 			noConversationOnDisk(t, home)
@@ -86,7 +86,7 @@ func TestPTYConversationFlow(t *testing.T) {
 			f, url := fixtureServer(t, inboxfixture.Normal)
 			home := t.TempDir()
 			c := startDisk(t, inboxfixture.Normal, width, url, home)
-			c.moveTo(t, keyDown, width, "All organisations", "Messages", 1)
+			toAllMessages(t, c, width)
 			c.act(t, keyEnter, width, "> Angebot Relaunch", "2 new", "Hier ist es.", "test_document.pdf", "Passt dir Donnerstag für die Durchsicht?", "enter open")
 			if reads := conversationReads(f); reads["conversations.show"] != 1 || reads["conversations.posts"] != 1 || reads["conversations.read"] != 0 {
 				t.Fatalf("the preview read %v", reads)
@@ -97,7 +97,7 @@ func TestPTYConversationFlow(t *testing.T) {
 			c.expect(t, "the line of what is new", width, "2 new")
 			if err := c.until("the read mark and the counts after it", readyLimit, func() bool {
 				reads := conversationReads(f)
-				return reads["conversations.read"] == 1 && reads["conversations.list"] == 2
+				return reads["conversations.read"] == 1 && reads["conversations.list"] == 3
 			}); err != nil {
 				t.Fatal(err)
 			}
@@ -332,9 +332,18 @@ func TestPTYTheInboxRowOfAConversation(t *testing.T) {
 // openOffer goes into the first conversation.
 func openOffer(t *testing.T, c *terminalProcess, width uint16) {
 	t.Helper()
-	c.moveTo(t, keyDown, width, "All organisations", "Messages", 1)
+	toAllMessages(t, c, width)
 	c.act(t, keyEnter, width, "> Angebot Relaunch", "enter open")
 	c.act(t, keyEnter, width, "Hier ist es.", offerReply)
+}
+
+// toAllMessages moves the cursor to the messages of all organisations once
+// the start's list of them answered (N9): opened while that read is out, the
+// list shares its request, and the requests the tests count are one fewer.
+func toAllMessages(t *testing.T, c *terminalProcess, width uint16) {
+	t.Helper()
+	c.expect(t, "the counts of messages", width, unreadCount(width, 4))
+	c.moveTo(t, keyDown, width, "All organisations", "Messages", 1)
 }
 
 // repliesOf are the replies the fixture was asked to write.
