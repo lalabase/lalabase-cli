@@ -1,16 +1,19 @@
 package ui
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
+	"github.com/gboyke/lalabase-cli/internal/agents"
 	"github.com/gboyke/lalabase-cli/internal/api"
 	"github.com/gboyke/lalabase-cli/internal/gateway"
 	"github.com/gboyke/lalabase-cli/internal/queue"
 	"github.com/gboyke/lalabase-cli/internal/transport"
 	"github.com/gboyke/lalabase-cli/internal/ui/view"
+	"github.com/gboyke/lalabase-cli/internal/uitext"
 )
 
 // Review round 1, finding 1: paging back to page 1 of all organisations
@@ -227,6 +230,42 @@ func TestTheFrameNeverExceedsTheTerminal(t *testing.T) {
 	}
 	if got := ansi.Strip(h.m.View().Content); !strings.Contains(got, "Terminal too small") {
 		t.Fatalf("no notice:\n%s", got)
+	}
+}
+
+// The notice of a small terminal names a size, and at that size and above
+// everything shows, also the ticket whose help is the longest.
+func TestTheSizeTheNoticeNamesIsEnough(t *testing.T) {
+	t.Parallel()
+
+	var width, height int
+	notice := uitext.Inline(uitext.TooSmall).String()
+	if _, err := fmt.Sscanf(notice[strings.LastIndex(notice, " ")+1:], "%dx%d.", &width, &height); err != nil {
+		t.Fatalf("no size in %q: %v", notice, err)
+	}
+	h := newRESTHarness(t)
+	h.withLauncher()
+	h.withWatcher(agentOn(1, agents.Lost, h.now))
+	h.setToken(h.d.me.Token.ReadOnly)
+	h.start()
+	h.openLinked(orgA, 0)
+	h.press("/")
+	h.typeText("e")
+	h.drive(h.press("enter"))
+	h.feed(tea.WindowSizeMsg{Width: width, Height: height})
+	help := h.helpText()
+	for _, want := range []string{"n/N ", "tab ", "x start agent again", "w ", "b ", "k ", "d ", "r ", "esc ", "A ", "R "} {
+		if !strings.Contains(help, "| "+want) {
+			t.Errorf("not the longest help, %q is missing: %s", want, help)
+		}
+	}
+	for rows := height; rows <= height+20; rows++ {
+		for columns := width; columns <= 200; columns++ {
+			h.feed(tea.WindowSizeMsg{Width: columns, Height: rows})
+			if h.m.small() {
+				t.Errorf("%dx%d: too small, and the notice asks for %dx%d", columns, rows, width, height)
+			}
+		}
 	}
 }
 

@@ -116,7 +116,7 @@ lalabase auth status    # who the token belongs to, what the server supports
 lalabase                # open the interface
 ```
 
-The terminal needs a UTF-8 locale and at least 24 columns by 8 rows. From 80
+The terminal needs a UTF-8 locale and at least 50 columns by 12 rows. From 80
 columns you get two panes, from 120 three.
 
 **4. Tell it where your projects are,** so that `x` starts Claude Code in the

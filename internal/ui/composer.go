@@ -50,8 +50,9 @@ const (
 	messageLimit = 1000
 	// composerFrom is the height of a terminal that has room for the field
 	// beside the conversation; a lower one shows the conversation alone, with
-	// the keys it has elsewhere.
-	composerFrom = 12
+	// the keys it has elsewhere. Below composerNarrow columns the help takes so
+	// many lines that the field needs composerNarrowFrom rows.
+	composerFrom, composerNarrow, composerNarrowFrom = 12, 40, 16
 	// composerLines is the most the field takes, composerNoteLines what is said
 	// above it.
 	composerLines, composerNoteLines = 6, 3
@@ -82,7 +83,7 @@ func (a *app) composerOf(id string) *composer {
 // turns out to take no message, or its last letter is deleted there.
 func (m Model) fieldPlace() *conversationDetail {
 	a := m.app
-	if a == nil || a.expired || a.messages == nil || m.height < composerFrom || !a.replyAllowed() {
+	if a == nil || a.expired || a.messages == nil || !m.fieldFits() || !a.replyAllowed() {
 		return nil
 	}
 	return a.conversation
@@ -97,6 +98,11 @@ func (m Model) composed() *conversationDetail {
 		return nil
 	}
 	return d
+}
+
+// fieldFits: the terminal has room for the field and the conversation.
+func (m Model) fieldFits() bool {
+	return m.height >= composerNarrowFrom || m.height >= composerFrom && m.width >= composerNarrow
 }
 
 // empty: nothing is written in the field and nothing of it is on its way.

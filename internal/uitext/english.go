@@ -535,7 +535,7 @@ var english = map[ID]string{
 	App: "lalabase", DefaultProfile: "default", NotLoaded: "Not loaded",
 	NoData: "No data loaded", NoItem: "No item opened", Navigation: "Navigation",
 	List: "List", Object: "Object", Chooser: "Choose organisation and section",
-	Organisation: "Organisation", TooSmall: "Terminal too small. Resize to at least 24x8.", Ellipsis: "…",
+	Organisation: "Organisation", TooSmall: "Terminal too small. Resize to at least 50x12.", Ellipsis: "…",
 	QuitKey: "q", QuitHelp: "quit", InterruptKey: "ctrl+c", InterruptHelp: "interrupt",
 	FocusKey: "left/right", FocusHelp: "focus", EnterKey: "enter", EnterHelp: "list",
 	EscapeKey: "esc", EscapeHelp: "back",
