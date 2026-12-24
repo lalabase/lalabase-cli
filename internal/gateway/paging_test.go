@@ -3,9 +3,9 @@ package gateway
 import (
 	"testing"
 
-	"github.com/gboyke/lalabase-cli/internal/api"
-	"github.com/gboyke/lalabase-cli/internal/cache"
-	"github.com/gboyke/lalabase-cli/internal/queue"
+	"github.com/lalabase/lalabase-cli/internal/api"
+	"github.com/lalabase/lalabase-cli/internal/cache"
+	"github.com/lalabase/lalabase-cli/internal/queue"
 )
 
 // C1d: the ticket is read page by page, in either order, and its

@@ -27,9 +27,9 @@ import (
 
 	"github.com/BurntSushi/toml"
 
-	"github.com/gboyke/lalabase-cli/internal/api"
-	"github.com/gboyke/lalabase-cli/internal/privatefs"
-	"github.com/gboyke/lalabase-cli/internal/safefile"
+	"github.com/lalabase/lalabase-cli/internal/api"
+	"github.com/lalabase/lalabase-cli/internal/privatefs"
+	"github.com/lalabase/lalabase-cli/internal/safefile"
 )
 
 // Mode is who runs the command.

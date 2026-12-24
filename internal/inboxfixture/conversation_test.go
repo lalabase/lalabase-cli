@@ -9,10 +9,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gboyke/lalabase-cli/internal/api"
-	"github.com/gboyke/lalabase-cli/internal/contract"
-	"github.com/gboyke/lalabase-cli/internal/features"
-	"github.com/gboyke/lalabase-cli/internal/transport"
+	"github.com/lalabase/lalabase-cli/internal/api"
+	"github.com/lalabase/lalabase-cli/internal/contract"
+	"github.com/lalabase/lalabase-cli/internal/features"
+	"github.com/lalabase/lalabase-cli/internal/transport"
 )
 
 // N2: every conversation of the list opens, its last post is the message its

@@ -3,10 +3,10 @@ package ui
 import (
 	"testing"
 
-	"github.com/gboyke/lalabase-cli/internal/agents"
-	"github.com/gboyke/lalabase-cli/internal/api"
-	"github.com/gboyke/lalabase-cli/internal/transport"
-	"github.com/gboyke/lalabase-cli/internal/ui/view"
+	"github.com/lalabase/lalabase-cli/internal/agents"
+	"github.com/lalabase/lalabase-cli/internal/api"
+	"github.com/lalabase/lalabase-cli/internal/transport"
+	"github.com/lalabase/lalabase-cli/internal/ui/view"
 )
 
 // Review of #36 on bdded98: three findings, each with its failing case.

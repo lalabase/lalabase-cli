@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gboyke/lalabase-cli/internal/inboxfixture"
+	"github.com/lalabase/lalabase-cli/internal/inboxfixture"
 )
 
 // Mark as read (C1f) through a real terminal, against the loopback

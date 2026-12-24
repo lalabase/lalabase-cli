@@ -4,14 +4,14 @@ import (
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
-	"github.com/gboyke/lalabase-cli/internal/api"
-	"github.com/gboyke/lalabase-cli/internal/cache"
-	"github.com/gboyke/lalabase-cli/internal/gateway"
-	"github.com/gboyke/lalabase-cli/internal/present"
-	"github.com/gboyke/lalabase-cli/internal/queue"
-	"github.com/gboyke/lalabase-cli/internal/transport"
-	"github.com/gboyke/lalabase-cli/internal/ui/view"
-	"github.com/gboyke/lalabase-cli/internal/uitext"
+	"github.com/lalabase/lalabase-cli/internal/api"
+	"github.com/lalabase/lalabase-cli/internal/cache"
+	"github.com/lalabase/lalabase-cli/internal/gateway"
+	"github.com/lalabase/lalabase-cli/internal/present"
+	"github.com/lalabase/lalabase-cli/internal/queue"
+	"github.com/lalabase/lalabase-cli/internal/transport"
+	"github.com/lalabase/lalabase-cli/internal/ui/view"
+	"github.com/lalabase/lalabase-cli/internal/uitext"
 )
 
 // The messages section (N1): the person's conversations, of all

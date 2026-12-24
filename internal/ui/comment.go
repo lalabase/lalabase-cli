@@ -4,10 +4,10 @@ import (
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
-	"github.com/gboyke/lalabase-cli/internal/features"
-	"github.com/gboyke/lalabase-cli/internal/gateway"
-	"github.com/gboyke/lalabase-cli/internal/present"
-	"github.com/gboyke/lalabase-cli/internal/uitext"
+	"github.com/lalabase/lalabase-cli/internal/features"
+	"github.com/lalabase/lalabase-cli/internal/gateway"
+	"github.com/lalabase/lalabase-cli/internal/present"
+	"github.com/lalabase/lalabase-cli/internal/uitext"
 )
 
 // A comment on a ticket (K3a): k on the known ticket in the focused pane opens

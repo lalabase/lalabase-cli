@@ -3,7 +3,7 @@ package cache
 import (
 	"testing"
 
-	"github.com/gboyke/lalabase-cli/internal/transport"
+	"github.com/lalabase/lalabase-cli/internal/transport"
 )
 
 func TestTheDecisionsForAnAnswerToARead(t *testing.T) {

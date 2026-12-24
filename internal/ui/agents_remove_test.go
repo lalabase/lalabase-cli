@@ -12,9 +12,9 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
-	"github.com/gboyke/lalabase-cli/internal/agents"
-	"github.com/gboyke/lalabase-cli/internal/launch"
-	"github.com/gboyke/lalabase-cli/internal/ui/view"
+	"github.com/lalabase/lalabase-cli/internal/agents"
+	"github.com/lalabase/lalabase-cli/internal/launch"
+	"github.com/lalabase/lalabase-cli/internal/ui/view"
 )
 
 // d is offered on an ended or lost agent alone, removes it through the

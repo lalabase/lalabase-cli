@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gboyke/lalabase-cli/internal/agents"
-	"github.com/gboyke/lalabase-cli/internal/inboxfixture"
+	"github.com/lalabase/lalabase-cli/internal/agents"
+	"github.com/lalabase/lalabase-cli/internal/inboxfixture"
 )
 
 // C7 without iTerm: x in the ticket view runs claude in this terminal and

@@ -67,8 +67,8 @@ import (
 	"path/filepath"
 	"regexp"
 
-	"github.com/gboyke/lalabase-cli/internal/privatefs"
-	"github.com/gboyke/lalabase-cli/internal/safefile"
+	"github.com/lalabase/lalabase-cli/internal/privatefs"
+	"github.com/lalabase/lalabase-cli/internal/safefile"
 )
 
 // Dir is the name of the agents directory in a profile's directory.

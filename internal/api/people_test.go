@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gboyke/lalabase-cli/internal/transport"
+	"github.com/lalabase/lalabase-cli/internal/transport"
 )
 
 // P1: the people of all organisations over REST. The contract names the

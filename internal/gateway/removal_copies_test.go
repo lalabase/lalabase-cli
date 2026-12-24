@@ -3,9 +3,9 @@ package gateway
 import (
 	"testing"
 
-	"github.com/gboyke/lalabase-cli/internal/cache"
-	"github.com/gboyke/lalabase-cli/internal/queue"
-	"github.com/gboyke/lalabase-cli/internal/transport"
+	"github.com/lalabase/lalabase-cli/internal/cache"
+	"github.com/lalabase/lalabase-cli/internal/queue"
+	"github.com/lalabase/lalabase-cli/internal/transport"
 )
 
 func TestR3RemovalCopyDoesNotInvalidatePendingReload(t *testing.T) {

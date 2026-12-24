@@ -3,9 +3,9 @@ package ui
 import (
 	"slices"
 
-	"github.com/gboyke/lalabase-cli/internal/api"
-	"github.com/gboyke/lalabase-cli/internal/launch"
-	"github.com/gboyke/lalabase-cli/internal/ui/view"
+	"github.com/lalabase/lalabase-cli/internal/api"
+	"github.com/lalabase/lalabase-cli/internal/launch"
+	"github.com/lalabase/lalabase-cli/internal/ui/view"
 )
 
 // The files of a conversation's messages (N5). The pane has no cursor: its keys

@@ -5,10 +5,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gboyke/lalabase-cli/internal/api"
-	"github.com/gboyke/lalabase-cli/internal/contract"
-	"github.com/gboyke/lalabase-cli/internal/present"
-	"github.com/gboyke/lalabase-cli/internal/transport"
+	"github.com/lalabase/lalabase-cli/internal/api"
+	"github.com/lalabase/lalabase-cli/internal/contract"
+	"github.com/lalabase/lalabase-cli/internal/present"
+	"github.com/lalabase/lalabase-cli/internal/transport"
 )
 
 // A status is drawn in the tone of what it means in its project, read from

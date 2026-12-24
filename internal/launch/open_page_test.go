@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gboyke/lalabase-cli/internal/contract"
+	"github.com/lalabase/lalabase-cli/internal/contract"
 )
 
 // w opens the ticket, the meeting or the conversation the pane shows in the

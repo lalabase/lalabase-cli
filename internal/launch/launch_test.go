@@ -13,9 +13,9 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
-	"github.com/gboyke/lalabase-cli/internal/agents"
-	"github.com/gboyke/lalabase-cli/internal/launchdir"
-	"github.com/gboyke/lalabase-cli/internal/worker"
+	"github.com/lalabase/lalabase-cli/internal/agents"
+	"github.com/lalabase/lalabase-cli/internal/launchdir"
+	"github.com/lalabase/lalabase-cli/internal/worker"
 )
 
 const (

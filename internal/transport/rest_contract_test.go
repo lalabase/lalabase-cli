@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gboyke/lalabase-cli/internal/contract"
+	"github.com/lalabase/lalabase-cli/internal/contract"
 )
 
 // restExpected is the class, code and reason the transport must give a

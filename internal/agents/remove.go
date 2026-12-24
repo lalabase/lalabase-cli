@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gboyke/lalabase-cli/internal/privatefs"
+	"github.com/lalabase/lalabase-cli/internal/privatefs"
 )
 
 // The agents directory is cleaned in two ways (C9c): the person removes an

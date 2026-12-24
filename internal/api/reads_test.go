@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gboyke/lalabase-cli/internal/transport"
+	"github.com/lalabase/lalabase-cli/internal/transport"
 )
 
 // C1c: the three reads of the projects and tickets section come in two

@@ -7,8 +7,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/gboyke/lalabase-cli/internal/api"
-	"github.com/gboyke/lalabase-cli/internal/transport"
+	"github.com/lalabase/lalabase-cli/internal/api"
+	"github.com/lalabase/lalabase-cli/internal/transport"
 )
 
 // The REST way of the ticket view in the harness (K1): the same tickets

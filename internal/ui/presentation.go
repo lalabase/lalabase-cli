@@ -4,12 +4,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gboyke/lalabase-cli/internal/agents"
-	"github.com/gboyke/lalabase-cli/internal/api"
-	"github.com/gboyke/lalabase-cli/internal/features"
-	"github.com/gboyke/lalabase-cli/internal/present"
-	"github.com/gboyke/lalabase-cli/internal/ui/view"
-	"github.com/gboyke/lalabase-cli/internal/uitext"
+	"github.com/lalabase/lalabase-cli/internal/agents"
+	"github.com/lalabase/lalabase-cli/internal/api"
+	"github.com/lalabase/lalabase-cli/internal/features"
+	"github.com/lalabase/lalabase-cli/internal/present"
+	"github.com/lalabase/lalabase-cli/internal/ui/view"
+	"github.com/lalabase/lalabase-cli/internal/uitext"
 )
 
 // presentation is the one mapping from the shell's content to display

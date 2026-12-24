@@ -10,9 +10,9 @@ import (
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
-	"github.com/gboyke/lalabase-cli/internal/api"
-	"github.com/gboyke/lalabase-cli/internal/contract"
-	"github.com/gboyke/lalabase-cli/internal/transport"
+	"github.com/lalabase/lalabase-cli/internal/api"
+	"github.com/lalabase/lalabase-cli/internal/contract"
+	"github.com/lalabase/lalabase-cli/internal/transport"
 )
 
 // N2: one conversation in the harness. The recorded ones answer as recorded;

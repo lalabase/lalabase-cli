@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gboyke/lalabase-cli/internal/privatefs"
+	"github.com/lalabase/lalabase-cli/internal/privatefs"
 )
 
 // agentNumbered is the id of a test's agent n.

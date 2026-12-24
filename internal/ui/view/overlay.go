@@ -5,7 +5,7 @@ import (
 
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
-	"github.com/gboyke/lalabase-cli/internal/present"
+	"github.com/lalabase/lalabase-cli/internal/present"
 )
 
 // A dialog (M1) is a box laid over the lines Render built. It takes the

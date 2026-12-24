@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gboyke/lalabase-cli/internal/inboxfixture"
+	"github.com/lalabase/lalabase-cli/internal/inboxfixture"
 )
 
 // sgrParams are the SGR parameters a stream sets, each once.

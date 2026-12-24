@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
-	"github.com/gboyke/lalabase-cli/internal/present"
+	"github.com/lalabase/lalabase-cli/internal/present"
 )
 
 // K6's additions to the dialog: a field that must not be empty, and a send

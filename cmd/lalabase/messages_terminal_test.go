@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gboyke/lalabase-cli/internal/inboxfixture"
+	"github.com/lalabase/lalabase-cli/internal/inboxfixture"
 )
 
 // The messages section (N1) through a real terminal, against the loopback

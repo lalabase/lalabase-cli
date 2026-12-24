@@ -3,7 +3,7 @@ package transport
 import (
 	"testing"
 
-	"github.com/gboyke/lalabase-cli/internal/contract"
+	"github.com/lalabase/lalabase-cli/internal/contract"
 )
 
 // K6: the words of a refusal, for a person. The class decides what the

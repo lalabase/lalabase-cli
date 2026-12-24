@@ -5,7 +5,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/gboyke/lalabase-cli/internal/agents"
+	"github.com/lalabase/lalabase-cli/internal/agents"
 )
 
 // A tmux start must name the recorded agent too: C9c uses it to settle

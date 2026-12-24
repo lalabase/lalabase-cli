@@ -5,7 +5,7 @@ import (
 	"io"
 
 	tea "charm.land/bubbletea/v2"
-	"github.com/gboyke/lalabase-cli/internal/worker"
+	"github.com/lalabase/lalabase-cli/internal/worker"
 )
 
 // Run runs the interface. A panic in the model's Init, Update or View is

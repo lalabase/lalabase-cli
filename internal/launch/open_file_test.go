@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gboyke/lalabase-cli/internal/worker"
+	"github.com/lalabase/lalabase-cli/internal/worker"
 )
 
 // C10: Enter on a file of the ticket opens it in the browser, on the

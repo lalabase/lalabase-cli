@@ -35,7 +35,7 @@ import (
 	"regexp"
 	"time"
 
-	"github.com/gboyke/lalabase-cli/internal/privatefs"
+	"github.com/lalabase/lalabase-cli/internal/privatefs"
 )
 
 // The files of a launch directory.

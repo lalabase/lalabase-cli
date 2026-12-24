@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gboyke/lalabase-cli/internal/privatefs"
-	"github.com/gboyke/lalabase-cli/internal/worker"
+	"github.com/lalabase/lalabase-cli/internal/privatefs"
+	"github.com/lalabase/lalabase-cli/internal/worker"
 )
 
 // C9c: a starting agent whose pane is gone, or whose claude ended here

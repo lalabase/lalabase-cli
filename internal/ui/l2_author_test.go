@@ -7,7 +7,7 @@ import (
 
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/gboyke/lalabase-cli/internal/api"
+	"github.com/lalabase/lalabase-cli/internal/api"
 )
 
 // openLogin opens the recorded ticket #1, whose comments are by Ben Berger

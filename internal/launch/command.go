@@ -9,7 +9,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/gboyke/lalabase-cli/internal/agents"
+	"github.com/lalabase/lalabase-cli/internal/agents"
 )
 
 // checkTicket: both ids are UUIDs and the number is a ticket's. The

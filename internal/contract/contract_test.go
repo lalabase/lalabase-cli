@@ -102,7 +102,7 @@ func TestThePayloadMatchesItsChecksum(t *testing.T) {
 func TestTheBinaryDoesNotImportThisPackage(t *testing.T) {
 	for _, target := range []string{"darwin/arm64", "darwin/amd64", "linux/amd64", "linux/arm64"} {
 		goos, goarch, _ := strings.Cut(target, "/")
-		cmd := exec.CommandContext(context.Background(), "go", "list", "-deps", "github.com/gboyke/lalabase-cli/cmd/...")
+		cmd := exec.CommandContext(context.Background(), "go", "list", "-deps", "github.com/lalabase/lalabase-cli/cmd/...")
 		cmd.Env = append(os.Environ(), "GOOS="+goos, "GOARCH="+goarch, "CGO_ENABLED=0")
 		out, err := cmd.Output()
 		if err != nil {
@@ -113,7 +113,7 @@ func TestTheBinaryDoesNotImportThisPackage(t *testing.T) {
 			t.Fatalf("%s: go list returned %d packages; the check is broken", target, len(deps))
 		}
 		for _, dep := range deps {
-			if dep == "github.com/gboyke/lalabase-cli/internal/contract" {
+			if dep == "github.com/lalabase/lalabase-cli/internal/contract" {
 				t.Fatalf("%s: a command imports internal/contract, so that binary embeds the contract file", target)
 			}
 		}

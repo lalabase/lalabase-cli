@@ -9,10 +9,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gboyke/lalabase-cli/internal/launch"
-	"github.com/gboyke/lalabase-cli/internal/launchdir"
-	"github.com/gboyke/lalabase-cli/internal/profile"
-	"github.com/gboyke/lalabase-cli/internal/worker"
+	"github.com/lalabase/lalabase-cli/internal/launch"
+	"github.com/lalabase/lalabase-cli/internal/launchdir"
+	"github.com/lalabase/lalabase-cli/internal/profile"
+	"github.com/lalabase/lalabase-cli/internal/worker"
 )
 
 // Review round 3 of #22: the launch gets every value it reads from the

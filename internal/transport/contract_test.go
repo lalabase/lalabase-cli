@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gboyke/lalabase-cli/internal/contract"
+	"github.com/lalabase/lalabase-cli/internal/contract"
 )
 
 // expected is the class the transport must give a recorded answer, once for

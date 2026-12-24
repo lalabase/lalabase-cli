@@ -5,7 +5,7 @@ package main
 import (
 	"testing"
 
-	"github.com/gboyke/lalabase-cli/internal/inboxfixture"
+	"github.com/lalabase/lalabase-cli/internal/inboxfixture"
 )
 
 // L2: the token's own person among a ticket's comment authors keeps the

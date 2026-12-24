@@ -43,7 +43,7 @@ func TestUIRejectsIndirectOutputAndWorkers(t *testing.T) {
 }
 
 func TestUIEntryRequiresProtectedRoot(t *testing.T) {
-	imports := `package main; import shell "github.com/gboyke/lalabase-cli/internal/ui"; import "github.com/gboyke/lalabase-cli/internal/inbox"; `
+	imports := `package main; import shell "github.com/lalabase/lalabase-cli/internal/ui"; import "github.com/lalabase/lalabase-cli/internal/inbox"; `
 	for _, file := range []string{"main.go", "main_linux.go", "main_darwin.go"} {
 		for _, code := range []string{
 			`func run(){ shell.Run(ctx, in, out, env, inbox.New(), sup) }`,

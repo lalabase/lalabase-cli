@@ -6,7 +6,7 @@ package uitext
 import (
 	"fmt"
 
-	"github.com/gboyke/lalabase-cli/internal/present"
+	"github.com/lalabase/lalabase-cli/internal/present"
 )
 
 // ID names a text. uint16: the catalogue passed 255 texts with C9c.
